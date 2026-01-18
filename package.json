@@ -2,7 +2,7 @@
 	"name": "inpt",
 	"version": "0.0.0",
 	"description": "A collection of input management tools.",
-	"homepage": "https://github.com/vanruesc/input-manager",
+	"homepage": "https://github.com/vanruesc/inpt",
 	"license": "Zlib",
 	"type": "module",
 	"sideEffects": false,
@@ -31,10 +31,10 @@
 		"email": "vanruesc@outlook.de"
 	},
 	"repository": {
-		"url": "git+https://github.com/vanruesc/input-manager.git"
+		"url": "git+https://github.com/vanruesc/inpt.git"
 	},
 	"bugs": {
-		"url": "https://github.com/vanruesc/input-manager/issues"
+		"url": "https://github.com/vanruesc/inpt/issues"
 	},
 	"files": [
 		"dist"
