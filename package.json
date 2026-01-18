@@ -1,0 +1,92 @@
+{
+	"name": "inpt",
+	"version": "0.0.0",
+	"description": "A collection of input management tools.",
+	"homepage": "https://github.com/vanruesc/input-manager",
+	"license": "Zlib",
+	"type": "module",
+	"sideEffects": false,
+	"main": "./dist/index.js",
+	"module": "./dist/index.js",
+	"types": "./dist/types/index.d.ts",
+	"exports": {
+		".": {
+			"types": "./dist/types/index.d.ts",
+			"default": "./dist/index.js"
+		}
+	},
+	"keywords": [
+		"movement",
+		"translation",
+		"rotation",
+		"object",
+		"camera",
+		"orbit",
+		"controls",
+		"keybindings",
+		"3d"
+	],
+	"author": {
+		"name": "Raoul van Rüschen",
+		"email": "vanruesc@outlook.de"
+	},
+	"repository": {
+		"url": "git+https://github.com/vanruesc/input-manager.git"
+	},
+	"bugs": {
+		"url": "https://github.com/vanruesc/input-manager/issues"
+	},
+	"files": [
+		"dist"
+	],
+	"engines": {
+		"node": ">= 21"
+	},
+	"pnpm": {
+		"onlyBuiltDependencies": [
+			"esbuild"
+		]
+	},
+	"scripts": {
+		"build": "run-p build:js:min build:dts",
+		"build:js": "node esbuild",
+		"build:js:min": "node esbuild -m",
+		"build:dts": "tsc -p tsconfig.d.json",
+		"postbuild": "copyfiles cpy \"demo/static/**/*\" public/demo -u 2",
+		"clean": "del-cli dist public",
+		"doc": "typedoc --plugin typedoc-plugin-mdn-links",
+		"lint": "run-p lint:*",
+		"lint:js": "eslint --fix src demo/src",
+		"lint:tsc": "tsc --noEmit",
+		"prepublishOnly": "npm test",
+		"start": "serve public",
+		"pretest": "run-s clean lint build",
+		"test": "run-s test:*",
+		"test:unit": "node --import tsx --test",
+		"posttest": "npm run doc",
+		"prewatch": "run-s clean build:js build:dts postbuild",
+		"watch": "run-p watch:* start",
+		"watch:tsc": "tsc --noEmit --watch --preserveWatchOutput",
+		"watch:js": "node esbuild -w"
+	},
+	"dependencies": {
+		"synthetic-event": "2.x.x"
+	},
+	"devDependencies": {
+		"@tweakpane/core": "2.x.x",
+		"@types/node": "25.x.x",
+		"del-cli": "7.x.x",
+		"esbuild": "0.27.x",
+		"eslint": "9.x.x",
+		"eslint-config-aether": "2.x.x",
+		"native-copyfiles": "1.x.x",
+		"npm-run-all": "4.x.x",
+		"serve": "14.x.x",
+		"tslib": "2.x.x",
+		"tsx": "4.x.x",
+		"tweakpane": "4.x.x",
+		"typedoc": "0.x.x",
+		"typedoc-plugin-mdn-links": "5.x.x",
+		"typescript": "5.9.x"
+	}
+}
