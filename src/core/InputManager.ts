@@ -384,7 +384,7 @@ export class InputManager extends EventTarget<InputManagerEventMap> implements D
 	}
 
 	/**
-	 * Handles `mousedown` events.
+	 * Handles native `mousedown` events.
 	 *
 	 * Mouse events are used because pointer events don't fire for other mouse buttons while a pointer is active.
 	 *
@@ -422,7 +422,7 @@ export class InputManager extends EventTarget<InputManagerEventMap> implements D
 	}
 
 	/**
-	 * Handles `mouseup` events.
+	 * Handles native `mouseup` events.
 	 *
 	 * Mouse events are used because pointer events don't fire for other mouse buttons while a pointer is active.
 	 *
@@ -440,7 +440,7 @@ export class InputManager extends EventTarget<InputManagerEventMap> implements D
 	}
 
 	/**
-	 * Handles `mousedown` events.
+	 * Handles `mousedown` and `pointerdown` events.
 	 *
 	 * @param event - A mouse event.
 	 */
@@ -465,7 +465,7 @@ export class InputManager extends EventTarget<InputManagerEventMap> implements D
 	}
 
 	/**
-	 * Handles `mouseup` events.
+	 * Handles `mouseup` and `pointerup` events.
 	 *
 	 * @param event - A mouse event.
 	 */
@@ -519,6 +519,7 @@ export class InputManager extends EventTarget<InputManagerEventMap> implements D
 
 		}
 
+		// Native mouse events are already handled.
 		if(event.pointerType !== "mouse") {
 
 			// Handle touch/pen events like mouse events.

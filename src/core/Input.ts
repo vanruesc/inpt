@@ -40,6 +40,7 @@ export interface InputOptions {
  * Input data.
  *
  * @group Core
+ * @param T - The type of the input value.
  */
 
 export class Input<T = unknown> {

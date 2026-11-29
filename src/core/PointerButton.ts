@@ -8,6 +8,8 @@ export enum PointerButton {
 
 	/**
 	 * The main button such as the left button on a mouse.
+	 *
+	 * This button may also be used to bind actions to touch and pen inputs.
 	 */
 
 	MAIN = 0,
