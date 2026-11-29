@@ -56,4 +56,13 @@ export class BoundAction {
 
 	}
 
+	toJSON(): Record<string, unknown> {
+
+		return {
+			action: this.action,
+			modifiers: this.modifiers
+		};
+
+	}
+
 }
