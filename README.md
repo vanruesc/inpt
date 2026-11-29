@@ -22,15 +22,14 @@ npm install inpt
   * Input matching uses fast bitwise operations.
   * Matches are reevaluated immediately when any input changes.
 * Supports different pointer lock behaviors per pointer button: `none`, `lock` and `lock-hold`.
-* Disables the context menu when any action is bound to the secondary button.
-  * This does not apply if the action also requires a modifier.
+* Disables the context menu when an action is bound to the secondary button (without modifiers).
 
 ## Usage
 
 ```js
 import { InputManager } from "inpt";
 
-const inputManager = new InputManager(settings.input, domElement);
+const inputManager = new InputManager({ domElement });
 inputManager.addEventListener("activate", event => console.log(event));
 inputManager.addEventListener("deactivate", event => console.log(event));
 inputManager.addEventListener("move", event => console.log(event));
@@ -41,8 +40,9 @@ inputManager.addEventListener("move", event => console.log(event));
 ### Configuration
 
 ```js
-import { KeyCode, Input, PointerButton } from "inpt";
+import { Input, InputManager, PointerButton } from "inpt";
 
+const inputManager = new InputManager({ domElement });
 const settings = inputManager.settings;
 settings.pointer.setBehavior(PointerButton.MAIN, "lock");
 
@@ -79,8 +79,7 @@ URL.revokeObjectURL(settingsURL);
 
 // Load from JSON file.
 fetch("./inpt.json")
-	.then(response => response.text())
-	.then(data => settings.fromJSON(data))
+	.then(response => settings.fromJSON(response.text()))
 	.catch(e => console.error(e));
 ```
 
