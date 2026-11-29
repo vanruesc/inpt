@@ -1,6 +1,6 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { Bindings } from "input-manager";
+import { Bindings } from "inpt";
 
 describe("Bindings", () => {
 
@@ -47,7 +47,7 @@ describe("Bindings", () => {
 	it("can set bindings", () => {
 
 		const object = new Bindings();
-		assert.doesNotThrow(() => object.set("KeyA", "test"));
+		assert.doesNotThrow(() => object.bind("KeyA", "test"));
 		assert.ok(object.has("KeyA"));
 
 	});
@@ -55,8 +55,8 @@ describe("Bindings", () => {
 	it("can remove bindings", () => {
 
 		const object = new Bindings();
-		assert.doesNotThrow(() => object.set("KeyA", "test"));
-		assert.doesNotThrow(() => object.delete("KeyA"));
+		assert.doesNotThrow(() => object.bind("KeyA", "test"));
+		assert.doesNotThrow(() => object.unbind("KeyA"));
 		assert.ok(!object.has("KeyA"));
 
 	});
@@ -64,7 +64,7 @@ describe("Bindings", () => {
 	it("can match bindings", () => {
 
 		const object = new Bindings();
-		assert.doesNotThrow(() => object.set("KeyA", "test"));
+		assert.doesNotThrow(() => object.bind("KeyA", "test"));
 		assert.notEqual(object.match("KeyA"), undefined);
 		assert.equal(object.match("KeyA")!.length, 1);
 		assert.equal(object.match("KeyA")![0], "test");

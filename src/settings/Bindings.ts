@@ -33,15 +33,19 @@ export class Bindings<TInput> {
 
 	/**
 	 * The default bindings.
+	 *
+	 * Primary input values are the keys. Bound actions are organized by modifier bitmasks.
 	 */
 
-	private defaultActions: Map<TInput, BoundAction[]>;
+	private defaultActions: Map<TInput, Map<number, string[]>>;
 
 	/**
-	 * A collection that maps inputs to actions.
+	 * The input bindings.
+	 *
+	 * Primary input values are the keys. Bound actions are organized by modifier bitmasks.
 	 */
 
-	private actions: Map<TInput, BoundAction[]>;
+	private actions: Map<TInput, Map<number, string[]>>;
 
 	/**
 	 * Constructs new input bindings.
@@ -55,12 +59,12 @@ export class Bindings<TInput> {
 	}
 
 	/**
-	 * Resets the current bindings to match the default bindings.
+	 * Resets the current bindings to the default bindings.
 	 *
 	 * @return This instance.
 	 */
 
-	reset(): this {
+	applyDefault(): this {
 
 		this.actions = new Map(this.defaultActions);
 		return this;
@@ -68,23 +72,58 @@ export class Bindings<TInput> {
 	}
 
 	/**
-	 * Resets the current bindings and establishes default bindings.
+	 * Sets the default bindings based on the current bindings.
 	 *
+	 * @return This instance.
+	 */
+
+	useCurrentBindingsAsDefault(): this {
+
+		this.defaultActions = new Map(this.actions);
+		return this;
+
+	}
+
+	/**
+	 * Defines the default bindings.
+	 *
+	 * @see {@link applyDefault} for setting the current bindings based on the default bindings.
 	 * @param actions - A collection that maps inputs to actions.
 	 * @return This instance.
 	 */
 
 	setDefault(actions: Map<TInput | Input<TInput>, string>): this {
 
+		this.defaultActions.clear();
+
+		for(const entry of actions) {
+
+			this.bind(entry[0], entry[1]);
+
+		}
+
+		return this;
+
+	}
+
+	/**
+	 * Defines the current bindings.
+	 *
+	 * @see {@link useCurrentBindingsAsDefault} for setting the default bindings based on the current bindings.
+	 * @param actions - A collection that maps inputs to actions.
+	 * @return This instance.
+	 */
+
+	set(actions: Map<TInput | Input<TInput>, string>): this {
+
 		this.actions.clear();
 
 		for(const entry of actions) {
 
-			this.set(entry[0], entry[1]);
+			this.bind(entry[0], entry[1]);
 
 		}
 
-		this.defaultActions = new Map(this.actions);
 		return this;
 
 	}
@@ -196,7 +235,7 @@ export class Bindings<TInput> {
 	 * @return This instance.
 	 */
 
-	set(input: TInput | Input<TInput>, action: string): this {
+	bind(input: TInput | Input<TInput>, action: string): this {
 
 		let value = input as TInput;
 		let modifiers = 0;
@@ -229,13 +268,14 @@ export class Bindings<TInput> {
 	}
 
 	/**
-	 * Unbinds an action.
+	 * Unbinds the specified action from the given input.
 	 *
 	 * @param input - The input.
+	 * @param action - The action to remove. If not provided, all bound actions will be removed.
 	 * @return Whether the binding existed.
 	 */
 
-	delete(input: TInput | Input<TInput>): boolean {
+	unbind(input: TInput | Input<TInput>, action?: string): boolean {
 
 		let value = input as TInput;
 		let modifiers = 0;
@@ -328,8 +368,8 @@ export class Bindings<TInput> {
 
 		}
 
-		return this.actions.get(input)!
-			.filter(x => (x.modifiers & modifiers) === x.modifiers)
+		return Array.from(this.actions.get(input)!.entries()) ???
+			.filter(x => (x[0] & modifiers) === x[0])
 			.sort((a, b) => (b.modifierCount - a.modifierCount))
 			.map(x => x.action);
 
@@ -350,8 +390,20 @@ export class Bindings<TInput> {
 
 		}
 
-		this.defaultActions = new Map(json.defaultActions);
-		this.actions = new Map(json.actions);
+		this.defaultActions = new Map();
+		this.actions = new Map();
+
+		for(const [value, boundActions] of json.defaultActions) {
+
+			this.defaultActions.set(value, boundActions.map(x => new BoundAction(x.action, x.modifiers)));
+
+		}
+
+		for(const [value, boundActions] of json.actions) {
+
+			this.actions.set(value, boundActions.map(x => new BoundAction(x.action, x.modifiers)));
+
+		}
 
 		return this;
 

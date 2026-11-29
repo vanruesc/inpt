@@ -562,7 +562,9 @@ export class InputManager extends EventTarget<InputManagerEventMap> implements D
 
 	private onContextMenu(event: PointerEvent): void {
 
-		if(this.settings.pointerBindings.matchMouseEvent(event)?.length !== 0) {
+		const actions = this.settings.pointerBindings.matchMouseEvent(event);
+
+		if(actions !== undefined && actions.length > 0) {
 
 			event.preventDefault();
 

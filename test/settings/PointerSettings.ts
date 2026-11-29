@@ -1,6 +1,6 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { PointerSettings } from "input-manager";
+import { PointerSettings } from "inpt";
 
 describe("PointerSettings", () => {
 

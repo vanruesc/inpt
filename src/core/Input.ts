@@ -29,10 +29,10 @@ function modifiersToBitmask(modifiers: Modifier[]): number {
 export interface InputOptions {
 
 	/**
-	 * A list of required modifers.
+	 * A list of required modifers, or a bitmask.
 	 */
 
-	modifiers?: Modifier[];
+	modifiers?: number | Modifier[];
 
 }
 
@@ -49,13 +49,13 @@ export class Input<T = unknown> {
 	 * @see {@link value}
 	 */
 
-	_value: T;
+	private _value: T;
 
 	/**
 	 * @see {@link modifiers}
 	 */
 
-	_modifiers: number;
+	private _modifiers: number;
 
 	/**
 	 * Constructs new input data.

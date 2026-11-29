@@ -1,6 +1,6 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { InputManager } from "input-manager";
+import { InputManager } from "inpt";
 
 describe("InputManager", () => {
 

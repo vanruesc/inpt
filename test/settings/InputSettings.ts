@@ -1,6 +1,6 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { InputSettings } from "input-manager";
+import { InputSettings } from "inpt";
 
 describe("InputSettings", () => {
 
