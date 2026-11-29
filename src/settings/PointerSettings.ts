@@ -41,8 +41,8 @@ export class PointerSettings extends EventTarget<SettingsEventMap> {
 
 		super();
 
-		this._sensitivityX = 1e-3;
-		this._sensitivityY = 1e-3;
+		this._sensitivityX = 1.0;
+		this._sensitivityY = 1.0;
 		this._lockBehavior = new Map();
 
 	}
@@ -52,7 +52,7 @@ export class PointerSettings extends EventTarget<SettingsEventMap> {
 	 *
 	 * This sensitivity acts as a baseline scale for pointer movement deltas.
 	 *
-	 * @defaultValue 1e-3
+	 * @defaultValue 1.0
 	 */
 
 	get sensitivityX(): number {
@@ -73,7 +73,7 @@ export class PointerSettings extends EventTarget<SettingsEventMap> {
 	 *
 	 * This sensitivity acts as a baseline scale for pointer movement deltas.
 	 *
-	 * @defaultValue 1e-3
+	 * @defaultValue 1.0
 	 */
 
 	get sensitivityY(): number {
@@ -94,7 +94,7 @@ export class PointerSettings extends EventTarget<SettingsEventMap> {
 	 *
 	 * This sensitivity acts as a baseline scale for pointer movement deltas.
 	 *
-	 * @defaultValue 1e-3
+	 * @defaultValue 1.0
 	 */
 
 	set sensitivity(value: number) {
