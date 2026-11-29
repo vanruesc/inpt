@@ -4,19 +4,20 @@ html, body {
 }
 
 body {
-	background-color: black;
+	background-color: rgb(32, 32, 32);
 	color: rgb(175, 170, 160);
 	font-family: sans-serif;
 	line-height: 150%;
 	margin: 0;
 	min-height: 100vh;
-	overflow-x: hidden;
+	overflow: hidden;
 }
 
-canvas {
-	display: block;
-	max-height: 100%;
-	max-width: 100%;
+.viewport {
+	align-items: center;
+	justify-content: center;
+	display: flex;
+	height: 100%;
 }
 
 main {
@@ -34,12 +35,12 @@ footer {
 footer img {
 	cursor: pointer;
 	display: block;
-	opacity: 0.075;
+	opacity: 0.2;
 	transition: opacity 0.2s;
 }
 
 footer img:hover {
-	opacity: 0.25;
+	opacity: 0.5;
 }
 
 .loading {
@@ -70,6 +71,24 @@ footer img:hover {
 
 .hidden {
 	display: none;
+}
+
+.box {
+	background-color: rgb(50, 120, 160);
+	width: 400px;
+	height: 400px;
+}
+
+.red {
+	background-color: rgb(160, 60, 20);
+}
+
+.green {
+	background-color: rgb(20, 160, 60);
+}
+
+.blue {
+	background-color: rgb(20, 60, 160);
 }
 
 .tp {
