@@ -760,3 +760,18 @@ export class InputManager extends EventTarget<InputManagerEventMap> implements D
 	}
 
 }
+
+/*
+
+TODO
+
+InputManager
+	handles ALL events
+	keeps track of events and collective state
+	checks if released keys influence other keys that relied on it
+		in which case the action is cancelled
+		or another action is triggered that was previously superceded by the more complex input
+			this is some kind of "immediate" mode that solely looks at which keys are still pressed down
+	could also add support for controller inputs
+
+*/

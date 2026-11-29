@@ -23,9 +23,11 @@ export class InputState {
 
 	}
 
+}
+
 /*
 
-oh boy
+TODO
 
 keep track of inputs
 each tracked input is either a Key or a pointer button
@@ -54,5 +56,3 @@ input state needs to use the bindings to test for matches
 double/triple/... click/tap = mousevent.detail
 
 */
-
-}
