@@ -368,7 +368,7 @@ export class Bindings<TInput> {
 
 		}
 
-		return Array.from(this.actions.get(input)!.entries()) ???
+		return Array.from(this.actions.get(input)!.entries()) // ???
 			.filter(x => (x[0] & modifiers) === x[0])
 			.sort((a, b) => (b.modifierCount - a.modifierCount))
 			.map(x => x.action);
