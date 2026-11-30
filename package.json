@@ -2,19 +2,11 @@
 	"name": "inpt",
 	"version": "0.0.0",
 	"description": "A collection of input management tools.",
-	"homepage": "https://github.com/vanruesc/inpt",
 	"license": "Zlib",
-	"type": "module",
-	"sideEffects": false,
-	"main": "./dist/index.js",
-	"module": "./dist/index.js",
-	"types": "./dist/types/index.d.ts",
-	"exports": {
-		".": {
-			"types": "./dist/types/index.d.ts",
-			"default": "./dist/index.js"
-		}
-	},
+	"author": "Raoul van Rüschen <vanruesc@outlook.de>",
+	"homepage": "https://github.com/vanruesc/inpt",
+	"repository": "git+https://github.com/vanruesc/inpt.git",
+	"bugs": "https://github.com/vanruesc/inpt/issues",
 	"keywords": [
 		"movement",
 		"translation",
@@ -26,55 +18,63 @@
 		"keybindings",
 		"3d"
 	],
-	"author": {
-		"name": "Raoul van Rüschen",
-		"email": "vanruesc@outlook.de"
-	},
-	"repository": {
-		"url": "git+https://github.com/vanruesc/inpt.git"
-	},
-	"bugs": {
-		"url": "https://github.com/vanruesc/inpt/issues"
+	"type": "module",
+	"sideEffects": false,
+	"main": "./dist/index.js",
+	"types": "./dist/types/index.d.ts",
+	"exports": {
+		".": {
+			"types": "./dist/types/index.d.ts",
+			"default": "./dist/index.js"
+		}
 	},
 	"files": [
 		"dist"
 	],
-	"engines": {
-		"node": ">= 21"
-	},
-	"scripts": {
-		"build": "node esbuild",
-		"clean": "del-cli dist public",
-		"copy": "cpy \"demo/static/**/*\" public/demo",
-		"dts": "tsc -p tsconfig.d.json",
-		"lint": "eslint --fix src demo/src test",
-		"start": "serve public -Lu",
-		"pretest": "run-s clean dts lint build copy",
-		"test": "node --import tsx --test",
-		"posttest": "typedoc --plugin typedoc-plugin-mdn-links",
-		"prewatch": "run-s clean dts copy",
-		"watch": "run-p watch:* start",
-		"watch:js": "node esbuild -w",
-		"prepublishOnly": "run-s test"
+	"devEngines": {
+		"packageManager": {
+			"name": "pnpm",
+			"version": ">=12 <13",
+			"onFail": "error"
+		}
 	},
 	"dependencies": {
-		"synthetic-event": "2.x.x"
+		"synthetic-event": "2.0.0"
 	},
 	"devDependencies": {
-		"@tweakpane/core": "2.x.x",
-		"@types/node": "26.x.x",
-		"cpy-cli": "7.x.x",
-		"del-cli": "7.x.x",
-		"esbuild": "0.28.x",
-		"eslint": "10.x.x",
-		"eslint-config-aether": "3.x.x",
-		"npm-run-all": "4.x.x",
-		"serve": "14.x.x",
-		"tslib": "2.x.x",
-		"tsx": "4.x.x",
-		"tweakpane": "4.x.x",
-		"typedoc": "0.x.x",
-		"typedoc-plugin-mdn-links": "5.x.x",
-		"typescript": "6.0.x"
+		"@tweakpane/core": "^2.0.5",
+		"@types/node": "^26.6.11",
+		"cpy-cli": "^7.0.0",
+		"del-cli": "^8.0.1",
+		"esbuild": "^0.28.2",
+		"eslint": "^10.16.0",
+		"eslint-config-aether": "^3.3.2",
+		"npm-run-all": "^4.1.5",
+		"serve": "^14.2.8",
+		"tweakpane": "^4.0.5",
+		"typedoc": "^0.28.20",
+		"typedoc-plugin-mdn-links": "^5.1.1",
+		"typescript": "^6.0.3"
+	},
+	"scripts": {
+		"prewatch": "pnpm run build:copy",
+		"watch": "run-p watch:* start",
+		"watch:js": "node build.js -w",
+		"watch:tsc": "tsc -p tsconfig.d.json --watch --preserveWatchOutput",
+		"watch:demo": "node build.js --demo -w",
+		"build": "run-p build:*",
+		"build:js": "node build.js",
+		"build:tsc": "tsc -p tsconfig.d.json",
+		"build:doc": "typedoc --tsconfig tsconfig.d.json --plugin typedoc-plugin-mdn-links",
+		"build:demo": "node build.js --demo",
+		"build:copy": "cpy \"demo/static/**/*\" public/demo",
+		"lint": "eslint src demo/src test",
+		"format": "eslint --fix src demo/src test",
+		"check:types": "tsc -p test/tsconfig.json && tsc -p demo/tsconfig.json",
+		"pretest": "run-s clean lint build check:types",
+		"test": "node --test",
+		"clean": "del-cli dist public",
+		"start": "serve public -Lu",
+		"prepublishOnly": "run-s test"
 	}
 }

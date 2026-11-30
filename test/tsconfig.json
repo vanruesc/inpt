@@ -1,0 +1,11 @@
+{
+	"extends": "../tsconfig.json",
+	"include": ["."],
+	"compilerOptions": {
+		"noEmit": true,
+		"paths": {
+			// Type-check against source. Node runs the tests against the package bundle.
+			"inpt": ["../src/index.ts"]
+		}
+	}
+}

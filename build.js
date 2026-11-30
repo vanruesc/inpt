@@ -6,7 +6,7 @@ const date = new Date();
 const banner = `/**
  * ${pkg.name} v${pkg.version} build ${date.toDateString()}
  * ${pkg.homepage}
- * Copyright 2026 ${pkg.author.name}
+ * Copyright 2026 ${pkg.author.split(" <")[0]}
  * @license ${pkg.license}
  */`;
 
@@ -21,6 +21,7 @@ const lib = {
 
 const demo = {
 	entryPoints: ["./demo/src/index.ts"],
+	tsconfig: "./demo/tsconfig.json",
 	outdir: "./public/demo",
 	logLevel: "info",
 	format: "iife",
@@ -29,14 +30,15 @@ const demo = {
 	bundle: true
 };
 
+const options = process.argv.includes("--demo") ? demo : lib;
+
 if(watch) {
 
-	const ctxDemo = await esbuild.context(demo);
-	await ctxDemo.watch();
+	const context = await esbuild.context(options);
+	await context.watch();
 
 } else {
 
-	await esbuild.build(lib);
-	await esbuild.build(demo);
+	await esbuild.build(options);
 
 }

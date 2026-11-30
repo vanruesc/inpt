@@ -1,9 +1,5 @@
 {
-	"include": [
-		"./src",
-		"./test",
-		"./demo/src"
-	],
+	"include": ["./src"],
 	"compilerOptions": {
 		// File Layout
 		"rootDir": ".",
