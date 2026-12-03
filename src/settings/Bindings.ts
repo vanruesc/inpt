@@ -1,419 +1,417 @@
-import { BoundAction } from "../core/BoundAction.js";
+import { EventTarget } from "synthetic-event";
 import { Input } from "../core/Input.js";
-import { getWheelRotation } from "../core/WheelRotation.js";
+import { InputState } from "../core/InputState.js";
+import { KeyCode } from "../core/KeyCode.js";
+import { PointerButton } from "../core/PointerButton.js";
+import { WheelRotation } from "../core/WheelRotation.js";
+import { Binding } from "./Binding.js";
+import { BindingInput } from "./bindings/BindingInput.js";
+import { RegisteredBinding } from "./bindings/RegisteredBinding.js";
+import { normalizeInput } from "./bindings/normalizeInput.js";
+import { BindingsJSON } from "./BindingsJSON.js";
+import { ClickMatch } from "./ClickMatch.js";
+import { SettingsEventMap } from "./SettingsEventMap.js";
 
 /**
- * Extracts active modifiers from a given event and returns them as a bitmask.
- *
- * @param event - An event.
- * @return The modifiers as a bitmask.
- */
-
-function getModifiersFromEvent(event: MouseEvent | KeyboardEvent): number {
-
-	let flags = 0;
-
-	if(event.altKey) { flags = (flags | 1) >>> 0; }
-	if(event.ctrlKey) { flags = (flags | 2) >>> 0; }
-	if(event.metaKey) { flags = (flags | 4) >>> 0; }
-	if(event.shiftKey) { flags = (flags | 8) >>> 0; }
-
-	return flags;
-
-}
-
-/**
- * Input bindings.
+ * The registry of held inputs and one-shot triggers.
  *
  * @group Settings
- * @param TKey - The type of the input values.
  */
 
-export class Bindings<TInput> {
+export class Bindings extends EventTarget<SettingsEventMap> {
 
 	/**
-	 * The default bindings.
-	 *
-	 * Primary input values are the keys. Bound actions are organized by modifier bitmasks.
+	 * The current bindings in registration order.
 	 */
 
-	private defaultActions: Map<TInput, Map<number, string[]>>;
+	private current: RegisteredBinding[];
 
 	/**
-	 * The input bindings.
-	 *
-	 * Primary input values are the keys. Bound actions are organized by modifier bitmasks.
+	 * The default bindings in registration order.
 	 */
 
-	private actions: Map<TInput, Map<number, string[]>>;
+	private defaults: RegisteredBinding[];
 
 	/**
-	 * Constructs new input bindings.
+	 * Constructs an empty registry.
 	 */
 
 	constructor() {
 
-		this.defaultActions = new Map();
-		this.actions = new Map();
+		super();
+		this.current = [];
+		this.defaults = [];
 
 	}
 
 	/**
-	 * Resets the current bindings to the default bindings.
+	 * Adds a binding or updates its priority in place.
 	 *
+	 * @param input - The input descriptor.
+	 * @param action - The action to bind.
+	 * @param priority - The priority of the binding.
 	 * @return This instance.
 	 */
 
-	applyDefault(): this {
+	bind(input: BindingInput, action: string, priority = 0): this {
 
-		this.actions = new Map(this.defaultActions);
-		return this;
+		const binding = new RegisteredBinding({ input, action, priority });
+		const index = this.current.findIndex(entry => entry.key === binding.key && entry.action === action);
 
-	}
+		if(index < 0) {
 
-	/**
-	 * Sets the default bindings based on the current bindings.
-	 *
-	 * @return This instance.
-	 */
+			this.current.push(binding);
 
-	useCurrentBindingsAsDefault(): this {
+		} else if(this.current[index].priority !== priority) {
 
-		this.defaultActions = new Map(this.actions);
-		return this;
+			this.current[index] = binding;
 
-	}
+		} else {
 
-	/**
-	 * Defines the default bindings.
-	 *
-	 * @see {@link applyDefault} for setting the current bindings based on the default bindings.
-	 * @param actions - A collection that maps inputs to actions.
-	 * @return This instance.
-	 */
-
-	setDefault(actions: Map<TInput | Input<TInput>, string>): this {
-
-		this.defaultActions.clear();
-
-		for(const entry of actions) {
-
-			this.bind(entry[0], entry[1]);
+			return this;
 
 		}
 
+		this.dispatchEvent({ type: "change" });
 		return this;
 
 	}
 
 	/**
-	 * Defines the current bindings.
+	 * Removes bindings that exactly match a descriptor.
 	 *
-	 * @see {@link useCurrentBindingsAsDefault} for setting the default bindings based on the current bindings.
-	 * @param actions - A collection that maps inputs to actions.
-	 * @return This instance.
+	 * @param input - The input descriptor.
+	 * @param action - The action to remove. Omit it to remove every match.
+	 * @return Whether any bindings were removed.
 	 */
 
-	set(actions: Map<TInput | Input<TInput>, string>): this {
+	unbind(input: BindingInput, action?: string): boolean {
 
-		this.actions.clear();
+		const key = JSON.stringify(normalizeInput(input));
 
-		for(const entry of actions) {
+		const remaining = this.current.filter(entry =>
+			entry.key !== key || (action !== undefined && entry.action !== action)
+		);
 
-			this.bind(entry[0], entry[1]);
+		if(remaining.length === this.current.length) {
+
+			return false;
 
 		}
 
-		return this;
+		this.current = remaining;
+		this.dispatchEvent({ type: "change" });
+		return true;
 
 	}
 
 	/**
-	 * Clears the default bindings.
+	 * Replaces the current bindings in a single edit.
 	 *
+	 * @param bindings - The bindings in registration order.
 	 * @return This instance.
 	 */
 
-	clearDefault(): this {
+	set(bindings: Iterable<Binding>): this {
 
-		this.defaultActions.clear();
+		this.current = Array.from(bindings, binding => new RegisteredBinding(binding));
+		this.dispatchEvent({ type: "change" });
 		return this;
 
 	}
 
 	/**
-	 * Clears the current bindings.
+	 * Removes all current bindings.
 	 *
 	 * @return This instance.
 	 */
 
 	clear(): this {
 
-		this.actions.clear();
+		return this.set([]);
+
+	}
+
+	/**
+	 * Replaces the defaults without changing the current bindings.
+	 *
+	 * @param bindings - The defaults in registration order.
+	 * @return This instance.
+	 */
+
+	setDefault(bindings: Iterable<Binding>): this {
+
+		this.defaults = Array.from(bindings, binding => new RegisteredBinding(binding));
 		return this;
 
 	}
 
 	/**
-	 * Copies the given bindings, including the default bindings.
+	 * Saves the current bindings as defaults.
 	 *
-	 * @param bindings - Bindings.
 	 * @return This instance.
 	 */
 
-	copy(bindings: Bindings<TInput>): this {
+	useCurrentBindingsAsDefault(): this {
 
-		this.defaultActions = new Map(bindings.defaultActions);
-		this.actions = new Map(bindings.actions);
+		this.defaults = this.current.slice();
 		return this;
 
 	}
 
 	/**
-	 * Clones these bindings.
+	 * Removes all default bindings.
 	 *
-	 * @return The cloned bindings.
-	 */
-
-	clone(): Bindings<TInput> {
-
-		const clone = new Bindings<TInput>();
-		return clone.copy(this);
-
-	}
-
-	/**
-	 * Checks if any actions are bound to the given input.
-	 *
-	 * @param input - An input.
-	 * @return Whether the given input is bound to an action.
-	 */
-
-	has(input: TInput | Input<TInput>): boolean {
-
-		if(input instanceof Input) {
-
-			const value = input.value;
-			const modifiers = input.modifiers;
-
-			return this.actions.get(value)?.some(x => x.modifiers === modifiers) !== undefined;
-
-		}
-
-		return this.actions.has(input);
-
-	}
-
-	/**
-	 * Returns the action that exactly matches the given input.
-	 *
-	 * @param input - An input.
-	 * @return The action, or undefined if the input is not bound to any action.
-	 */
-
-	get(input: TInput | Input<TInput>): string | undefined {
-
-		let value = input as TInput;
-		let modifiers = 0;
-
-		if(input instanceof Input) {
-
-			value = input.value;
-			modifiers = input.modifiers;
-
-		}
-
-		return this.actions.get(value)?.find(x => x.modifiers === modifiers)?.action;
-
-	}
-
-	/**
-	 * Binds an action to an input.
-	 *
-	 * @param input - An input.
-	 * @param action - An action.
 	 * @return This instance.
 	 */
 
-	bind(input: TInput | Input<TInput>, action: string): this {
+	clearDefault(): this {
 
-		let value = input as TInput;
-		let modifiers = 0;
+		return this.setDefault([]);
 
-		if(input instanceof Input) {
+	}
 
-			value = input.value;
-			modifiers = input.modifiers;
+	/**
+	 * Replaces the current bindings with the defaults in a single edit.
+	 *
+	 * @return This instance.
+	 */
 
-		}
+	applyDefault(): this {
 
-		if(this.actions.has(value)) {
+		this.current = this.defaults.slice();
+		this.dispatchEvent({ type: "change" });
+		return this;
 
-			const boundActions = this.actions.get(value)!;
+	}
 
-			if(!boundActions.some(x => x.action === action && x.modifiers === modifiers)) {
+	/**
+	 * Copies current and default bindings in a single edit.
+	 *
+	 * @param bindings - The registry to copy.
+	 * @return This instance.
+	 */
 
-				boundActions.push(new BoundAction(action, modifiers));
+	copy(bindings: Bindings): this {
+
+		this.defaults = bindings.defaults.slice();
+		this.current = bindings.current.slice();
+		this.dispatchEvent({ type: "change" });
+		return this;
+
+	}
+
+	/**
+	 * Clones the registry.
+	 *
+	 * @return The cloned registry.
+	 */
+
+	clone(): Bindings {
+
+		return new Bindings().copy(this);
+
+	}
+
+	/**
+	 * Returns the best held match for each primary input.
+	 *
+	 * @param state - The current input state.
+	 * @return The actions by primary input.
+	 * @internal
+	 */
+
+	matchHeld(state: InputState): Map<Input, string> {
+
+		const matches = new Map<Input, RegisteredBinding>(); // TODO instantiate once
+
+		for(const binding of this.current) {
+
+			const primary = binding.primary;
+
+			if(primary !== undefined && state.matches(binding.held, binding.input.type === "hold") &&
+				binding.precedes(matches.get(primary))) {
+
+				matches.set(primary, binding);
 
 			}
 
-		} else {
-
-			this.actions.set(value, [new BoundAction(action, modifiers)]);
-
 		}
 
-		return this;
+		return new Map(Array.from(matches, ([primary, binding]) => [primary, binding.action])); // oof
 
 	}
 
 	/**
-	 * Unbinds the specified action from the given input.
+	 * Matches a fresh press against press and sequence triggers.
 	 *
-	 * @param input - The input.
-	 * @param action - The action to remove. If not provided, all bound actions will be removed.
-	 * @return Whether the binding existed.
+	 * @param input - The pressed input.
+	 * @param state - The current input state.
+	 * @param time - The time of the press, in milliseconds.
+	 * @return The matching action, if any.
+	 * @internal
 	 */
 
-	unbind(input: TInput | Input<TInput>, action?: string): boolean {
+	matchPress(input: KeyCode | PointerButton, state: InputState, time: number): string | undefined {
 
-		let value = input as TInput;
-		let modifiers = 0;
+		return this.match(({ input: descriptor, held }) => {
 
-		if(input instanceof Input) {
+			if(descriptor.type !== "trigger") {
 
-			value = input.value;
-			modifiers = input.modifiers;
+				return false;
 
-		}
+			}
 
-		const boundActions = this.actions.get(value);
-		const match = boundActions?.find(x => x.modifiers === modifiers);
+			return (
+				(descriptor.event === "press" && state.matchesPress(descriptor.input, input) && state.matches(held)) ||
+				(descriptor.event === "sequence" && state.advanceSequence(descriptor, input, time))
+			);
 
-		if(boundActions === undefined || match === undefined) {
-
-			return false;
-
-		}
-
-		if(boundActions.length === 1) {
-
-			return this.actions.delete(value);
-
-		}
-
-		boundActions.splice(boundActions.indexOf(match), 1);
-		return true;
+		})?.action;
 
 	}
 
 	/**
-	 * Returns all actions that match the given mouse event.
+	 * Matches a wheel trigger.
 	 *
-	 * @param event - A mouse event
-	 * @return The matching actions sorted by specificity, DESC, or undefined if there is no bound action.
+	 * @param rotation - The direction of the wheel rotation.
+	 * @param state - The current input state.
+	 * @return The matching action, if any.
+	 * @internal
 	 */
 
-	matchMouseEvent(event: MouseEvent): string[] | undefined {
+	matchWheel(rotation: WheelRotation, state: InputState): string | undefined {
 
-		const value = event.button as TInput;
-		const modifiers = getModifiersFromEvent(event);
-		return this.match(value, modifiers);
+		return this.match(({ input, held }) =>
+			input.type === "trigger" &&
+			input.event === "wheel" &&
+			input.rotation === rotation &&
+			state.matches(held)
+		)?.action;
 
 	}
 
 	/**
-	 * Returns all actions that match the given wheel event.
+	 * Matches a click or tap trigger and checks whether it should wait for a higher count.
 	 *
-	 * @param event - A wheel event
-	 * @return The matching actions sorted by specificity, DESC, or undefined if there is no bound action.
+	 * @param event - The kind of gesture.
+	 * @param count - The number of consecutive gestures.
+	 * @param state - The current input state.
+	 * @return The matching trigger, if any.
+	 * @internal
 	 */
 
-	matchWheelEvent(event: WheelEvent): string[] | undefined {
+	matchClick(event: "click" | "tap", count: number, state: InputState): ClickMatch | undefined {
 
-		const value = getWheelRotation(event) as TInput;
-		const modifiers = getModifiersFromEvent(event);
-		return this.match(value, modifiers);
+		const binding = this.match(({ input, held }) =>
+			input.type === "trigger" &&
+			input.event === event &&
+			input.count === count &&
+			state.matches(held)
+		);
 
-	}
-
-	/**
-	 * Returns all actions that match the given keyboard event.
-	 *
-	 * @param event - A keyboard event
-	 * @return The matching actions sorted by specificity, DESC, or undefined if there is no bound action.
-	 */
-
-	matchKeyboardEvent(event: KeyboardEvent): string[] | undefined {
-
-		const value = event.code as TInput;
-		const modifiers = getModifiersFromEvent(event);
-		return this.match(value, modifiers);
-
-	}
-
-	/**
-	 * Returns all actions that match the given input.
-	 *
-	 * @param input - An input.
-	 * @param modifiers - A modifier bitmask. Default is `~0 >>> 0` which allows all modifiers.
-	 * @return The matching actions sorted by specificity, DESC, or undefined if there is no bound action.
-	 */
-
-	match(input: TInput, modifiers = (~0 >>> 0)): string[] | undefined {
-
-		if(!this.actions.has(input)) {
+		if(binding === undefined) {
 
 			return undefined;
 
 		}
 
-		return Array.from(this.actions.get(input)!.entries()) // ???
-			.filter(x => (x[0] & modifiers) === x[0])
-			.sort((a, b) => (b.modifierCount - a.modifierCount))
-			.map(x => x.action);
+		let defer = (
+			"exclusive" in binding.input &&
+			binding.input.exclusive === true
+		);
+
+		defer &&= this.current.some(({ input }) =>
+			input.type === "trigger" &&
+			input.event === event &&
+			(input.count ?? 1) > count
+		);
+
+		return { action: binding.action, defer };
 
 	}
 
 	/**
-	 * Copies the given JSON data.
+	 * Checks whether a secondary button binding takes over the context menu.
 	 *
-	 * @param json - The JSON data.
+	 * @param state - The current input state.
+	 * @return Whether the menu should be suppressed.
+	 * @internal
+	 */
+
+	matchesContextMenu(state: InputState): boolean {
+
+		return this.current.some(({ input, held, primary }) => {
+
+			if(input.type === "trigger") {
+
+				return input.event === "press" && input.input === PointerButton.SECONDARY && state.matches(held);
+
+			}
+
+			return primary === PointerButton.SECONDARY &&
+				(input.type === "hold" ? state.matches(held, true) : state.matches(held.slice(1)));
+
+		});
+
+	}
+
+	/**
+	 * Returns the highest-precedence match, retaining the earliest registration on ties.
+	 *
+	 * @param matches - Tests whether a binding matches the current input.
+	 * @return The best match, if any.
+	 */
+
+	private match(matches: (binding: RegisteredBinding) => boolean): RegisteredBinding | undefined {
+
+		let match: RegisteredBinding | undefined;
+
+		for(const binding of this.current) {
+
+			if(matches(binding) && binding.precedes(match)) {
+
+				match = binding;
+
+			}
+
+		}
+
+		return match;
+
+	}
+
+	/**
+	 * Replaces current and default bindings from serialized data in a single edit.
+	 *
+	 * @param json - The serialized bindings.
 	 * @return This instance.
 	 */
 
-	fromJSON(json: string | Bindings<TInput>): this {
+	fromJSON(json: string | BindingsJSON): this {
 
-		if(typeof json === "string") {
+		const data = typeof json === "string" ? JSON.parse(json) as BindingsJSON : json;
+		const current = data.current.map(binding => new RegisteredBinding(binding));
+		const defaults = data.defaults.map(binding => new RegisteredBinding(binding));
 
-			json = JSON.parse(json) as Bindings<TInput>;
-
-		}
-
-		this.defaultActions = new Map();
-		this.actions = new Map();
-
-		for(const [value, boundActions] of json.defaultActions) {
-
-			this.defaultActions.set(value, boundActions.map(x => new BoundAction(x.action, x.modifiers)));
-
-		}
-
-		for(const [value, boundActions] of json.actions) {
-
-			this.actions.set(value, boundActions.map(x => new BoundAction(x.action, x.modifiers)));
-
-		}
-
+		this.current = current;
+		this.defaults = defaults;
+		this.dispatchEvent({ type: "change" });
 		return this;
 
 	}
 
-	toJSON(): Record<string, unknown> {
+	/**
+	 * Returns the bindings and defaults in registration order.
+	 *
+	 * @return The serialized bindings.
+	 */
+
+	toJSON(): BindingsJSON {
 
 		return {
-			defaultActions: [...this.defaultActions],
-			actions: [...this.actions]
+			current: this.current.map(binding => binding.toJSON()),
+			defaults: this.defaults.map(binding => binding.toJSON())
 		};
 
 	}

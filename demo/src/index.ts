@@ -1,4 +1,4 @@
-import { Input, InputManager, PointerButton } from "inpt";
+import { InputManager, PointerButton } from "inpt";
 import { Pane } from "tweakpane";
 
 window.addEventListener("load", () => {
@@ -50,12 +50,13 @@ window.addEventListener("load", () => {
 	const settings = inputManager.settings;
 	settings.pointer.setLockBehavior(PointerButton.MAIN, "none");
 
-	settings.keyBindings.bind("KeyR", "red");
-	settings.keyBindings.bind("KeyG", "green");
-	settings.keyBindings.bind("KeyB", "blue");
-
-	settings.pointerBindings.bind(PointerButton.MAIN, "move");
-	settings.pointerBindings.bind(new Input(PointerButton.MAIN, { modifiers: ["Ctrl"] }), "resize");
+	settings.bindings.set([
+		{ input: { type: "trigger", event: "press", input: "KeyR" }, action: "red" },
+		{ input: { type: "trigger", event: "press", input: "KeyG" }, action: "green" },
+		{ input: { type: "trigger", event: "press", input: "KeyB" }, action: "blue" },
+		{ input: { type: "input", input: PointerButton.MAIN }, action: "move" },
+		{ input: { type: "chord", primary: PointerButton.MAIN, requires: ["Ctrl"] }, action: "resize" }
+	]);
 
 	inputManager.addEventListener("activate", (event) => {
 
@@ -67,13 +68,6 @@ window.addEventListener("load", () => {
 
 			case "resize":
 				resizing = true;
-				break;
-
-			case "red":
-			case "green":
-			case "blue":
-				box.classList.remove("red", "green", "blue");
-				box.classList.add(event.action);
 				break;
 
 		}
@@ -93,6 +87,13 @@ window.addEventListener("load", () => {
 				break;
 
 		}
+
+	});
+
+	inputManager.addEventListener("trigger", (event) => {
+
+		box.classList.remove("red", "green", "blue");
+		box.classList.add(event.action);
 
 	});
 

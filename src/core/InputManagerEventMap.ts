@@ -23,6 +23,12 @@ export interface InputManagerEventMap {
 	deactivate: ActionEvent<"deactivate">;
 
 	/**
+	 * Indicates that a one-shot action fired.
+	 */
+
+	trigger: ActionEvent<"trigger">;
+
+	/**
 	 * A pointer movement change.
 	 */
 

@@ -1,6 +1,7 @@
 import { EventTarget } from "synthetic-event";
 import { PointerButton } from "../core/PointerButton.js";
 import { PointerLockBehavior } from "../core/PointerLockBehavior.js";
+import { PointerSettingsJSON } from "./PointerSettingsJSON.js";
 import { SettingsEventMap } from "./SettingsEventMap.js";
 
 /**
@@ -10,8 +11,6 @@ import { SettingsEventMap } from "./SettingsEventMap.js";
  */
 
 export class PointerSettings extends EventTarget<SettingsEventMap> {
-
-	// #region Backing Data
 
 	/**
 	 * @see {@link sensitivityX}
@@ -26,24 +25,48 @@ export class PointerSettings extends EventTarget<SettingsEventMap> {
 	private _sensitivityY: number;
 
 	/**
-	 * @see {@link lockBehavior}
+	 * The lock behavior of each configured button.
 	 */
 
-	private _lockBehavior: Map<PointerButton, PointerLockBehavior>;
-
-	// #endregion
+	private lockBehavior: Map<PointerButton, PointerLockBehavior>;
 
 	/**
-	 * Constructs new pointer settings.
+	 * The maximum time between a touch or pen press and release, in milliseconds.
+	 *
+	 * @defaultValue 250
+	 */
+
+	tapMaxDuration: number;
+
+	/**
+	 * The maximum distance from a tap's start, in CSS pixels.
+	 *
+	 * @defaultValue 10
+	 */
+
+	tapMaxDistance: number;
+
+	/**
+	 * The maximum gap between taps and the wait for exclusive clicks, in milliseconds.
+	 *
+	 * @defaultValue 400
+	 */
+
+	multiClickInterval: number;
+
+	/**
+	 * Constructs pointer settings with the default values.
 	 */
 
 	constructor() {
 
 		super();
-
 		this._sensitivityX = 1.0;
 		this._sensitivityY = 1.0;
-		this._lockBehavior = new Map();
+		this.lockBehavior = new Map();
+		this.tapMaxDuration = 250;
+		this.tapMaxDistance = 10;
+		this.multiClickInterval = 400;
 
 	}
 
@@ -106,27 +129,6 @@ export class PointerSettings extends EventTarget<SettingsEventMap> {
 	}
 
 	/**
-	 * Defines the pointer lock behavior.
-	 *
-	 * The behavior defaults to `none` if not set.
-	 *
-	 * @see {@link setLockBehavior} for changing the pointer behavior.
-	 * @internal
-	 */
-
-	private get lockBehavior(): ReadonlyMap<PointerButton, PointerLockBehavior> {
-
-		return this._lockBehavior;
-
-	}
-
-	private set lockBehavior(value: Map<PointerButton, PointerLockBehavior>) {
-
-		this._lockBehavior = value;
-
-	}
-
-	/**
 	 * Returns the pointer behavior for a specific button.
 	 *
 	 * @param button - A pointer button.
@@ -135,7 +137,7 @@ export class PointerSettings extends EventTarget<SettingsEventMap> {
 
 	getLockBehavior(button: PointerButton): PointerLockBehavior {
 
-		return this._lockBehavior.get(button) ?? "none";
+		return this.lockBehavior.get(button) ?? "none";
 
 	}
 
@@ -148,7 +150,7 @@ export class PointerSettings extends EventTarget<SettingsEventMap> {
 
 	setLockBehavior(button: PointerButton, behavior: PointerLockBehavior): void {
 
-		this._lockBehavior.set(button, behavior);
+		this.lockBehavior.set(button, behavior);
 		this.dispatchEvent({ type: "change" });
 
 	}
@@ -160,12 +162,9 @@ export class PointerSettings extends EventTarget<SettingsEventMap> {
 	 * @return This instance.
 	 */
 
-	copy(settings: PointerSettings): PointerSettings {
+	copy(settings: PointerSettings): this {
 
-		this.lockBehavior = new Map(settings.lockBehavior);
-		this.sensitivity = settings.sensitivity;
-
-		return this;
+		return this.fromJSON(settings.toJSON());
 
 	}
 
@@ -177,38 +176,48 @@ export class PointerSettings extends EventTarget<SettingsEventMap> {
 
 	clone(): PointerSettings {
 
-		const clone = new PointerSettings();
-		return clone.copy(this);
+		return new PointerSettings().copy(this);
 
 	}
 
 	/**
-	 * Copies the given JSON data.
+	 * Loads pointer settings from serialized data.
 	 *
-	 * @param json - The JSON data.
+	 * @param json - The serialized settings.
 	 * @return This instance.
 	 */
 
-	fromJSON(json: string | PointerSettings): PointerSettings {
+	fromJSON(json: string | PointerSettingsJSON): this {
 
-		if(typeof json === "string") {
+		const data = typeof json === "string" ? JSON.parse(json) as PointerSettingsJSON : json;
 
-			json = JSON.parse(json) as PointerSettings;
+		this.lockBehavior = new Map(data.lockBehavior);
+		this._sensitivityX = data.sensitivityX;
+		this._sensitivityY = data.sensitivityY;
+		this.tapMaxDuration = data.tapMaxDuration;
+		this.tapMaxDistance = data.tapMaxDistance;
+		this.multiClickInterval = data.multiClickInterval;
 
-		}
-
-		this.lockBehavior = new Map(json.lockBehavior);
-		this.sensitivity = json.sensitivity;
-
+		this.dispatchEvent({ type: "change" });
 		return this;
 
 	}
 
-	toJSON(): Record<string, unknown> {
+	/**
+	 * Returns a copy of the serialized pointer settings.
+	 *
+	 * @return The serialized settings.
+	 */
+
+	toJSON(): PointerSettingsJSON {
 
 		return {
-			behaviour: Array.from(this.lockBehavior.entries()),
-			sensitivity: this.sensitivity
+			sensitivityX: this.sensitivityX,
+			sensitivityY: this.sensitivityY,
+			lockBehavior: Array.from(this.lockBehavior),
+			tapMaxDuration: this.tapMaxDuration,
+			tapMaxDistance: this.tapMaxDistance,
+			multiClickInterval: this.multiClickInterval
 		};
 
 	}

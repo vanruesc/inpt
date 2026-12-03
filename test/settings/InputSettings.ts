@@ -1,46 +1,58 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { InputSettings } from "inpt";
+import { InputManager, InputSettings, PointerButton, WheelRotation } from "inpt";
 
 describe("InputSettings", () => {
 
-	it("can be instantiated", () => {
+	it("round-trips pointer settings and preserves current and default binding order", () => {
 
-		assert.doesNotThrow(() => new InputSettings());
+		const settings = new InputSettings();
+		const input = { type: "input", input: "KeyA" } as const;
+		settings.bindings.bind(input, "default-first").bind(input, "default-second").useCurrentBindingsAsDefault();
+		settings.bindings.set([
+			{ input, action: "current-first" },
+			{ input, action: "current-second" },
+			{ input: { type: "chord", primary: "KeyR", requires: ["Ctrl"] }, action: "chord", priority: 2 },
+			{ input: { type: "hold", inputs: ["KeyC", "KeyX"] }, action: "hold" },
+			{ input: { type: "trigger", event: "press", input: "KeyS", requires: ["Ctrl"] }, action: "save" },
+			{ input: { type: "trigger", event: "sequence", inputs: ["KeyG", "KeyG"], maxGap: 800 }, action: "repeat" },
+			{ input: { type: "trigger", event: "wheel", rotation: WheelRotation.NEGATIVE_Y }, action: "zoom" },
+			{ input: { type: "trigger", event: "click", exclusive: true }, action: "select" },
+			{ input: { type: "trigger", event: "tap", count: 2 }, action: "open" }
+		]);
+		settings.pointer.sensitivityX = 0.8;
+		settings.pointer.sensitivityY = 1.2;
+		settings.pointer.tapMaxDistance = 12;
+		settings.pointer.setLockBehavior(PointerButton.MAIN, "lock-hold");
+
+		const json = JSON.stringify(settings);
+		const loaded = new InputSettings();
+		const manager = new InputManager({ settings: loaded });
+		const events: string[] = [];
+		manager.addEventListener("activate", ({ action }) => events.push(action));
+		manager.addEventListener("reset", () => events.push("reset"));
+
+		loaded.fromJSON(json);
+		assert.deepEqual(loaded.toJSON(), settings.toJSON());
+		assert.equal(loaded.toJSON().version, 1);
+		assert.equal(JSON.stringify(loaded.clone()), json);
+
+		manager.handleEvent(Object.assign(new Event("keydown"), { code: "KeyA" }));
+		loaded.bindings.applyDefault();
+		manager.handleEvent(Object.assign(new Event("keydown"), { code: "KeyA" }));
+
+		assert.deepEqual(events, ["reset", "current-first", "reset", "default-first"]);
 
 	});
 
-	it("can be copied", () => {
+	it("rejects unknown versions before applying any changes", () => {
 
-		const object1 = new InputSettings();
-		const object2 = new InputSettings();
-		assert.doesNotThrow(() => object1.copy(object2));
+		const settings = new InputSettings();
+		settings.bindings.bind({ type: "input", input: "KeyA" }, "current");
+		const json = JSON.stringify(settings);
 
-	});
-
-	it("can be cloned", () => {
-
-		const object = new InputSettings();
-		assert.doesNotThrow(() => object.clone());
-
-	});
-
-	it("can be serialized", () => {
-
-		const object = new InputSettings();
-		assert.doesNotThrow(() => JSON.stringify(object));
-
-	});
-
-	it("can be deserialized", () => {
-
-		const object0 = new InputSettings();
-		const object1 = new InputSettings();
-
-		object1.fromJSON(JSON.stringify(object0));
-
-		// Compare JSON strings to ignore unrelated internal properties.
-		assert.equal(JSON.stringify(object0), JSON.stringify(object1));
+		assert.throws(() => settings.fromJSON("{\"version\":2}"), RangeError);
+		assert.equal(JSON.stringify(settings), json);
 
 	});
 

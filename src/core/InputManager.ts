@@ -3,9 +3,38 @@ import { MovementEvent } from "../events/MovementEvent.js";
 import { InputSettings } from "../settings/InputSettings.js";
 import { Disposable } from "./Disposable.js";
 import { InputManagerEventMap } from "./InputManagerEventMap.js";
+import { InputState } from "./InputState.js";
 import { KeyCode } from "./KeyCode.js";
+import { PointerButton } from "./PointerButton.js";
+import { PointerGestures } from "./PointerGestures.js";
+import { PointerLockBehavior } from "./PointerLockBehavior.js";
+import { getWheelRotation } from "./WheelRotation.js";
 
-const screen = { x: 0, y: 0 };
+/**
+ * Events scoped to the manager's element.
+ */
+
+const elementEvents = [
+	"pointerdown",
+	"pointercancel",
+	"lostpointercapture",
+	"mousedown",
+	"click",
+	"contextmenu"
+] as const;
+
+/**
+ * Events that also need to be handled outside the manager's element.
+ */
+
+const documentEvents = [
+	"keydown",
+	"keyup",
+	"pointerup",
+	"mouseup",
+	"visibilitychange",
+	"pointerlockchange"
+] as const;
 
 /**
  * InputManager options.
@@ -37,8 +66,6 @@ export interface InputManagerOptions {
 
 export class InputManager extends EventTarget<InputManagerEventMap> implements Disposable, EventListenerObject {
 
-	// #region Backing Data
-
 	/**
 	 * @see {@link domElement}
 	 */
@@ -51,35 +78,77 @@ export class InputManager extends EventTarget<InputManagerEventMap> implements D
 
 	private _enabled: boolean;
 
-	// #endregion
-
-	// #region Input State
-
 	/**
-	 * A collection that organizes active pointer events by ID.
+	 * The held inputs and sequence progress.
 	 */
 
-	private readonly pointerEvents: Map<number, PointerEvent>;
+	private readonly inputState: InputState;
 
 	/**
-	 * A collection of deferred mouse events that are handled when the pointer lock state changes.
+	 * The click and tap recognizer.
 	 */
 
-	private readonly deferredMouseEvents: Set<MouseEvent>;
+	private readonly gestures: PointerGestures;
 
 	/**
-	 * A collection of actions that are currently active.
+	 * Pointer presses by ID, for movement tracking and capture cleanup.
+	 */
+
+	private readonly pointers: Map<number, PointerEvent>;
+
+	/**
+	 * Physically held mouse buttons, including secondary presses without a pointer event.
+	 */
+
+	private readonly mouseButtons: Set<PointerButton>;
+
+	/**
+	 * Buttons using pointer lock, with the behavior they had when pressed.
+	 */
+
+	private readonly lockButtons: Map<PointerButton, PointerLockBehavior>;
+
+	/**
+	 * Completes a pending pointer lock request.
+	 */
+
+	private lockRequest: (() => void) | null;
+
+	/**
+	 * Whether this manager is using the current pointer lock.
+	 */
+
+	private ownsPointerLock: boolean;
+
+	/**
+	 * The actions that have been activated.
 	 */
 
 	private readonly activeActions: Set<string>;
 
-	// #endregion
+	/**
+	 * Changes when a listener resets inputs during action dispatch.
+	 */
 
-	// #region Reusable Events
+	private revision: number;
+
+	/**
+	 * The last horizontal screen position, for browsers without movement deltas.
+	 */
+
+	private screenX: number;
+
+	/**
+	 * The last vertical screen position, for browsers without movement deltas.
+	 */
+
+	private screenY: number;
+
+	/**
+	 * The reusable pointer movement event.
+	 */
 
 	private readonly movementEvent: MovementEvent;
-
-	// #endregion
 
 	/**
 	 * The settings.
@@ -100,9 +169,16 @@ export class InputManager extends EventTarget<InputManagerEventMap> implements D
 		this._domElement = null;
 		this._enabled = false;
 
-		this.pointerEvents = new Map();
-		this.deferredMouseEvents = new Set();
+		this.inputState = new InputState();
+		this.pointers = new Map();
+		this.mouseButtons = new Set();
+		this.lockButtons = new Map();
+		this.lockRequest = null;
+		this.ownsPointerLock = false;
 		this.activeActions = new Set();
+		this.revision = 0;
+		this.screenX = 0;
+		this.screenY = 0;
 
 		this.movementEvent = {
 			type: "move",
@@ -113,9 +189,13 @@ export class InputManager extends EventTarget<InputManagerEventMap> implements D
 			y: 0
 		};
 
-		this.settings = settings;
-		settings.addEventListener("change", this);
+		this.gestures = new PointerGestures(
+			settings.pointer,
+			(type, count) => settings.bindings.matchClick(type, count, this.inputState),
+			action => this.trigger(action)
+		);
 
+		this.settings = settings;
 		this.domElement = domElement;
 		this.enabled = true;
 
@@ -125,7 +205,7 @@ export class InputManager extends EventTarget<InputManagerEventMap> implements D
 	 * A DOM element that acts as the primary event target.
 	 */
 
-	get domElement() {
+	get domElement(): HTMLElement | null {
 
 		return this._domElement;
 
@@ -133,7 +213,20 @@ export class InputManager extends EventTarget<InputManagerEventMap> implements D
 
 	set domElement(value: HTMLElement | null) {
 
+		if(value === this._domElement) {
+
+			return;
+
+		}
+
 		this.removeEventListeners();
+
+		if(this.enabled && this._domElement !== null) {
+
+			this.resetInputState();
+
+		}
+
 		this._domElement = value;
 
 		if(this.enabled) {
@@ -166,10 +259,12 @@ export class InputManager extends EventTarget<InputManagerEventMap> implements D
 
 		if(value) {
 
+			this.settings.bindings.addEventListener("change", this);
 			this.addEventListeners();
 
 		} else {
 
+			this.settings.bindings.removeEventListener("change", this);
 			this.removeEventListeners();
 			this.resetInputState();
 
@@ -178,524 +273,524 @@ export class InputManager extends EventTarget<InputManagerEventMap> implements D
 	}
 
 	/**
-	 * Indicates whether the pointer is currently locked.
+	 * Indicates whether the pointer is currently locked to this element.
 	 */
 
 	get pointerLocked(): boolean {
 
-		return (document.pointerLockElement === this.domElement);
+		return this.domElement?.ownerDocument.pointerLockElement === this.domElement;
 
 	}
 
 	/**
-	 * Registers event listeners.
+	 * Registers the DOM event listeners for the current element.
 	 */
 
 	private addEventListeners(): void {
 
-		if(this.domElement === null || typeof document === "undefined") {
+		const element = this.domElement;
+
+		if(element === null) {
 
 			return;
 
 		}
 
-		const domElement = this.domElement;
-		domElement.style.touchAction = "none";
+		const document = element.ownerDocument;
+		element.style.touchAction = "none";
 
-		document.addEventListener("pointerlockchange", this);
-		document.addEventListener("pointerlockerror", this);
-		document.addEventListener("visibilitychange", this);
-		document.body.addEventListener("keyup", this);
-		document.body.addEventListener("keydown", this);
+		for(const type of elementEvents) {
 
-		domElement.addEventListener("pointermove", this, { passive: true });
-		domElement.addEventListener("mousedown", this);
-		domElement.addEventListener("mouseup", this);
-		domElement.addEventListener("pointerdown", this);
-		domElement.addEventListener("pointerup", this);
-		domElement.addEventListener("pointercancel", this);
-		domElement.addEventListener("wheel", this);
-		domElement.addEventListener("contextmenu", this);
+			element.addEventListener(type, this);
+
+		}
+
+		for(const type of documentEvents) {
+
+			document.addEventListener(type, this);
+
+		}
+
+		element.addEventListener("pointermove", this, { passive: true });
+		element.addEventListener("wheel", this, { passive: false });
+		document.defaultView?.addEventListener("blur", this);
 
 	}
 
 	/**
-	 * Unregisters event listeners.
+	 * Unregisters the DOM event listeners from the current element.
 	 */
 
 	private removeEventListeners(): void {
 
-		if(this.domElement === null || typeof document === "undefined") {
+		const element = this.domElement;
+
+		if(element === null) {
 
 			return;
 
 		}
 
-		const domElement = this.domElement;
-		domElement.style.touchAction = "";
+		const document = element.ownerDocument;
+		element.style.touchAction = "";
 
-		document.removeEventListener("pointerlockchange", this);
-		document.removeEventListener("pointerlockerror", this);
-		document.removeEventListener("visibilitychange", this);
-		document.body.removeEventListener("keyup", this);
-		document.body.removeEventListener("keydown", this);
+		for(const type of elementEvents) {
 
-		domElement.removeEventListener("pointermove", this);
-		domElement.removeEventListener("mousedown", this);
-		domElement.removeEventListener("mouseup", this);
-		domElement.removeEventListener("pointerdown", this);
-		domElement.removeEventListener("pointerup", this);
-		domElement.removeEventListener("pointercancel", this);
-		domElement.removeEventListener("wheel", this);
-		domElement.removeEventListener("contextmenu", this);
+			element.removeEventListener(type, this);
+
+		}
+
+		for(const type of documentEvents) {
+
+			document.removeEventListener(type, this);
+
+		}
+
+		element.removeEventListener("pointermove", this);
+		element.removeEventListener("wheel", this);
+		document.defaultView?.removeEventListener("blur", this);
 
 	}
 
 	/**
-	 * Reset the input state.
+	 * Clears input and capture state, ends active actions, then emits one reset.
 	 */
 
 	private resetInputState(): void {
 
-		this.pointerEvents.clear();
-		this.deferredMouseEvents.clear();
+		++this.revision;
+
+		const pointerIds = Array.from(this.pointers.keys());
+		const actions = Array.from(this.activeActions);
+
+		this.inputState.clear();
+		this.gestures.clear();
+		this.pointers.clear();
+		this.mouseButtons.clear();
+		this.lockButtons.clear();
 		this.activeActions.clear();
 		this.unlockPointer();
 
-		this.dispatchEvent({
-			type: "reset"
-		});
+		for(const id of pointerIds) {
+
+			if(this.domElement?.hasPointerCapture(id) === true) {
+
+				this.domElement.releasePointerCapture(id);
+
+			}
+
+		}
+
+		for(const action of actions) {
+
+			this.dispatchEvent({ type: "deactivate", action });
+
+		}
+
+		this.dispatchEvent({ type: "reset" });
 
 	}
 
 	/**
-	 * Locks the pointer.
+	 * Emits a one-shot action.
 	 *
-	 * @return A promise that resolves when the pointer has been locked.
+	 * @param action - The triggered action.
 	 */
 
-	private async lockPointer(): Promise<void> {
+	private trigger(action: string): void {
 
-		if(this.domElement?.requestPointerLock === undefined || this.pointerLocked) {
+		this.dispatchEvent({ type: "trigger", action });
+
+	}
+
+	/**
+	 * Applies the current set of held actions, ending old actions before starting new ones.
+	 *
+	 * @param actions - The actions that still have at least one matching binding.
+	 * @return Whether any action changed.
+	 */
+
+	private reconcileActions(actions: Set<string>): boolean {
+
+		const revision = this.revision;
+		let changed = false;
+
+		// Record each transition before dispatch in case a listener edits bindings or disables input.
+		for(const action of this.activeActions) {
+
+			if(!actions.has(action)) {
+
+				this.activeActions.delete(action);
+				this.dispatchEvent({ type: "deactivate", action });
+				changed = true;
+
+				if(revision !== this.revision) {
+
+					return changed;
+
+				}
+
+			}
+
+		}
+
+		for(const action of actions) {
+
+			if(!this.activeActions.has(action)) {
+
+				this.activeActions.add(action);
+				this.dispatchEvent({ type: "activate", action });
+				changed = true;
+
+				if(revision !== this.revision) {
+
+					return changed;
+
+				}
+
+			}
+
+		}
+
+		return changed;
+
+	}
+
+	/**
+	 * Reconciles held actions and evaluates one-shot triggers for a fresh press.
+	 *
+	 * @param input - The pressed key or button.
+	 * @param event - The native press event.
+	 * @param pointerId - The source pointer for touch or pen presses.
+	 */
+
+	private onPress(input: KeyCode | PointerButton, event: KeyboardEvent | MouseEvent, pointerId?: number): void {
+
+		if(!this.inputState.press(input, pointerId)) {
 
 			return;
 
 		}
 
-		try {
+		const revision = this.revision;
+		const bindings = this.settings.bindings;
+		const trigger = bindings.matchPress(input, this.inputState, event.timeStamp);
+		const held = bindings.matchHeld(this.inputState);
+		const changed = this.reconcileActions(new Set(held.values()));
 
-			await this.domElement.requestPointerLock();
+		if(changed || held.has(input) || trigger !== undefined) {
 
-		} catch(e) {
+			event.preventDefault();
 
-			console.warn(e);
+		}
+
+		if(trigger !== undefined && revision === this.revision) {
+
+			this.trigger(trigger);
 
 		}
 
 	}
 
 	/**
-	 * Unlocks the pointer.
+	 * Releases an input and reconciles the remaining held actions.
+	 *
+	 * @param input - The released key or button.
+	 * @param pointerId - The source pointer for touch or pen releases.
+	 */
+
+	private onRelease(input: KeyCode | PointerButton, pointerId?: number): void {
+
+		if(this.inputState.release(input, pointerId)) {
+
+			this.reconcileActions(new Set(this.settings.bindings.matchHeld(this.inputState).values()));
+
+		}
+
+	}
+
+	// #region Pointer Lock
+
+	/**
+	 * Requests pointer lock and cleans up if the initiating input is reset before it completes.
+	 */
+
+	private lockPointer(): void {
+
+		const element = this.domElement;
+
+		if(element?.requestPointerLock === undefined || this.lockRequest !== null) {
+
+			return;
+
+		}
+
+		if(this.pointerLocked) {
+
+			this.ownsPointerLock = true;
+			return;
+
+		}
+
+		const document = element.ownerDocument;
+
+		/**
+		 * Settles this request once, whether completion arrives as an event or a promise.
+		 */
+
+		const finish = () => {
+
+			document.removeEventListener("pointerlockchange", finish);
+			document.removeEventListener("pointerlockerror", finish);
+
+			if(this.lockRequest !== finish) {
+
+				return;
+
+			}
+
+			this.lockRequest = null;
+
+			if(document.pointerLockElement === element) {
+
+				if(this.domElement === element && this.lockButtons.size > 0) {
+
+					this.ownsPointerLock = true;
+
+				} else {
+
+					document.exitPointerLock();
+
+				}
+
+			} else if(this.domElement === element) {
+
+				const buttons = Array.from(this.lockButtons.keys());
+				this.lockButtons.clear();
+
+				// A denied lock request leaves these buttons with ordinary hold behavior.
+				for(const button of buttons) {
+
+					if(!this.mouseButtons.has(button)) {
+
+						this.onRelease(button);
+
+					}
+
+				}
+
+			}
+
+		};
+
+		this.lockRequest = finish;
+
+		// Some browsers report completion only through the document events.
+		document.addEventListener("pointerlockchange", finish);
+		document.addEventListener("pointerlockerror", finish);
+
+		try {
+
+			void element.requestPointerLock()?.then(finish, finish);
+
+		} catch{
+
+			finish();
+
+		}
+
+	}
+
+	/**
+	 * Releases pointer lock without treating the resulting change as an interruption.
 	 */
 
 	private unlockPointer(): void {
 
-		if(document.exitPointerLock === undefined || !this.pointerLocked) {
-
-			return;
-
-		}
-
-		document.exitPointerLock();
-
-	}
-
-	// #region Event Handling
-
-	/**
-	 * Handles pointer move events.
-	 *
-	 * @param event - A pointer event.
-	 */
-
-	private onPointerMove(event: PointerEvent): void {
-
-		if(this.pointerEvents.has(event.pointerId)) {
-
-			// Refresh the pointer event.
-			this.pointerEvents.set(event.pointerId, event);
-
-		} else if(!this.pointerLocked) {
-
-			// No active actions.
-			return;
-
-		}
-
-		let { movementX, movementY } = event;
-
-		if(movementX === undefined || movementY === undefined) {
-
-			movementX = event.screenX - screen.x;
-			movementY = event.screenY - screen.y;
-			screen.x = event.screenX;
-			screen.y = event.screenY;
-
-		}
-
-		const movementEvent = this.movementEvent;
-		const sensitivityX = this.settings.pointer.sensitivityX;
-		const sensitivityY = this.settings.pointer.sensitivityY;
-		movementEvent.pointerCount = this.pointerEvents.size;
-		movementEvent.deltaX = movementX * sensitivityX;
-		movementEvent.deltaY = movementY * sensitivityY;
-		movementEvent.x = event.screenX;
-		movementEvent.y = event.screenY;
-		this.dispatchEvent(movementEvent);
-
-	}
-
-	/**
-	 * Handles pointer lock change events.
-	 */
-
-	private onPointerLockChange(): void {
+		this.ownsPointerLock = false;
 
 		if(this.pointerLocked) {
 
-			for(const event of this.deferredMouseEvents) {
-
-				this.onMouseDown(event);
-
-			}
-
-			return;
-
-		}
-
-		for(const event of this.deferredMouseEvents) {
-
-			this.onMouseUp(event);
-
-		}
-
-		this.deferredMouseEvents.clear();
-
-	}
-
-	/**
-	 * Handles native `mousedown` events.
-	 *
-	 * Mouse events are used because pointer events don't fire for other mouse buttons while a pointer is active.
-	 *
-	 * @param event - A mouse event.
-	 */
-
-	private onMouseDownNative(event: MouseEvent): void {
-
-		const behavior = this.settings.pointer.getLockBehavior(event.button);
-
-		if(behavior === "lock") {
-
-			this.deferredMouseEvents.add(event);
-			void this.lockPointer();
-
-			if(this.pointerLocked) {
-
-				// Already locked by another pointer.
-				this.onMouseDown(event);
-
-			}
-
-			return;
-
-		}
-
-		if(behavior === "lock-hold") {
-
-			void this.lockPointer();
-
-		}
-
-		this.onMouseDown(event);
-
-	}
-
-	/**
-	 * Handles native `mouseup` events.
-	 *
-	 * Mouse events are used because pointer events don't fire for other mouse buttons while a pointer is active.
-	 *
-	 * @param event - A mouse event.
-	 */
-
-	private onMouseUpNative(event: MouseEvent): void {
-
-		if(this.settings.pointer.getLockBehavior(event.button) !== "lock") {
-
-			this.onMouseUp(event);
+			this.domElement?.ownerDocument.exitPointerLock?.();
 
 		}
 
 	}
 
+	// #endregion
+
 	/**
-	 * Handles `mousedown` and `pointerdown` events.
+	 * Handles native mouse presses, including additional buttons on an active pointer.
 	 *
-	 * @param event - A mouse event.
+	 * @param event - The native mouse press.
 	 */
 
 	private onMouseDown(event: MouseEvent): void {
 
-		const actions = this.settings.pointerBindings.matchMouseEvent(event);
+		const button = event.button as PointerButton;
+		this.mouseButtons.add(button);
 
-		if(actions === undefined || actions.length === 0) {
+		if(button === PointerButton.MAIN) {
 
-			return;
+			this.gestures.mouseDown();
 
 		}
 
-		this.dispatchEvent({
-			type: "activate",
-			action: actions[0]
-		});
+		const behavior = this.settings.pointer.getLockBehavior(button);
 
-		this.activeActions.add(actions[0]);
+		if(behavior !== "none" && this.domElement?.requestPointerLock !== undefined) {
+
+			this.lockButtons.set(button, behavior);
+			this.lockPointer();
+
+		}
+
+		this.onPress(button, event);
 
 	}
 
 	/**
-	 * Handles `mouseup` and `pointerup` events.
+	 * Handles native mouse releases, retaining a latched lock until pointer lock ends.
 	 *
-	 * @param event - A mouse event.
+	 * @param event - The native mouse release.
 	 */
 
 	private onMouseUp(event: MouseEvent): void {
 
-		const actions = this.settings.pointerBindings.match(event.button);
+		const button = event.button as PointerButton;
 
-		if(actions === undefined || actions.length === 0) {
+		if(!this.mouseButtons.delete(button) || this.lockButtons.get(button) === "lock") {
 
 			return;
 
 		}
 
-		for(const action of actions) {
+		if(this.lockButtons.delete(button) && this.lockButtons.size === 0 && this.ownsPointerLock) {
 
-			if(!this.activeActions.has(action)) {
-
-				continue;
-
-			}
-
-			this.dispatchEvent({
-				type: "deactivate",
-				action
-			});
-
-			this.activeActions.delete(action);
+			this.unlockPointer();
 
 		}
+
+		this.onRelease(button);
 
 	}
 
 	/**
-	 * Handles `pointerdown` events.
+	 * Starts movement tracking and captures pointers used without pointer lock.
 	 *
-	 * @param event - A pointer event.
+	 * @param event - The native pointer press.
 	 */
 
 	private onPointerDown(event: PointerEvent): void {
 
-		this.pointerEvents.set(event.pointerId, event);
+		this.pointers.set(event.pointerId, event);
+		this.screenX = event.screenX;
+		this.screenY = event.screenY;
 
-		screen.x = event.screenX;
-		screen.y = event.screenY;
+		if(event.isTrusted && !this.pointerLocked && (event.pointerType !== "mouse" ||
+			this.settings.pointer.getLockBehavior(event.button) === "none" ||
+			this.domElement?.requestPointerLock === undefined)) {
 
-		if(!this.pointerLocked && this.settings.pointer.getLockBehavior(event.button) === "none") {
-
-			// The capture will be implicitly released after a pointerup or pointercancel event.
-			this.domElement?.setPointerCapture(event.pointerId);
+			this.domElement?.setPointerCapture?.(event.pointerId);
 
 		}
 
-		// Native mouse events are already handled.
+		// Prevent compatibility mouse events for touch and pen. Their click events are filtered separately.
 		if(event.pointerType !== "mouse") {
 
-			// Handle touch/pen events like mouse events.
-			this.onMouseDown(event);
-
-			// Prevent simulated mouse events.
 			event.preventDefault();
+			this.gestures.pointerDown(event);
+			this.onPress(event.button, event, event.pointerId);
 
 		}
 
 	}
 
 	/**
-	 * Handles `pointerup` events.
+	 * Ends movement tracking and completes a possible tap.
 	 *
-	 * @param event - A pointer event.
+	 * @param event - The native pointer release.
 	 */
 
 	private onPointerUp(event: PointerEvent): void {
 
-		this.pointerEvents.delete(event.pointerId);
+		const press = this.pointers.get(event.pointerId);
+		this.pointers.delete(event.pointerId);
 
-		if(event.pointerType !== "mouse") {
+		if(press !== undefined && event.pointerType !== "mouse") {
 
-			// Handle touch/pen events like mouse events.
-			this.onMouseUp(event);
+			const revision = this.revision;
+			this.onRelease(press.button, event.pointerId);
 
-			// Prevent simulated mouse events.
-			event.preventDefault();
+			if(revision === this.revision) {
+
+				this.gestures.pointerUp(event);
+
+			}
 
 		}
 
 	}
 
 	/**
-	 * Handles `contextmenu` events.
+	 * Emits movement for captured or locked pointers and updates tap candidates.
 	 *
-	 * @param event - A pointer event.
+	 * @param event - The native pointer movement.
 	 */
 
-	private onContextMenu(event: PointerEvent): void {
+	private onPointerMove(event: PointerEvent): void {
 
-		const actions = this.settings.pointerBindings.matchMouseEvent(event);
+		if(!this.pointers.has(event.pointerId) && !this.pointerLocked) {
 
-		if(actions !== undefined && actions.length > 0) {
-
-			event.preventDefault();
+			return;
 
 		}
+
+		this.gestures.pointerMove(event);
+
+		const movement = this.movementEvent;
+		movement.pointerCount = this.pointers.size;
+		movement.deltaX = (event.movementX ?? event.screenX - this.screenX) * this.settings.pointer.sensitivityX;
+		movement.deltaY = (event.movementY ?? event.screenY - this.screenY) * this.settings.pointer.sensitivityY;
+		movement.x = this.screenX = event.screenX;
+		movement.y = this.screenY = event.screenY;
+		this.dispatchEvent(movement);
 
 	}
 
 	/**
-	 * Handles `wheel` events.
+	 * Fires a one-shot wheel action if the rotation is bound.
 	 *
-	 * @param event - A wheel event.
+	 * @param event - The native wheel event.
 	 */
 
 	private onWheel(event: WheelEvent): void {
 
-		const actions = this.settings.pointerBindings.matchWheelEvent(event);
+		const rotation = getWheelRotation(event);
+		const action = rotation === undefined ? undefined : this.settings.bindings.matchWheel(rotation, this.inputState);
 
-		if(actions === undefined || actions.length === 0) {
+		if(action !== undefined) {
 
-			return;
+			event.preventDefault();
+			this.trigger(action);
 
 		}
-
-		event.preventDefault();
-
-		this.dispatchEvent({
-			type: "activate",
-			action: actions[0]
-		});
-
-		this.activeActions.add(actions[0]);
 
 	}
 
 	/**
-	 * Handles `keydown` events.
+	 * Routes DOM and binding change events.
 	 *
-	 * @param event - A keyboard event.
+	 * @param event - The event.
 	 */
-
-	private onKeyDown(event: KeyboardEvent): void {
-
-		if(event.repeat) {
-
-			return;
-
-		}
-
-		const actions = this.settings.keyBindings.matchKeyboardEvent(event);
-
-		if(actions === undefined || actions.length === 0) {
-
-			return;
-
-		}
-
-		event.preventDefault();
-
-		this.dispatchEvent({
-			type: "activate",
-			action: actions[0]
-		});
-
-		this.activeActions.add(actions[0]);
-
-	}
-
-	/**
-	 * Handles `keyup` events.
-	 *
-	 * @param event - A keyboard event.
-	 */
-
-	private onKeyUp(event: KeyboardEvent): void {
-
-		const actions = this.settings.keyBindings.match(event.code as KeyCode);
-
-		if(actions === undefined || actions.length === 0) {
-
-			return;
-
-		}
-
-		event.preventDefault();
-
-		for(const action of actions) {
-
-			if(!this.activeActions.has(action)) {
-
-				continue;
-
-			}
-
-			this.dispatchEvent({
-				type: "deactivate",
-				action
-			});
-
-			this.activeActions.delete(action);
-
-		}
-
-	}
-
-	/**
-	 * Handles `pointercancel` events.
-	 *
-	 * @param event - A pointer event.
-	 */
-
-	private onPointerCancel(event: PointerEvent): void {
-
-		this.resetInputState();
-
-	}
-
-	/**
-	 * Cancels active interactions on visibility loss.
-	 */
-
-	private onVisibilityChange(): void {
-
-		if(document.hidden) {
-
-			this.resetInputState();
-
-		}
-
-	}
 
 	handleEvent(event: Event): void {
+
+		if(!this.enabled) {
+
+			return;
+
+		}
 
 		switch(event.type) {
 
@@ -704,11 +799,11 @@ export class InputManager extends EventTarget<InputManagerEventMap> implements D
 				break;
 
 			case "mousedown":
-				this.onMouseDownNative(event as MouseEvent);
+				this.onMouseDown(event as MouseEvent);
 				break;
 
 			case "mouseup":
-				this.onMouseUpNative(event as MouseEvent);
+				this.onMouseUp(event as MouseEvent);
 				break;
 
 			case "pointerdown":
@@ -719,39 +814,81 @@ export class InputManager extends EventTarget<InputManagerEventMap> implements D
 				this.onPointerUp(event as PointerEvent);
 				break;
 
-			case "pointercancel":
-				this.onPointerCancel(event as PointerEvent);
+			case "lostpointercapture":
+				if(!this.pointerLocked && this.pointers.has((event as PointerEvent).pointerId)) {
+
+					this.resetInputState();
+
+				}
+
 				break;
 
 			case "pointerlockchange":
-				this.onPointerLockChange();
+				if(this.ownsPointerLock && !this.pointerLocked) {
+
+					this.resetInputState();
+
+				}
+
 				break;
 
 			case "contextmenu":
-				this.onContextMenu(event as PointerEvent);
+				if(this.settings.bindings.matchesContextMenu(this.inputState)) {
+
+					(event as MouseEvent).preventDefault();
+
+				}
+
+				break;
+
+			case "click":
+				this.gestures.click(event as MouseEvent);
 				break;
 
 			case "wheel":
 				this.onWheel(event as WheelEvent);
 				break;
 
-			case "keydown":
-				this.onKeyDown(event as KeyboardEvent);
+			case "keydown": {
+
+				const key = event as KeyboardEvent;
+
+				if(!key.repeat) {
+
+					this.onPress(key.code as KeyCode, key);
+
+				}
+
 				break;
 
+			}
+
 			case "keyup":
-				this.onKeyUp(event as KeyboardEvent);
+				this.onRelease((event as KeyboardEvent).code as KeyCode);
 				break;
 
 			case "visibilitychange":
-				this.onVisibilityChange();
+				if(this.domElement?.ownerDocument.hidden === true) {
+
+					this.resetInputState();
+
+				}
+
+				break;
+
+			case "change":
+			case "blur":
+			case "pointercancel":
+				this.resetInputState();
 				break;
 
 		}
 
 	}
 
-	// #endregion
+	/**
+	 * Stops listening for input and settings changes.
+	 */
 
 	dispose(): void {
 
@@ -760,18 +897,3 @@ export class InputManager extends EventTarget<InputManagerEventMap> implements D
 	}
 
 }
-
-/*
-
-TODO
-
-InputManager
-	handles ALL events
-	keeps track of events and collective state
-	checks if released keys influence other keys that relied on it
-		in which case the action is cancelled
-		or another action is triggered that was previously superceded by the more complex input
-			this is some kind of "immediate" mode that solely looks at which keys are still pressed down
-	could also add support for controller inputs
-
-*/

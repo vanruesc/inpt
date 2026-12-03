@@ -1,5 +1,39 @@
+import { SequenceInput } from "../settings/bindings/SequenceInput.js";
+import { Input } from "./Input.js";
+import { KeyCode } from "./KeyCode.js";
+import { Modifier } from "./Modifier.js";
+import { PointerButton } from "./PointerButton.js";
+import { SequenceProgress } from "./SequenceProgress.js";
+
 /**
- * An input state tracker.
+ * The physical keys associated with each generic modifier.
+ */
+
+const modifierKeys = new Map<Modifier, readonly [KeyCode, KeyCode]>([
+	["Alt", ["AltLeft", "AltRight"]],
+	["Ctrl", ["ControlLeft", "ControlRight"]],
+	["Meta", ["MetaLeft", "MetaRight"]],
+	["Shift", ["ShiftLeft", "ShiftRight"]]
+]);
+
+/**
+ * The generic modifier associated with each physical modifier key.
+ */
+
+const modifiers = new Map<Input, Modifier>();
+
+for(const [modifier, keys] of modifierKeys) {
+
+	for(const key of keys) {
+
+		modifiers.set(key, modifier);
+
+	}
+
+}
+
+/**
+ * Tracks held inputs and the progress of released-step sequences.
  *
  * @group Core
  * @internal
@@ -8,51 +42,224 @@
 export class InputState {
 
 	/**
-	 * ?
+	 * The press index of each held input.
 	 */
 
-	readonly sth: number;
+	private readonly indices: Map<Input, number>;
 
 	/**
-	 * Constructs a new input state.
+	 * The pointers holding each button. Touch and pen can hold the same button concurrently.
+	 */
+
+	private readonly pointers: Map<PointerButton, Set<number>>;
+
+	/**
+	 * The progress of each sequence in the registry.
+	 */
+
+	private readonly sequences: Map<SequenceInput, SequenceProgress>;
+
+	/**
+	 * The most recent press index.
+	 */
+
+	private pressIndex: number;
+
+	/**
+	 * Constructs an empty input state.
 	 */
 
 	constructor() {
 
-		this.sth = 0;
+		this.indices = new Map();
+		this.pointers = new Map();
+		this.sequences = new Map();
+		this.pressIndex = 0;
+
+	}
+
+	/**
+	 * Records a press and returns whether the input was newly held.
+	 *
+	 * @param input - A physical key or pointer button.
+	 * @param pointerId - The source of a pointer button, when applicable.
+	 * @return Whether the input transitioned to held.
+	 */
+
+	press(input: KeyCode | PointerButton, pointerId = -1): boolean {
+
+		if(typeof input === "number") {
+
+			let pointers = this.pointers.get(input);
+
+			if(pointers === undefined) {
+
+				pointers = new Set();
+				this.pointers.set(input, pointers);
+
+			}
+
+			pointers.add(pointerId);
+
+		}
+
+		if(this.indices.has(input)) {
+
+			return false;
+
+		}
+
+		const index = ++this.pressIndex;
+		this.indices.set(input, index);
+
+		const modifier = modifiers.get(input);
+
+		if(modifier !== undefined && !this.indices.has(modifier)) {
+
+			// Give the modifier one index for the entire time either side is held.
+			this.indices.set(modifier, index);
+
+		}
+
+		return true;
+
+	}
+
+	/**
+	 * Records a release and returns whether the input is no longer held.
+	 *
+	 * @param input - A physical key or pointer button.
+	 * @param pointerId - The source of a pointer button, when applicable.
+	 * @return Whether the input transitioned to released.
+	 */
+
+	release(input: KeyCode | PointerButton, pointerId = -1): boolean {
+
+		if(typeof input === "number") {
+
+			const pointers = this.pointers.get(input);
+
+			if(pointers === undefined || !pointers.delete(pointerId) || pointers.size > 0) {
+
+				return false;
+
+			}
+
+			this.pointers.delete(input);
+
+		}
+
+		const released = this.indices.delete(input);
+		const modifier = modifiers.get(input);
+
+		if(modifier !== undefined && modifierKeys.get(modifier)!.every(key => !this.indices.has(key))) {
+
+			this.indices.delete(modifier);
+
+		}
+
+		return released;
+
+	}
+
+	/**
+	 * Checks whether input requirements are held, optionally in increasing press order.
+	 *
+	 * @param inputs - The required inputs.
+	 * @param ordered - Whether to compare their press order.
+	 * @return Whether every requirement is satisfied.
+	 */
+
+	matches(inputs: readonly Input[], ordered = false): boolean {
+
+		let previous = 0;
+
+		for(const input of inputs) {
+
+			const index = this.indices.get(input);
+
+			if(index === undefined || (ordered && index <= previous)) {
+
+				return false;
+
+			}
+
+			previous = index;
+
+		}
+
+		return true;
+
+	}
+
+	/**
+	 * Checks whether a fresh physical press matches a primary input.
+	 *
+	 * @param primary - The required primary input.
+	 * @param input - The physical input that was pressed.
+	 * @return Whether this press started a hold of the primary input.
+	 */
+
+	matchesPress(primary: Input, input: KeyCode | PointerButton): boolean {
+
+		return primary === input || (modifiers.get(input) === primary && this.indices.get(primary) === this.pressIndex);
+
+	}
+
+	/**
+	 * Advances a released-step sequence on a fresh press.
+	 *
+	 * The previous step's press index changes if it was released and pressed again.
+	 *
+	 * @param sequence - The sequence descriptor.
+	 * @param input - The physical input that was pressed.
+	 * @param time - The time of the press, in milliseconds.
+	 * @return Whether the sequence just completed.
+	 */
+
+	advanceSequence(sequence: SequenceInput, input: KeyCode | PointerButton, time: number): boolean {
+
+		const { inputs, maxGap = 1000 } = sequence;
+		const progress = this.sequences.get(sequence);
+		let step = 0;
+
+		if(progress !== undefined &&
+			time - progress.time <= maxGap &&
+			this.indices.get(inputs[progress.step]) !== progress.pressIndex &&
+			this.matchesPress(inputs[progress.step + 1], input)) {
+
+			step = progress.step + 1;
+
+		} else if(!this.matchesPress(inputs[0], input)) {
+
+			this.sequences.delete(sequence);
+			return false;
+
+		}
+
+		if(step === inputs.length - 1) {
+
+			this.sequences.delete(sequence);
+			return true;
+
+		}
+
+		this.sequences.set(sequence, { step, pressIndex: this.pressIndex, time });
+		return false;
+
+	}
+
+	/**
+	 * Clears all held inputs and sequence progress.
+	 */
+
+	clear(): void {
+
+		this.indices.clear();
+		this.pointers.clear();
+		this.sequences.clear();
+		this.pressIndex = 0;
 
 	}
 
 }
-
-/*
-
-TODO
-
-keep track of inputs
-each tracked input is either a Key or a pointer button
-each tracked input is assigned an incremental index for input sequence matching
-matching happens on each new input and considers the entire input state
-
-bindings -> tree structure
-nodes with single input values or arrays of inputs:
-
-	Alt (initial key stroke
-		KeyX (depends on previous)
-			KeyC (depends on previous)
-				Pointerbutton.MAIN (finally, when the button is pressed there's a match)
-	[Ctrl, KeyX, KeyC] (order doesn't matter)
-
-input state needs to use the bindings to test for matches
-	it constructs InputSequences `input` and uses bindings.match(input)
-		bindings then use that information to perform tree walk
-		if the input is order-independent, the whole input is compared to the first level nodes
-		if it's order-dependent, the first part of the input is compared to the first level nodes, the second to the next level, etc.
-		the bound action that is at the end of the sequence is then returned
-	after finding an action, the input state tracks it together with the InputSequence
-	when an input is released, all tracked action inputs are checked and those that are affected will be deactivated and removed
-	if the input is then pressed again, the matching occurs as before and the action is returned and tracked again
-
-double/triple/... click/tap = mousevent.detail
-
-*/

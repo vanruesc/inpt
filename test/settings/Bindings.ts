@@ -1,73 +1,47 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { Bindings } from "inpt";
+import type { Input } from "inpt";
 
 describe("Bindings", () => {
 
-	it("can be instantiated", () => {
+	it("updates or unbinds matching chords regardless of requirement order", () => {
 
-		assert.doesNotThrow(() => new Bindings());
+		const bindings = new Bindings();
+		const requires: Input[] = ["Ctrl", "Shift"];
+		const input = { type: "chord", primary: "KeyA", requires } as const;
 
-	});
+		bindings.bind(input, "first");
+		bindings.bind(input, "second");
+		requires.reverse();
+		bindings.bind(input, "first", 2);
 
-	it("can be copied", () => {
+		assert.deepEqual(bindings.toJSON().current.map(({ action, priority }) => [action, priority]), [
+			["first", 2], ["second", 0]
+		]);
 
-		const object1 = new Bindings();
-		const object2 = new Bindings();
-		assert.doesNotThrow(() => object1.copy(object2));
-
-	});
-
-	it("can be cloned", () => {
-
-		const object = new Bindings();
-		assert.doesNotThrow(() => object.clone());
-
-	});
-
-	it("can be serialized", () => {
-
-		const object = new Bindings();
-		assert.doesNotThrow(() => JSON.stringify(object));
+		assert.equal(bindings.unbind(input, "second"), true);
+		assert.equal(bindings.unbind(input, "second"), false);
+		assert.deepEqual(bindings.toJSON().current.map(({ action }) => action), ["first"]);
 
 	});
 
-	it("can be deserialized", () => {
+	it("keeps defaults and clones independent from edits and exported data", () => {
 
-		const object0 = new Bindings();
-		const object1 = new Bindings();
+		const bindings = new Bindings();
+		const input = { type: "input", input: "KeyA" } as const;
+		bindings.bind(input, "default").useCurrentBindingsAsDefault();
 
-		object1.fromJSON(JSON.stringify(object0));
+		const clone = bindings.clone();
+		const serialized = bindings.toJSON();
+		Reflect.set(serialized.current[0], "action", "external");
 
-		// Compare JSON strings to ignore unrelated internal properties.
-		assert.equal(JSON.stringify(object0), JSON.stringify(object1));
+		bindings.unbind(input);
+		bindings.bind(input, "current");
+		bindings.applyDefault();
 
-	});
-
-	it("can set bindings", () => {
-
-		const object = new Bindings();
-		assert.doesNotThrow(() => object.bind("KeyA", "test"));
-		assert.ok(object.has("KeyA"));
-
-	});
-
-	it("can remove bindings", () => {
-
-		const object = new Bindings();
-		assert.doesNotThrow(() => object.bind("KeyA", "test"));
-		assert.doesNotThrow(() => object.unbind("KeyA"));
-		assert.ok(!object.has("KeyA"));
-
-	});
-
-	it("can match bindings", () => {
-
-		const object = new Bindings();
-		assert.doesNotThrow(() => object.bind("KeyA", "test"));
-		assert.notEqual(object.match("KeyA"), undefined);
-		assert.equal(object.match("KeyA")!.length, 1);
-		assert.equal(object.match("KeyA")![0], "test");
+		assert.deepEqual(bindings.toJSON(), clone.toJSON());
+		assert.deepEqual(bindings.toJSON().current.map(({ action }) => action), ["default"]);
 
 	});
 
