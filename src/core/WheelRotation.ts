@@ -35,6 +35,8 @@ export enum WheelRotation {
 /**
  * Retrieves the wheel rotation from a given wheel event.
  *
+ * A nonzero vertical delta takes precedence when a wheel event has both axes.
+ *
  * @param event - The event.
  * @return The rotation, or undefined if there is no delta information.
  */
