@@ -1,81 +1,8 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { InputManager, PointerButton, WheelRotation } from "inpt";
-
-/**
- * Routes an input event through the manager.
- *
- * @param manager - The manager under test.
- * @param type - The event type.
- * @param data - Additional event data.
- * @return The routed event.
- */
-
-function send(manager: InputManager, type: string, data: Record<string, unknown> = {}): Event {
-
-	const event = new Event(type, { cancelable: true });
-
-	for(const [key, value] of Object.entries(data)) {
-
-		Object.defineProperty(event, key, { value });
-
-	}
-
-	manager.handleEvent(event);
-	return event;
-
-}
-
-/**
- * Creates a pointer sample with matching viewport and screen coordinates.
- *
- * @param pointerId - The pointer ID.
- * @param clientX - The horizontal position.
- * @param clientY - The vertical position.
- * @param pointerType - The native pointer type.
- * @return Event data for the sample.
- */
-
-function point(pointerId: number, clientX: number, clientY: number, pointerType = "touch") {
-
-	return { pointerId, clientX, clientY, screenX: clientX, screenY: clientY, pointerType, button: PointerButton.MAIN };
-
-}
-
-/**
- * Asserts that a gesture measurement is present and approximately equal to the expected value.
- *
- * @param actual - The measured value.
- * @param expected - The expected value.
- */
-
-function closeTo(actual: number | undefined, expected: number): void {
-
-	assert.ok(actual !== undefined && Math.abs(actual - expected) < 1e-10, `${actual} should be near ${expected}`);
-
-}
-
-/**
- * Records the manager's action and reset events.
- *
- * @param manager - The manager under test.
- * @return The event log.
- */
-
-function record(manager: InputManager): string[] {
-
-	const events: string[] = [];
-
-	for(const type of ["activate", "deactivate", "trigger"] as const) {
-
-		manager.addEventListener(type, ({ action }) => events.push(`${type}:${action}`));
-
-	}
-
-	manager.addEventListener("reset", () => events.push("reset"));
-	return events;
-
-}
+import { closeTo } from "../../support/assert.ts";
+import { point, record, send } from "../../support/inputEvents.ts";
 
 describe("InputManager", () => {
 

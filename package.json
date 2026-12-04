@@ -42,6 +42,7 @@
 		"synthetic-event": "catalog:"
 	},
 	"devDependencies": {
+		"@playwright/test": "catalog:",
 		"@types/node": "catalog:",
 		"del-cli": "catalog:",
 		"esbuild": "catalog:",
@@ -65,8 +66,10 @@
 		"format": "eslint --fix src test && pnpm --filter demo format",
 		"check:types": "tsc -p test/tsconfig.json && pnpm --filter demo check:types",
 		"pretest": "pnpm -r clean && pnpm run lint && pnpm -r build && pnpm run check:types",
-		"test": "node --test",
-		"clean": "del-cli dist public",
+		"test": "pnpm run test:unit",
+		"test:unit": "node --test \"test/unit/**/*.ts\"",
+		"test:e2e": "playwright test --pass-with-no-tests",
+		"clean": "del-cli dist public test/e2e/pages/dist",
 		"prepublishOnly": "run-s test"
 	}
 }

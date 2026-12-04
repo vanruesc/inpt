@@ -1,10 +1,11 @@
 {
 	"extends": "../tsconfig.json",
-	"include": ["."],
+	"include": [".", "../playwright.config.ts"],
 	"compilerOptions": {
+		"allowImportingTsExtensions": true,
 		"noEmit": true,
 		"paths": {
-			// Type-check against source. Node runs the tests against the package bundle.
+			// Browser fixtures bundle from source. Node runs unit tests against the package bundle.
 			"inpt": ["../src/index.ts"]
 		}
 	}

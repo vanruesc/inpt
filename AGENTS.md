@@ -20,7 +20,7 @@
 - Prefer using the project's `pnpm` scripts.
   `pnpm run lint` checks the workspace without modifying files. Use `pnpm run format` when ESLint fixes are needed.
 - Run `pnpm test` for full verification. For a localized change, a focused run such as
-  `node --test test/core/InputManager.ts` is sufficient when it covers the affected behavior. Use the full suite for
+  `node --test test/unit/core/InputManager.ts` is sufficient when it covers the affected behavior. Use the full suite for
   changes that affect multiple areas or shared behavior.
 - `pnpm test` builds the project through `pretest`. If a test invocation bypasses `pretest`, run `pnpm run build:js`
   whenever the bundle is missing or stale.
