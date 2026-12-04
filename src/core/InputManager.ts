@@ -185,6 +185,7 @@ export class InputManager extends EventTarget<InputManagerEventMap> implements D
 		this.movementEvent = {
 			type: "move",
 			pointerCount: 0,
+			gesturePointerCount: 0,
 			deltaX: 0,
 			deltaY: 0,
 			x: 0,

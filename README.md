@@ -35,6 +35,20 @@ inputManager.addEventListener("deactivate", event => console.log(event));
 inputManager.addEventListener("move", event => console.log(event));
 ```
 
+### Centroid panning
+
+Every move reports `gesturePointerCount`, the number of eligible non-mouse pointers. On eligible non-mouse moves, `centroidX` and `centroidY` give their center in viewport CSS pixels, including the position of a single contact. Mouse moves leave the centroid coordinates undefined. During pointer lock the centroid coordinates are undefined and the eligible count is zero.
+
+On multi-pointer movement, `deltaX` and `deltaY` describe the centroid's movement in CSS pixels, scaled by the pointer sensitivity. Adding or removing a pointer rebases these deltas so panning stays smooth.
+
+```js
+inputManager.addEventListener("move", ({ centroidX, centroidY, gesturePointerCount, deltaX, deltaY }) => {
+	if(centroidX !== undefined && centroidY !== undefined && gesturePointerCount >= 2) {
+		panBy(deltaX, deltaY);
+	}
+});
+```
+
 ## Settings
 
 ### Configuration

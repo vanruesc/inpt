@@ -201,8 +201,11 @@ export class PointerMovement {
 
 		const position = this.positions.get(event.pointerId);
 		movement.pointerCount = this.positions.size;
+		movement.gesturePointerCount = this.count;
 		movement.x = event.screenX;
 		movement.y = event.screenY;
+		movement.centroidX = undefined;
+		movement.centroidY = undefined;
 		movement.scale = undefined;
 		movement.rotation = undefined;
 
@@ -228,9 +231,21 @@ export class PointerMovement {
 			position.x = event.clientX;
 			position.y = event.clientY;
 
-			if(this.count >= 2) {
+			if(this.count > 0) {
 
-				this.moveGesture(movement);
+				if(this.count === 1) {
+
+					this.centerX = position.x;
+					this.centerY = position.y;
+
+				} else {
+
+					this.moveGesture(movement);
+
+				}
+
+				movement.centroidX = this.centerX;
+				movement.centroidY = this.centerY;
 
 			}
 

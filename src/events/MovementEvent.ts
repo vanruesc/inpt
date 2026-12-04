@@ -15,6 +15,12 @@ export interface MovementEvent extends Event<"move"> {
 	pointerCount: number;
 
 	/**
+	 * The number of active non-mouse pointers eligible for gestures. Zero during pointer lock.
+	 */
+
+	gesturePointerCount: number;
+
+	/**
 	 * The position change along the X-axis. Multi-pointer gestures report centroid movement.
 	 */
 
@@ -37,6 +43,18 @@ export interface MovementEvent extends Event<"move"> {
 	 */
 
 	y: number;
+
+	/**
+	 * The horizontal center of eligible pointers in viewport CSS pixels, available on eligible non-mouse moves.
+	 */
+
+	centroidX?: number;
+
+	/**
+	 * The vertical center of eligible pointers in viewport CSS pixels, available on eligible non-mouse moves.
+	 */
+
+	centroidY?: number;
 
 	/**
 	 * The multiplicative change in mean pointer distance, available with at least two non-mouse pointers.

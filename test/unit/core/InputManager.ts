@@ -289,10 +289,14 @@ describe("InputManager", () => {
 
 		const events = record(manager);
 		const moves: { deltaX: number; deltaY: number; scale?: number; rotation?: number }[] = [];
+		const centers: [number | undefined, number | undefined, number, number][] = [];
 
-		manager.addEventListener("move", ({ deltaX, deltaY, scale, rotation }) => {
+		manager.addEventListener("move", (event) => {
+
+			const { deltaX, deltaY, scale, rotation, centroidX, centroidY, gesturePointerCount, pointerCount } = event;
 
 			moves.push({ deltaX, deltaY, scale, rotation });
+			centers.push([centroidX, centroidY, gesturePointerCount, pointerCount]);
 
 		});
 
@@ -325,9 +329,13 @@ describe("InputManager", () => {
 		assert.deepEqual(moves[5], { deltaX: 0, deltaY: 0, scale: 1, rotation: undefined });
 
 		send(manager, "pointerup", point(8, 20, 0));
-		send(manager, "pointermove", { ...point(5, 3, 4), movementX: 0, movementY: 0 });
+		send(manager, "pointermove", { ...point(5, 3, 4), screenX: 103, screenY: 104, movementX: 0, movementY: 0 });
 		assert.deepEqual(moves[6], { deltaX: 3, deltaY: 4, scale: undefined, rotation: undefined });
 		assert.deepEqual(events, ["activate:zoom", "activate:rotate", "deactivate:rotate", "deactivate:zoom"]);
+		assert.deepEqual(centers, [
+			[10, 0, 2, 3], [20 / 3, 20 / 3, 3, 4], [20 / 3, -40 / 3, 3, 4], [20 / 3, 20 / 3, 3, 4],
+			[undefined, undefined, 3, 4], [10, 0, 2, 3], [3, 4, 1, 2]
+		]);
 
 	});
 
@@ -371,8 +379,12 @@ describe("InputManager", () => {
 		manager.settings.bindings.bind({ type: "pinch" }, "zoom");
 
 		const events = record(manager);
-		const scales: (number | undefined)[] = [];
-		manager.addEventListener("move", ({ scale }) => scales.push(scale));
+		const moves: [number | undefined, number | undefined, number | undefined, number][] = [];
+		manager.addEventListener("move", ({ scale, centroidX, centroidY, gesturePointerCount }) => {
+
+			moves.push([scale, centroidX, centroidY, gesturePointerCount]);
+
+		});
 
 		send(manager, "pointerdown", point(1, 0, 0));
 		send(manager, "pointerdown", point(2, 10, 0));
@@ -386,7 +398,7 @@ describe("InputManager", () => {
 		send(manager, "pointercancel", point(2, 44, 0));
 		send(manager, "pointermove", point(2, 50, 0));
 
-		assert.deepEqual(scales, [undefined, 1.1]);
+		assert.deepEqual(moves, [[undefined, undefined, undefined, 0], [1.1, 22, 0, 2]]);
 		assert.deepEqual(events, ["activate:zoom", "deactivate:zoom", "activate:zoom", "deactivate:zoom", "reset"]);
 
 	});
