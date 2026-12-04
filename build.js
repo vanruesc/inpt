@@ -10,7 +10,7 @@ const banner = `/**
  * @license ${pkg.license}
  */`;
 
-const lib = {
+const options = {
 	entryPoints: ["./src/index.ts"],
 	outfile: "./dist/index.js",
 	banner: { js: banner },
@@ -18,19 +18,6 @@ const lib = {
 	format: "esm",
 	bundle: true
 };
-
-const demo = {
-	entryPoints: ["./demo/src/index.ts"],
-	tsconfig: "./demo/tsconfig.json",
-	outdir: "./public/demo",
-	logLevel: "info",
-	format: "iife",
-	target: "es6",
-	minify: !watch,
-	bundle: true
-};
-
-const options = process.argv.includes("--demo") ? demo : lib;
 
 if(watch) {
 

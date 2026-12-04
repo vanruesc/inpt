@@ -1,0 +1,33 @@
+{
+	"name": "demo",
+	"private": true,
+	"description": "The inpt demo.",
+	"type": "module",
+	"dependencies": {
+		"inpt": "workspace:",
+		"tweakpane": "catalog:"
+	},
+	"devDependencies": {
+		"@tweakpane/core": "catalog:",
+		"cpy-cli": "catalog:",
+		"del-cli": "catalog:",
+		"esbuild": "catalog:",
+		"eslint": "catalog:",
+		"npm-run-all": "catalog:",
+		"serve": "catalog:",
+		"typescript": "catalog:"
+	},
+	"scripts": {
+		"watch": "pnpm run build:copy && run-p watch:js start",
+		"watch:js": "node build.js -w",
+		"start": "serve dist -Lu",
+		"build": "run-p build:*",
+		"build:js": "node build.js",
+		"build:copy": "cpy \"static/**/*\" dist",
+		"lint": "eslint src",
+		"format": "eslint --fix src",
+		"check:types": "tsc -p tsconfig.json",
+		"clean": "del-cli dist",
+		"deploy": "cpy \"dist/**/*\" ../../public/demo"
+	}
+}

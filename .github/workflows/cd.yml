@@ -34,6 +34,8 @@ jobs:
           else
             pnpm publish --ignore-scripts --provenance
           fi
+      - name: Stage demo for GitHub Pages
+        run: pnpm --filter demo run deploy
       - uses: JamesIves/github-pages-deploy-action@v4
         with:
           branch: gh-pages
