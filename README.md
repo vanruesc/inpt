@@ -85,4 +85,4 @@ fetch("./inpt.json")
 
 ## Contributing
 
-Maintain the existing coding style. Add unit tests for any new or changed functionality. Lint and test your code.
+See the [contribution guidelines](.github/CONTRIBUTING.md).
