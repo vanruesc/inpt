@@ -18,14 +18,14 @@ Run `pnpm install` from the repository root. The published library lives in `src
 
 Add or update tests for new or changed behavior. Unit tests live in `test/unit`, with helpers in `test/support`.
 Run `pnpm test` before opening a pull request. It builds the workspace, runs ESLint and TypeScript checks, and runs the
-unit tests.
+unit tests followed by the Chromium tests. Install Chromium with `pnpm exec playwright install --no-shell chromium`.
 
 For focused checks, run `pnpm run test:unit` or pass a specific file to Node, such as
 `node --test test/unit/core/InputManager.ts`. If the library bundle is missing or stale, run `pnpm run build:js` first.
 
-Add browser specs under `test/e2e` and their fixtures under `test/e2e/pages`. Run `pnpm test:e2e` separately. On each run,
-Playwright invokes `test/build.js` to bundle the TypeScript fixtures with esbuild, then starts a Python 3 server to serve
-the fixture directory. Install Chromium with `pnpm exec playwright install --no-shell chromium`.
+Add Chromium specs under `test/e2e` and their fixtures under `test/e2e/pages`. Run `pnpm test:e2e` for a focused browser
+check. Playwright invokes `test/build.js` to bundle the TypeScript fixtures with esbuild, then starts a Python 3 server
+to serve the fixture directory.
 
 Verify changes that affect the demo in a browser when practical.
 

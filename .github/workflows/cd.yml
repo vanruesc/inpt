@@ -23,6 +23,8 @@ jobs:
           runtime: node@24
           cache: true
           require-lockfile: true
+      - name: Install Chromium
+        run: pnpm exec playwright install --with-deps --no-shell chromium
       - name: Build and test
         run: pnpm test
       - name: Publish to npm

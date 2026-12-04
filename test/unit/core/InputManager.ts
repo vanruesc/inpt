@@ -1,39 +1,10 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { InputManager, PointerButton, WheelRotation } from "inpt";
+import { InputManager, PointerButton } from "inpt";
 import { closeTo } from "../../support/assert.ts";
 import { point, record, send } from "../../support/inputEvents.ts";
 
 describe("InputManager", () => {
-
-	it("switches actions mid-drag and keeps generic Ctrl held across both sides", () => {
-
-		const manager = new InputManager();
-		manager.settings.bindings.set([
-			{ input: { type: "input", input: PointerButton.MAIN }, action: "move" },
-			{ input: { type: "chord", primary: PointerButton.MAIN, requires: ["Ctrl"] }, action: "resize" }
-		]);
-
-		const events = record(manager);
-
-		send(manager, "mousedown", { button: PointerButton.MAIN });
-		send(manager, "keydown", { code: "ControlLeft" });
-		send(manager, "keydown", { code: "ControlRight" });
-		send(manager, "keyup", { code: "ControlLeft" });
-		send(manager, "keyup", { code: "ControlRight" });
-		send(manager, "mouseup", { button: PointerButton.MAIN });
-
-		send(manager, "keydown", { code: "ControlRight" });
-		send(manager, "mousedown", { button: PointerButton.MAIN });
-		send(manager, "mouseup", { button: PointerButton.MAIN });
-
-		assert.deepEqual(events, [
-			"activate:move", "deactivate:move", "activate:resize",
-			"deactivate:resize", "activate:move", "deactivate:move",
-			"activate:resize", "deactivate:resize"
-		]);
-
-	});
 
 	it("matches ordered holds across unrelated presses and preserves the generic modifier's press order", () => {
 
@@ -155,31 +126,6 @@ describe("InputManager", () => {
 
 	});
 
-	it("triggers commands only on fresh primary presses and consumes matching wheel events", () => {
-
-		const manager = new InputManager();
-		manager.settings.bindings.set([
-			{ input: { type: "trigger", event: "press", input: "KeyS", requires: ["Ctrl"] }, action: "save" },
-			{ input: { type: "trigger", event: "wheel", rotation: WheelRotation.NEGATIVE_Y }, action: "zoom" },
-			{ input: { type: "trigger", event: "wheel", rotation: WheelRotation.POSITIVE_X }, action: "horizontal" }
-		]);
-
-		const events = record(manager);
-
-		send(manager, "keydown", { code: "KeyS" });
-		send(manager, "keydown", { code: "ControlLeft" });
-		send(manager, "keydown", { code: "KeyS", repeat: true });
-		send(manager, "keyup", { code: "KeyS" });
-		const save = send(manager, "keydown", { code: "KeyS" });
-		const wheel = send(manager, "wheel", { deltaX: 0, deltaY: -10 });
-		send(manager, "wheel", { deltaX: 20, deltaY: 10 });
-
-		assert.equal(save.defaultPrevented, true);
-		assert.equal(wheel.defaultPrevented, true);
-		assert.deepEqual(events, ["trigger:save", "trigger:zoom"]);
-
-	});
-
 	it("requires released sequence steps and clears progress after a gap, unrelated press, or blur", () => {
 
 		const manager = new InputManager();
@@ -237,13 +183,13 @@ describe("InputManager", () => {
 
 	});
 
-	it("uses native mouse click counts and cancels pending exclusive clicks on reset", ({ mock }) => {
+	it("waits for higher click counts and cancels pending exclusive clicks on reset", ({ mock }) => {
 
 		mock.timers.enable({ apis: ["setTimeout"] });
 		const manager = new InputManager();
 		const click = { type: "trigger", event: "click" } as const;
 		const { bindings, pointer } = manager.settings;
-		bindings.bind(click, "single").bind({ ...click, count: 2 }, "double");
+		bindings.bind({ ...click, exclusive: true }, "exclusive").bind({ ...click, count: 2 }, "double");
 		const events = record(manager);
 
 		/**
@@ -259,14 +205,6 @@ describe("InputManager", () => {
 			send(manager, "click", { button: PointerButton.MAIN, detail, pointerType: "mouse" });
 
 		}
-
-		mouseClick(1);
-		mouseClick(2);
-		assert.deepEqual(events, ["trigger:single", "trigger:double"]);
-
-		bindings.unbind(click);
-		bindings.bind({ ...click, exclusive: true }, "exclusive");
-		events.length = 0;
 
 		mouseClick(1);
 		assert.deepEqual(events, []);
@@ -287,7 +225,7 @@ describe("InputManager", () => {
 
 	});
 
-	it("recognizes touch and pen taps once, discarding long, moved, and canceled presses", () => {
+	it("counts touch and pen taps separately and rejects long pen presses", () => {
 
 		const manager = new InputManager();
 		manager.settings.bindings.set([
@@ -298,37 +236,19 @@ describe("InputManager", () => {
 
 		const events = record(manager);
 
-		const touch = {
-			pointerId: 1,
-			pointerType: "touch",
-			isPrimary: true,
-			button: PointerButton.MAIN,
-			clientX: 0,
-			clientY: 0
-		};
-
-		const pen = { ...touch, pointerId: 2, pointerType: "pen" };
+		const touch = { ...point(1, 0, 0), isPrimary: true };
+		const pen = { ...point(2, 0, 0, "pen"), isPrimary: true };
 
 		send(manager, "pointerdown", { ...touch, timeStamp: 0 });
 		send(manager, "pointerup", { ...touch, timeStamp: 10 });
-		send(manager, "click", { ...touch, detail: 1 });
-		send(manager, "pointerdown", { ...touch, timeStamp: 50 });
-		send(manager, "pointerup", { ...touch, timeStamp: 60 });
-		send(manager, "click", { ...touch, detail: 2 });
 		send(manager, "pointerdown", { ...pen, timeStamp: 80 });
 		send(manager, "pointerup", { ...pen, timeStamp: 100 });
 		send(manager, "click", { ...pen, detail: 1 });
 
 		send(manager, "pointerdown", { ...pen, timeStamp: 200 });
 		send(manager, "pointerup", { ...pen, timeStamp: 500 });
-		send(manager, "pointerdown", { ...touch, timeStamp: 510 });
-		send(manager, "pointermove", { ...touch, clientX: 30, timeStamp: 515 });
-		send(manager, "pointerup", { ...touch, timeStamp: 520 });
-		send(manager, "pointerdown", { ...touch, timeStamp: 530 });
-		send(manager, "pointercancel", { ...touch, timeStamp: 540 });
-		send(manager, "pointerup", { ...touch, timeStamp: 550 });
 
-		assert.deepEqual(events, ["trigger:tap", "trigger:double-tap", "trigger:tap", "reset"]);
+		assert.deepEqual(events, ["trigger:tap", "trigger:tap"]);
 
 	});
 
