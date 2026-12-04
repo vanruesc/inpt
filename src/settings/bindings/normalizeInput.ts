@@ -4,6 +4,9 @@ import { BindingInput } from "./BindingInput.js";
 /**
  * Copies and normalizes a set of held requirements for comparison.
  *
+ * Pointer buttons and key codes use the lexicographic order of their string representations,
+ * so registration and lookup produce the same key regardless of requirement order.
+ *
  * @param inputs - The required inputs.
  * @return The unique requirements in a consistent order.
  */
