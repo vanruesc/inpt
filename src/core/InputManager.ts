@@ -1,5 +1,7 @@
 import { Event, EventTarget } from "synthetic-event";
 import { MovementEvent } from "../events/MovementEvent.js";
+import { BindingPrimary } from "../settings/bindings/BindingPrimary.js";
+import { RegisteredBinding } from "../settings/bindings/RegisteredBinding.js";
 import { InputSettings } from "../settings/InputSettings.js";
 import { Disposable } from "./Disposable.js";
 import { InputManagerEventMap } from "./InputManagerEventMap.js";
@@ -91,12 +93,6 @@ export class InputManager extends EventTarget<InputManagerEventMap> implements D
 	private readonly gestures: PointerGestures;
 
 	/**
-	 * Pointer presses by ID, for movement tracking and capture cleanup.
-	 */
-
-	private readonly pointers: Map<number, PointerEvent>;
-
-	/**
 	 * Physically held mouse buttons, including secondary presses without a pointer event.
 	 */
 
@@ -133,16 +129,22 @@ export class InputManager extends EventTarget<InputManagerEventMap> implements D
 	private revision: number;
 
 	/**
-	 * The last horizontal screen position, for browsers without movement deltas.
+	 * Reused during held binding matching.
 	 */
 
-	private screenX: number;
+	private readonly heldMatches: Map<BindingPrimary, RegisteredBinding>;
 
 	/**
-	 * The last vertical screen position, for browsers without movement deltas.
+	 * Reused when reconciling the matching actions.
 	 */
 
-	private screenY: number;
+	private readonly matchedActions: Set<string>;
+
+	/**
+	 * Identifies the current reconciliation if a listener dispatches input synchronously.
+	 */
+
+	private reconciliation: number;
 
 	/**
 	 * The reusable pointer movement event.
@@ -170,15 +172,15 @@ export class InputManager extends EventTarget<InputManagerEventMap> implements D
 		this._enabled = false;
 
 		this.inputState = new InputState();
-		this.pointers = new Map();
 		this.mouseButtons = new Set();
 		this.lockButtons = new Map();
 		this.lockRequest = null;
 		this.ownsPointerLock = false;
 		this.activeActions = new Set();
 		this.revision = 0;
-		this.screenX = 0;
-		this.screenY = 0;
+		this.heldMatches = new Map();
+		this.matchedActions = new Set();
+		this.reconciliation = 0;
 
 		this.movementEvent = {
 			type: "move",
@@ -297,6 +299,7 @@ export class InputManager extends EventTarget<InputManagerEventMap> implements D
 		}
 
 		const document = element.ownerDocument;
+		this.inputState.pointerMovement.setLocked(this.pointerLocked);
 		element.style.touchAction = "none";
 
 		for(const type of elementEvents) {
@@ -360,15 +363,16 @@ export class InputManager extends EventTarget<InputManagerEventMap> implements D
 
 		++this.revision;
 
-		const pointerIds = Array.from(this.pointers.keys());
+		const pointerIds = Array.from(this.inputState.pointerMovement.ids());
 		const actions = Array.from(this.activeActions);
 
 		this.inputState.clear();
 		this.gestures.clear();
-		this.pointers.clear();
 		this.mouseButtons.clear();
 		this.lockButtons.clear();
 		this.activeActions.clear();
+		this.heldMatches.clear();
+		this.matchedActions.clear();
 		this.unlockPointer();
 
 		for(const id of pointerIds) {
@@ -404,29 +408,41 @@ export class InputManager extends EventTarget<InputManagerEventMap> implements D
 	}
 
 	/**
-	 * Applies the current set of held actions, ending old actions before starting new ones.
+	 * Applies the matching held actions, ending old actions before starting new ones.
 	 *
-	 * @param actions - The actions that still have at least one matching binding.
-	 * @return Whether any action changed.
+	 * @param input - The pressed input, if any.
+	 * @return Whether an action changed or the pressed input matched a binding.
 	 */
 
-	private reconcileActions(actions: Set<string>): boolean {
+	private reconcileActions(input?: KeyCode | PointerButton): boolean {
 
 		const revision = this.revision;
-		let changed = false;
+		const reconciliation = ++this.reconciliation;
+		const matches = this.heldMatches;
+		const actions = this.matchedActions;
+		this.settings.bindings.matchHeld(this.inputState, matches);
+		actions.clear();
 
-		// Record each transition before dispatch in case a listener edits bindings or disables input.
+		for(const binding of matches.values()) {
+
+			actions.add(binding.action);
+
+		}
+
+		let matched = input !== undefined && matches.has(input);
+
+		// Record each transition before dispatch in case a listener resets or reconciles the inputs.
 		for(const action of this.activeActions) {
 
 			if(!actions.has(action)) {
 
 				this.activeActions.delete(action);
 				this.dispatchEvent({ type: "deactivate", action });
-				changed = true;
+				matched = true;
 
-				if(revision !== this.revision) {
+				if(revision !== this.revision || reconciliation !== this.reconciliation) {
 
-					return changed;
+					return matched;
 
 				}
 
@@ -440,11 +456,11 @@ export class InputManager extends EventTarget<InputManagerEventMap> implements D
 
 				this.activeActions.add(action);
 				this.dispatchEvent({ type: "activate", action });
-				changed = true;
+				matched = true;
 
-				if(revision !== this.revision) {
+				if(revision !== this.revision || reconciliation !== this.reconciliation) {
 
-					return changed;
+					return matched;
 
 				}
 
@@ -452,7 +468,7 @@ export class InputManager extends EventTarget<InputManagerEventMap> implements D
 
 		}
 
-		return changed;
+		return matched;
 
 	}
 
@@ -466,7 +482,10 @@ export class InputManager extends EventTarget<InputManagerEventMap> implements D
 
 	private onPress(input: KeyCode | PointerButton, event: KeyboardEvent | MouseEvent, pointerId?: number): void {
 
-		if(!this.inputState.press(input, pointerId)) {
+		const pressed = this.inputState.press(input, pointerId);
+
+		// A second contact can change gesture matches while the logical button stays held.
+		if(!pressed && pointerId === undefined) {
 
 			return;
 
@@ -474,11 +493,16 @@ export class InputManager extends EventTarget<InputManagerEventMap> implements D
 
 		const revision = this.revision;
 		const bindings = this.settings.bindings;
-		const trigger = bindings.matchPress(input, this.inputState, event.timeStamp);
-		const held = bindings.matchHeld(this.inputState);
-		const changed = this.reconcileActions(new Set(held.values()));
+		let trigger: string | undefined;
 
-		if(changed || held.has(input) || trigger !== undefined) {
+		if(pressed) {
+
+			this.inputState.advanceSequences(bindings.sequenceInputs, input, event.timeStamp);
+			trigger = bindings.matchPress(input, this.inputState);
+
+		}
+
+		if(this.reconcileActions(input) || trigger !== undefined) {
 
 			event.preventDefault();
 
@@ -501,9 +525,9 @@ export class InputManager extends EventTarget<InputManagerEventMap> implements D
 
 	private onRelease(input: KeyCode | PointerButton, pointerId?: number): void {
 
-		if(this.inputState.release(input, pointerId)) {
+		if(this.inputState.release(input, pointerId) || pointerId !== undefined) {
 
-			this.reconcileActions(new Set(this.settings.bindings.matchHeld(this.inputState).values()));
+			this.reconcileActions();
 
 		}
 
@@ -602,6 +626,37 @@ export class InputManager extends EventTarget<InputManagerEventMap> implements D
 	}
 
 	/**
+	 * Updates gesture eligibility on lock changes and resets after unexpected lock loss.
+	 */
+
+	private onPointerLockChange(): void {
+
+		const locked = this.pointerLocked;
+		const changed = this.inputState.pointerMovement.setLocked(locked);
+
+		if(this.ownsPointerLock && !locked) {
+
+			this.resetInputState();
+
+		} else {
+
+			if(locked) {
+
+				this.gestures.cancelTaps();
+
+			}
+
+			if(changed) {
+
+				this.reconcileActions();
+
+			}
+
+		}
+
+	}
+
+	/**
 	 * Releases pointer lock without treating the resulting change as an interruption.
 	 */
 
@@ -683,9 +738,7 @@ export class InputManager extends EventTarget<InputManagerEventMap> implements D
 
 	private onPointerDown(event: PointerEvent): void {
 
-		this.pointers.set(event.pointerId, event);
-		this.screenX = event.screenX;
-		this.screenY = event.screenY;
+		this.inputState.pointerMovement.press(event);
 
 		if(event.isTrusted && !this.pointerLocked && (event.pointerType !== "mouse" ||
 			this.settings.pointer.getLockBehavior(event.button) === "none" ||
@@ -699,7 +752,19 @@ export class InputManager extends EventTarget<InputManagerEventMap> implements D
 		if(event.pointerType !== "mouse") {
 
 			event.preventDefault();
-			this.gestures.pointerDown(event);
+
+			const pointerCount = this.inputState.activePointerCount();
+
+			if(pointerCount === 1) {
+
+				this.gestures.pointerDown(event);
+
+			} else if(pointerCount > 1) {
+
+				this.gestures.cancelTaps();
+
+			}
+
 			this.onPress(event.button, event, event.pointerId);
 
 		}
@@ -714,10 +779,9 @@ export class InputManager extends EventTarget<InputManagerEventMap> implements D
 
 	private onPointerUp(event: PointerEvent): void {
 
-		const press = this.pointers.get(event.pointerId);
-		this.pointers.delete(event.pointerId);
+		const press = this.inputState.pointerMovement.release(event.pointerId);
 
-		if(press !== undefined && event.pointerType !== "mouse") {
+		if(press !== undefined && press.type !== "mouse") {
 
 			const revision = this.revision;
 			this.onRelease(press.button, event.pointerId);
@@ -740,7 +804,9 @@ export class InputManager extends EventTarget<InputManagerEventMap> implements D
 
 	private onPointerMove(event: PointerEvent): void {
 
-		if(!this.pointers.has(event.pointerId) && !this.pointerLocked) {
+		const pointers = this.inputState.pointerMovement;
+
+		if(!pointers.has(event.pointerId) && !this.pointerLocked) {
 
 			return;
 
@@ -749,11 +815,9 @@ export class InputManager extends EventTarget<InputManagerEventMap> implements D
 		this.gestures.pointerMove(event);
 
 		const movement = this.movementEvent;
-		movement.pointerCount = this.pointers.size;
-		movement.deltaX = (event.movementX ?? event.screenX - this.screenX) * this.settings.pointer.sensitivityX;
-		movement.deltaY = (event.movementY ?? event.screenY - this.screenY) * this.settings.pointer.sensitivityY;
-		movement.x = this.screenX = event.screenX;
-		movement.y = this.screenY = event.screenY;
+		pointers.move(event, movement);
+		movement.deltaX *= this.settings.pointer.sensitivityX;
+		movement.deltaY *= this.settings.pointer.sensitivityY;
 		this.dispatchEvent(movement);
 
 	}
@@ -814,8 +878,11 @@ export class InputManager extends EventTarget<InputManagerEventMap> implements D
 				this.onPointerUp(event as PointerEvent);
 				break;
 
+			case "pointercancel":
 			case "lostpointercapture":
-				if(!this.pointerLocked && this.pointers.has((event as PointerEvent).pointerId)) {
+				// A browser can cancel each contact in turn after the first one has already reset input.
+				if((event.type === "pointercancel" || !this.pointerLocked) &&
+					this.inputState.pointerMovement.has((event as PointerEvent).pointerId)) {
 
 					this.resetInputState();
 
@@ -824,12 +891,7 @@ export class InputManager extends EventTarget<InputManagerEventMap> implements D
 				break;
 
 			case "pointerlockchange":
-				if(this.ownsPointerLock && !this.pointerLocked) {
-
-					this.resetInputState();
-
-				}
-
+				this.onPointerLockChange();
 				break;
 
 			case "contextmenu":
@@ -878,7 +940,6 @@ export class InputManager extends EventTarget<InputManagerEventMap> implements D
 
 			case "change":
 			case "blur":
-			case "pointercancel":
 				this.resetInputState();
 				break;
 

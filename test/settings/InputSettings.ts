@@ -8,18 +8,26 @@ describe("InputSettings", () => {
 
 		const settings = new InputSettings();
 		const input = { type: "input", input: "KeyA" } as const;
-		settings.bindings.bind(input, "default-first").bind(input, "default-second").useCurrentBindingsAsDefault();
+
+		settings.bindings
+			.bind(input, "default-first")
+			.bind(input, "default-second")
+			.bind({ type: "rotate", pointers: 4, requires: ["Shift"] }, "rotate")
+			.useCurrentBindingsAsDefault();
+
 		settings.bindings.set([
 			{ input, action: "current-first" },
 			{ input, action: "current-second" },
 			{ input: { type: "chord", primary: "KeyR", requires: ["Ctrl"] }, action: "chord", priority: 2 },
 			{ input: { type: "hold", inputs: ["KeyC", "KeyX"] }, action: "hold" },
+			{ input: { type: "pinch", requires: ["Ctrl"] }, action: "pinch" },
 			{ input: { type: "trigger", event: "press", input: "KeyS", requires: ["Ctrl"] }, action: "save" },
 			{ input: { type: "trigger", event: "sequence", inputs: ["KeyG", "KeyG"], maxGap: 800 }, action: "repeat" },
 			{ input: { type: "trigger", event: "wheel", rotation: WheelRotation.NEGATIVE_Y }, action: "zoom" },
 			{ input: { type: "trigger", event: "click", exclusive: true }, action: "select" },
 			{ input: { type: "trigger", event: "tap", count: 2 }, action: "open" }
 		]);
+
 		settings.pointer.sensitivityX = 0.8;
 		settings.pointer.sensitivityY = 1.2;
 		settings.pointer.tapMaxDistance = 12;
@@ -29,6 +37,7 @@ describe("InputSettings", () => {
 		const loaded = new InputSettings();
 		const manager = new InputManager({ settings: loaded });
 		const events: string[] = [];
+
 		manager.addEventListener("activate", ({ action }) => events.push(action));
 		manager.addEventListener("reset", () => events.push("reset"));
 
@@ -42,6 +51,58 @@ describe("InputSettings", () => {
 		manager.handleEvent(Object.assign(new Event("keydown"), { code: "KeyA" }));
 
 		assert.deepEqual(events, ["reset", "current-first", "reset", "default-first"]);
+
+	});
+
+	it("publishes one complete settings change and one reset for each bulk edit", () => {
+
+		const input = { type: "input", input: "KeyA" } as const;
+		const source = new InputSettings();
+
+		source.pointer.sensitivityX = 2;
+		source.bindings.bind(input, "new");
+
+		for(const method of ["copy", "fromJSON"] as const) {
+
+			const manager = new InputManager();
+			const settings = manager.settings;
+
+			settings.bindings.bind(input, "old");
+
+			const snapshots: [number, string][] = [];
+			let resets = 0;
+
+			settings.addEventListener("change", () => {
+
+				snapshots.push([settings.pointer.sensitivityX, settings.bindings.toJSON().current[0].action]);
+
+			});
+
+			manager.addEventListener("reset", () => ++resets);
+
+			if(method === "copy") {
+
+				settings.copy(source);
+
+			} else {
+
+				settings.fromJSON(source.toJSON());
+
+			}
+
+			assert.deepEqual(snapshots, [[2, "new"]]);
+			assert.equal(resets, 1);
+
+		}
+
+	});
+
+	it("rejects pointer thresholds below the geometry minimum and fractional thresholds", () => {
+
+		const { bindings } = new InputSettings();
+		assert.throws(() => bindings.bind({ type: "pinch", pointers: 1 }, "zoom"), RangeError);
+		assert.throws(() => bindings.bind({ type: "rotate", pointers: 2 }, "rotate"), RangeError);
+		assert.throws(() => bindings.bind({ type: "rotate", pointers: 3.5 }, "rotate"), RangeError);
 
 	});
 

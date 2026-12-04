@@ -12,19 +12,20 @@ window.addEventListener("load", () => {
 	const position = { x: 0, y: 0 };
 	const size = { x: box.offsetWidth, y: box.offsetHeight };
 
-	let moving = false;
-	let resizing = false;
+	const actions = new Set<string>();
+	let zoom = 1;
+	let angle = 0;
 
 	function translate(deltaX = 0, deltaY = 0) {
 
-		const boxHalfWidth = box.offsetWidth / 2;
-		const boxHalfHeight = box.offsetHeight / 2;
+		const boxHalfWidth = box.offsetWidth * zoom / 2;
+		const boxHalfHeight = box.offsetHeight * zoom / 2;
 		const containerHalfWidth = container.offsetWidth / 2;
 		const containerHalfHeight = container.offsetHeight / 2;
-		const minX = boxHalfWidth - containerHalfWidth;
-		const minY = boxHalfHeight - containerHalfHeight;
-		const maxX = containerHalfWidth - boxHalfWidth;
-		const maxY = containerHalfHeight - boxHalfHeight;
+		const maxX = Math.max(0, containerHalfWidth - boxHalfWidth);
+		const maxY = Math.max(0, containerHalfHeight - boxHalfHeight);
+		const minX = -maxX;
+		const minY = -maxY;
 
 		position.x = Math.min(Math.max(position.x + deltaX, minX), maxX);
 		position.y = Math.min(Math.max(position.y + deltaY, minY), maxY);
@@ -55,40 +56,13 @@ window.addEventListener("load", () => {
 		{ input: { type: "trigger", event: "press", input: "KeyG" }, action: "green" },
 		{ input: { type: "trigger", event: "press", input: "KeyB" }, action: "blue" },
 		{ input: { type: "input", input: PointerButton.MAIN }, action: "move" },
-		{ input: { type: "chord", primary: PointerButton.MAIN, requires: ["Ctrl"] }, action: "resize" }
+		{ input: { type: "chord", primary: PointerButton.MAIN, requires: ["Ctrl"] }, action: "resize" },
+		{ input: { type: "pinch" }, action: "zoom" },
+		{ input: { type: "rotate" }, action: "rotate" }
 	]);
 
-	inputManager.addEventListener("activate", (event) => {
-
-		switch(event.action) {
-
-			case "move":
-				moving = true;
-				break;
-
-			case "resize":
-				resizing = true;
-				break;
-
-		}
-
-	});
-
-	inputManager.addEventListener("deactivate", (event) => {
-
-		switch(event.action) {
-
-			case "move":
-				moving = false;
-				break;
-
-			case "resize":
-				resizing = false;
-				break;
-
-		}
-
-	});
+	inputManager.addEventListener("activate", ({ action }) => actions.add(action));
+	inputManager.addEventListener("deactivate", ({ action }) => actions.delete(action));
 
 	inputManager.addEventListener("trigger", (event) => {
 
@@ -99,13 +73,27 @@ window.addEventListener("load", () => {
 
 	inputManager.addEventListener("move", (event) => {
 
-		if(moving) {
+		if(actions.has("zoom") && event.scale !== undefined) {
+
+			zoom = Math.min(Math.max(zoom * event.scale, 0.25), 4);
+			box.style.scale = String(zoom);
+
+		}
+
+		if(actions.has("rotate") && event.rotation !== undefined) {
+
+			angle += event.rotation;
+			box.style.rotate = `${angle}rad`;
+
+		}
+
+		if(actions.has("move")) {
 
 			translate(event.deltaX, event.deltaY);
 
 		}
 
-		if(resizing) {
+		if(actions.has("resize")) {
 
 			resize(event.deltaX, event.deltaY);
 

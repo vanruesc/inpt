@@ -13,6 +13,12 @@ import { SettingsEventMap } from "./SettingsEventMap.js";
 export class InputSettings extends EventTarget<SettingsEventMap> {
 
 	/**
+	 * Whether a bulk edit is applying both child settings.
+	 */
+
+	private updating: boolean;
+
+	/**
 	 * The registry of held inputs and one-shot triggers.
 	 */
 
@@ -32,10 +38,54 @@ export class InputSettings extends EventTarget<SettingsEventMap> {
 
 		super();
 
+		this.updating = false;
 		this.bindings = new Bindings();
 		this.pointer = new PointerSettings();
-		this.bindings.addEventListener("change", () => this.dispatchEvent({ type: "change" }));
-		this.pointer.addEventListener("change", () => this.dispatchEvent({ type: "change" }));
+		this.bindings.addEventListener("change", () => this.onChange());
+		this.pointer.addEventListener("change", () => this.onChange());
+
+	}
+
+	/**
+	 * Forwards child changes outside bulk edits.
+	 */
+
+	private onChange(): void {
+
+		if(!this.updating) {
+
+			this.dispatchEvent({ type: "change" });
+
+		}
+
+	}
+
+	/**
+	 * Applies both child settings before emitting one settings-level change.
+	 *
+	 * @param pointer - The pointer settings to apply.
+	 * @param bindings - The bindings to apply.
+	 * @return This instance.
+	 */
+
+	private apply(pointer: PointerSettings, bindings: Bindings): this {
+
+		const updating = this.updating;
+		this.updating = true;
+
+		try {
+
+			this.pointer.copy(pointer);
+			this.bindings.copy(bindings);
+
+		} finally {
+
+			this.updating = updating;
+
+		}
+
+		this.onChange();
+		return this;
 
 	}
 
@@ -48,9 +98,7 @@ export class InputSettings extends EventTarget<SettingsEventMap> {
 
 	copy(settings: InputSettings): this {
 
-		this.pointer.copy(settings.pointer);
-		this.bindings.copy(settings.bindings);
-		return this;
+		return this.apply(settings.pointer, settings.bindings);
 
 	}
 
@@ -77,7 +125,7 @@ export class InputSettings extends EventTarget<SettingsEventMap> {
 
 		const data = typeof json === "string" ? JSON.parse(json) as InputSettingsJSON : json;
 
-		if(data?.version !== 1) {//import package version and only compare major versions
+		if(data?.version !== 1) {
 
 			throw new RangeError("Unsupported input settings version");
 
@@ -86,10 +134,7 @@ export class InputSettings extends EventTarget<SettingsEventMap> {
 		// Read both sections before notifying listeners of the change.
 		const bindings = new Bindings().fromJSON(data.bindings);
 		const pointer = new PointerSettings().fromJSON(data.pointer);
-		this.pointer.copy(pointer);
-		this.bindings.copy(bindings);
-
-		return this;
+		return this.apply(pointer, bindings);
 
 	}
 
@@ -102,7 +147,7 @@ export class InputSettings extends EventTarget<SettingsEventMap> {
 	toJSON(): InputSettingsJSON {
 
 		return {
-			version: 1,// use package version
+			version: 1,
 			bindings: this.bindings.toJSON(),
 			pointer: this.pointer.toJSON()
 		};

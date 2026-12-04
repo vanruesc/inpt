@@ -1,6 +1,6 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { Bindings } from "inpt";
+import { Bindings, PointerButton } from "inpt";
 import type { Input } from "inpt";
 
 describe("Bindings", () => {
@@ -8,7 +8,7 @@ describe("Bindings", () => {
 	it("updates or unbinds matching chords regardless of requirement order", () => {
 
 		const bindings = new Bindings();
-		const requires: Input[] = ["Ctrl", "Shift"];
+		const requires: Input[] = ["Ctrl", PointerButton.MAIN, "Shift"];
 		const input = { type: "chord", primary: "KeyA", requires } as const;
 
 		bindings.bind(input, "first");

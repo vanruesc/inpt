@@ -10,6 +10,8 @@ export * from "./PendingGesture.js";
 export * from "./PointerButton.js";
 export * from "./PointerGestures.js";
 export * from "./PointerLockBehavior.js";
+export * from "./PointerMovement.js";
+export * from "./PointerPosition.js";
 export * from "./SequenceProgress.js";
 export * from "./TapSeries.js";
 export * from "./WheelRotation.js";

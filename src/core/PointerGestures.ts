@@ -175,6 +175,28 @@ export class PointerGestures {
 	}
 
 	/**
+	 * Cancels touch and pen tap candidates, series and exclusive timers.
+	 */
+
+	cancelTaps(): void {
+
+		this.starts.clear();
+		this.taps.clear();
+
+		for(const [channel, { timer }] of this.pending) {
+
+			if(channel !== "click") {
+
+				clearTimeout(timer);
+				this.pending.delete(channel);
+
+			}
+
+		}
+
+	}
+
+	/**
 	 * Discards tap candidates that moved too far, even if they later return to the start.
 	 *
 	 * @param event - The pointer movement.

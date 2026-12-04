@@ -15,13 +15,13 @@ export interface MovementEvent extends Event<"move"> {
 	pointerCount: number;
 
 	/**
-	 * The position change along the X-axis.
+	 * The position change along the X-axis. Multi-pointer gestures report centroid movement.
 	 */
 
 	deltaX: number;
 
 	/**
-	 * The position change along the Y-axis.
+	 * The position change along the Y-axis. Multi-pointer gestures report centroid movement.
 	 */
 
 	deltaY: number;
@@ -37,5 +37,18 @@ export interface MovementEvent extends Event<"move"> {
 	 */
 
 	y: number;
+
+	/**
+	 * The multiplicative change in mean pointer distance, available with at least two non-mouse pointers.
+	 */
+
+	scale?: number;
+
+	/**
+	 * The signed change in angle in radians, available with at least three non-mouse pointers.
+	 * Clockwise rotation is positive.
+	 */
+
+	rotation?: number;
 
 }

@@ -1,12 +1,13 @@
 import { EventTarget } from "synthetic-event";
-import { Input } from "../core/Input.js";
 import { InputState } from "../core/InputState.js";
 import { KeyCode } from "../core/KeyCode.js";
 import { PointerButton } from "../core/PointerButton.js";
 import { WheelRotation } from "../core/WheelRotation.js";
 import { Binding } from "./Binding.js";
 import { BindingInput } from "./bindings/BindingInput.js";
+import { BindingPrimary } from "./bindings/BindingPrimary.js";
 import { RegisteredBinding } from "./bindings/RegisteredBinding.js";
+import { SequenceInput } from "./bindings/SequenceInput.js";
 import { normalizeInput } from "./bindings/normalizeInput.js";
 import { BindingsJSON } from "./BindingsJSON.js";
 import { ClickMatch } from "./ClickMatch.js";
@@ -33,6 +34,12 @@ export class Bindings extends EventTarget<SettingsEventMap> {
 	private defaults: RegisteredBinding[];
 
 	/**
+	 * The sequence descriptors in the current bindings.
+	 */
+
+	private sequences: SequenceInput[];
+
+	/**
 	 * Constructs an empty registry.
 	 */
 
@@ -41,6 +48,7 @@ export class Bindings extends EventTarget<SettingsEventMap> {
 		super();
 		this.current = [];
 		this.defaults = [];
+		this.sequences = [];
 
 	}
 
@@ -72,7 +80,7 @@ export class Bindings extends EventTarget<SettingsEventMap> {
 
 		}
 
-		this.dispatchEvent({ type: "change" });
+		this.onChange();
 		return this;
 
 	}
@@ -100,7 +108,7 @@ export class Bindings extends EventTarget<SettingsEventMap> {
 		}
 
 		this.current = remaining;
-		this.dispatchEvent({ type: "change" });
+		this.onChange();
 		return true;
 
 	}
@@ -115,7 +123,7 @@ export class Bindings extends EventTarget<SettingsEventMap> {
 	set(bindings: Iterable<Binding>): this {
 
 		this.current = Array.from(bindings, binding => new RegisteredBinding(binding));
-		this.dispatchEvent({ type: "change" });
+		this.onChange();
 		return this;
 
 	}
@@ -180,7 +188,7 @@ export class Bindings extends EventTarget<SettingsEventMap> {
 	applyDefault(): this {
 
 		this.current = this.defaults.slice();
-		this.dispatchEvent({ type: "change" });
+		this.onChange();
 		return this;
 
 	}
@@ -196,7 +204,7 @@ export class Bindings extends EventTarget<SettingsEventMap> {
 
 		this.defaults = bindings.defaults.slice();
 		this.current = bindings.current.slice();
-		this.dispatchEvent({ type: "change" });
+		this.onChange();
 		return this;
 
 	}
@@ -214,31 +222,64 @@ export class Bindings extends EventTarget<SettingsEventMap> {
 	}
 
 	/**
-	 * Returns the best held match for each primary input.
+	 * The current sequence descriptors, used to update recognition before matching a fresh press.
 	 *
-	 * @param state - The current input state.
-	 * @return The actions by primary input.
 	 * @internal
 	 */
 
-	matchHeld(state: InputState): Map<Input, string> {
+	get sequenceInputs(): readonly SequenceInput[] {
 
-		const matches = new Map<Input, RegisteredBinding>(); // TODO instantiate once
+		return this.sequences;
+
+	}
+
+	/**
+	 * Updates the sequence index and notifies listeners after an edit.
+	 */
+
+	private onChange(): void {
+
+		this.sequences = [];
+
+		for(const { input } of this.current) {
+
+			if(input.type === "trigger" && input.event === "sequence") {
+
+				this.sequences.push(input);
+
+			}
+
+		}
+
+		this.dispatchEvent({ type: "change" });
+
+	}
+
+	/**
+	 * Finds the best held match for each primary input or gesture.
+	 *
+	 * @param state - The current input state.
+	 * @param matches - A reusable map to populate with the winning bindings.
+	 * @internal
+	 */
+
+	matchHeld(state: InputState, matches: Map<BindingPrimary, RegisteredBinding>): void {
+
+		matches.clear();
+		const pointerCount = state.activePointerCount();
 
 		for(const binding of this.current) {
 
 			const primary = binding.primary;
 
-			if(primary !== undefined && state.matches(binding.held, binding.input.type === "hold") &&
-				binding.precedes(matches.get(primary))) {
+			if(primary !== undefined && pointerCount >= binding.pointerCount &&
+				state.matches(binding.held, binding.input.type === "hold") && binding.precedes(matches.get(primary))) {
 
 				matches.set(primary, binding);
 
 			}
 
 		}
-
-		return new Map(Array.from(matches, ([primary, binding]) => [primary, binding.action])); // oof
 
 	}
 
@@ -247,12 +288,11 @@ export class Bindings extends EventTarget<SettingsEventMap> {
 	 *
 	 * @param input - The pressed input.
 	 * @param state - The current input state.
-	 * @param time - The time of the press, in milliseconds.
 	 * @return The matching action, if any.
 	 * @internal
 	 */
 
-	matchPress(input: KeyCode | PointerButton, state: InputState, time: number): string | undefined {
+	matchPress(input: KeyCode | PointerButton, state: InputState): string | undefined {
 
 		return this.match(({ input: descriptor, held }) => {
 
@@ -264,7 +304,7 @@ export class Bindings extends EventTarget<SettingsEventMap> {
 
 			return (
 				(descriptor.event === "press" && state.matchesPress(descriptor.input, input) && state.matches(held)) ||
-				(descriptor.event === "sequence" && state.advanceSequence(descriptor, input, time))
+				(descriptor.event === "sequence" && state.matchesSequence(descriptor))
 			);
 
 		})?.action;
@@ -396,7 +436,7 @@ export class Bindings extends EventTarget<SettingsEventMap> {
 
 		this.current = current;
 		this.defaults = defaults;
-		this.dispatchEvent({ type: "change" });
+		this.onChange();
 		return this;
 
 	}

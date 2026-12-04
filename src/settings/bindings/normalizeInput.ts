@@ -35,6 +35,22 @@ export function normalizeInput(input: BindingInput): BindingInput {
 		case "hold":
 			return { type: "hold", inputs: [...input.inputs] };
 
+		case "pinch":
+		case "rotate": {
+
+			const minimum = input.type === "pinch" ? 2 : 3;
+			const pointers = input.pointers ?? minimum;
+
+			if(!Number.isSafeInteger(pointers) || pointers < minimum) {
+
+				throw new RangeError(`${input.type} requires an integer pointer count of at least ${minimum}`);
+
+			}
+
+			return { type: input.type, pointers, requires: normalizeRequirements(input.requires) };
+
+		}
+
 		case "trigger":
 			switch(input.event) {
 

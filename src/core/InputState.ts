@@ -3,6 +3,7 @@ import { Input } from "./Input.js";
 import { KeyCode } from "./KeyCode.js";
 import { Modifier } from "./Modifier.js";
 import { PointerButton } from "./PointerButton.js";
+import { PointerMovement } from "./PointerMovement.js";
 import { SequenceProgress } from "./SequenceProgress.js";
 
 /**
@@ -60,10 +61,22 @@ export class InputState {
 	private readonly sequences: Map<SequenceInput, SequenceProgress>;
 
 	/**
+	 * The sequences completed by the most recent fresh press.
+	 */
+
+	private readonly completedSequences: Set<SequenceInput>;
+
+	/**
 	 * The most recent press index.
 	 */
 
 	private pressIndex: number;
+
+	/**
+	 * The active pointers and their movement references.
+	 */
+
+	readonly pointerMovement: PointerMovement;
 
 	/**
 	 * Constructs an empty input state.
@@ -74,7 +87,21 @@ export class InputState {
 		this.indices = new Map();
 		this.pointers = new Map();
 		this.sequences = new Map();
+		this.completedSequences = new Set();
 		this.pressIndex = 0;
+		this.pointerMovement = new PointerMovement();
+
+	}
+
+	/**
+	 * Returns the number of non-mouse pointers eligible for gestures.
+	 *
+	 * @return The eligible pointer count.
+	 */
+
+	activePointerCount(): number {
+
+		return this.pointerMovement.gesturePointerCount;
 
 	}
 
@@ -207,6 +234,43 @@ export class InputState {
 	}
 
 	/**
+	 * Advances all registered sequences before matching actions for a fresh press.
+	 *
+	 * @param sequences - The current sequence descriptors.
+	 * @param input - The physical input that was pressed.
+	 * @param time - The time of the press, in milliseconds.
+	 */
+
+	advanceSequences(sequences: readonly SequenceInput[], input: KeyCode | PointerButton, time: number): void {
+
+		this.completedSequences.clear();
+
+		for(const sequence of sequences) {
+
+			if(this.advanceSequence(sequence, input, time)) {
+
+				this.completedSequences.add(sequence);
+
+			}
+
+		}
+
+	}
+
+	/**
+	 * Checks whether a sequence completed on the most recent press.
+	 *
+	 * @param sequence - The sequence descriptor.
+	 * @return Whether the sequence just completed.
+	 */
+
+	matchesSequence(sequence: SequenceInput): boolean {
+
+		return this.completedSequences.has(sequence);
+
+	}
+
+	/**
 	 * Advances a released-step sequence on a fresh press.
 	 *
 	 * The previous step's press index changes if it was released and pressed again.
@@ -217,7 +281,7 @@ export class InputState {
 	 * @return Whether the sequence just completed.
 	 */
 
-	advanceSequence(sequence: SequenceInput, input: KeyCode | PointerButton, time: number): boolean {
+	private advanceSequence(sequence: SequenceInput, input: KeyCode | PointerButton, time: number): boolean {
 
 		const { inputs, maxGap = 1000 } = sequence;
 		const progress = this.sequences.get(sequence);
@@ -258,7 +322,9 @@ export class InputState {
 		this.indices.clear();
 		this.pointers.clear();
 		this.sequences.clear();
+		this.completedSequences.clear();
 		this.pressIndex = 0;
+		this.pointerMovement.clear();
 
 	}
 

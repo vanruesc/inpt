@@ -1,6 +1,7 @@
 import { Input } from "../../core/Input.js";
 import { Binding } from "../Binding.js";
 import { BindingInput } from "./BindingInput.js";
+import { BindingPrimary } from "./BindingPrimary.js";
 import { normalizeInput } from "./normalizeInput.js";
 
 /**
@@ -45,7 +46,13 @@ export class RegisteredBinding {
 	 * The primary input of a held binding.
 	 */
 
-	readonly primary?: Input;
+	readonly primary?: BindingPrimary;
+
+	/**
+	 * The minimum eligible pointer count, zero for non-gesture bindings.
+	 */
+
+	readonly pointerCount: number;
 
 	/**
 	 * The number of additional inputs needed to match.
@@ -67,6 +74,7 @@ export class RegisteredBinding {
 		this.key = JSON.stringify(this.input);
 		this.held = [];
 		this.primary = undefined;
+		this.pointerCount = 0;
 		this.specificity = 0;
 
 		switch(this.input.type) {
@@ -86,6 +94,14 @@ export class RegisteredBinding {
 				this.primary = this.input.inputs.at(-1);
 				this.held = this.input.inputs;
 				this.specificity = this.held.length - 1;
+				break;
+
+			case "pinch":
+			case "rotate":
+				this.primary = this.input.type;
+				this.pointerCount = this.input.pointers!;
+				this.held = this.input.requires!;
+				this.specificity = this.held.length;
 				break;
 
 			case "trigger":

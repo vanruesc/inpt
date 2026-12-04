@@ -1,0 +1,360 @@
+import { MovementEvent } from "../events/MovementEvent.js";
+import { PointerPosition } from "./PointerPosition.js";
+
+/**
+ * The minimum usable distance in CSS pixels for measuring scale or angle.
+ */
+
+const minDistance = 1e-6;
+
+/**
+ * Tracks pressed pointers and measures single-pointer and multi-pointer movement.
+ *
+ * @internal
+ */
+
+export class PointerMovement {
+
+	/**
+	 * The pressed pointers by ID.
+	 */
+
+	private readonly positions: Map<number, PointerPosition>;
+
+	/**
+	 * Whether pointer lock excludes non-mouse pointers from gesture geometry.
+	 */
+
+	private locked: boolean;
+
+	/**
+	 * The number of pointers contributing to the current geometry.
+	 */
+
+	private count: number;
+
+	/**
+	 * The horizontal center of the gesture.
+	 */
+
+	private centerX: number;
+
+	/**
+	 * The vertical center of the gesture.
+	 */
+
+	private centerY: number;
+
+	/**
+	 * The average distance between each pair of pointers.
+	 */
+
+	private distance: number;
+
+	/**
+	 * The angle from the centroid to the lowest-ID pointer, when defined.
+	 */
+
+	private angle: number | undefined;
+
+	/**
+	 * The last horizontal mouse position, including movement without a pressed button.
+	 */
+
+	private mouseX: number;
+
+	/**
+	 * The last vertical mouse position, including movement without a pressed button.
+	 */
+
+	private mouseY: number;
+
+	/**
+	 * Constructs an empty pointer movement tracker.
+	 */
+
+	constructor() {
+
+		this.positions = new Map();
+		this.locked = false;
+		this.count = 0;
+		this.centerX = 0;
+		this.centerY = 0;
+		this.distance = 0;
+		this.angle = undefined;
+		this.mouseX = 0;
+		this.mouseY = 0;
+
+	}
+
+	/**
+	 * The number of non-mouse pointers eligible for gestures.
+	 */
+
+	get gesturePointerCount(): number {
+
+		return this.count;
+
+	}
+
+	/**
+	 * Returns the IDs of pressed pointers, including the mouse.
+	 *
+	 * @return An iterator over the pressed pointer IDs.
+	 */
+
+	ids(): IterableIterator<number> {
+
+		return this.positions.keys();
+
+	}
+
+	/**
+	 * Checks whether a pointer is tracked.
+	 *
+	 * @param id - The pointer ID.
+	 * @return Whether the pointer is pressed.
+	 */
+
+	has(id: number): boolean {
+
+		return this.positions.has(id);
+
+	}
+
+	/**
+	 * Records a press and sets a new gesture reference when a non-mouse pointer joins.
+	 *
+	 * @param event - The pointer press.
+	 */
+
+	press(event: PointerEvent): void {
+
+		const position = new PointerPosition(event);
+		this.positions.set(event.pointerId, position);
+
+		if(position.type === "mouse") {
+
+			this.mouseX = position.x;
+			this.mouseY = position.y;
+
+		} else {
+
+			this.measure();
+
+		}
+
+	}
+
+	/**
+	 * Removes a pointer and sets a new gesture reference when a non-mouse pointer leaves.
+	 *
+	 * @param id - The released pointer ID.
+	 * @return Its original press, if tracked.
+	 */
+
+	release(id: number): PointerPosition | undefined {
+
+		const position = this.positions.get(id);
+		this.positions.delete(id);
+
+		if(position !== undefined && position.type !== "mouse") {
+
+			this.measure();
+
+		}
+
+		return position;
+
+	}
+
+	/**
+	 * Updates eligibility and sets a fresh reference on a pointer lock transition.
+	 *
+	 * @param locked - Whether the pointer is locked.
+	 * @return Whether the number of eligible pointers changed.
+	 */
+
+	setLocked(locked: boolean): boolean {
+
+		if(locked === this.locked) {
+
+			return false;
+
+		}
+
+		const count = this.count;
+		this.locked = locked;
+		this.measure();
+		return count !== this.count;
+
+	}
+
+	/**
+	 * Updates the reusable movement event from a native pointer sample.
+	 *
+	 * @param event - The native movement sample.
+	 * @param movement - The event to update, before sensitivity is applied.
+	 */
+
+	move(event: PointerEvent, movement: MovementEvent): void {
+
+		const position = this.positions.get(event.pointerId);
+		movement.pointerCount = this.positions.size;
+		movement.x = event.screenX;
+		movement.y = event.screenY;
+		movement.scale = undefined;
+		movement.rotation = undefined;
+
+		if(event.pointerType === "mouse") {
+
+			movement.deltaX = event.movementX ?? event.screenX - (position?.x ?? this.mouseX);
+			movement.deltaY = event.movementY ?? event.screenY - (position?.y ?? this.mouseY);
+			this.mouseX = event.screenX;
+			this.mouseY = event.screenY;
+
+			if(position !== undefined) {
+
+				position.x = event.screenX;
+				position.y = event.screenY;
+
+			}
+
+		} else if(position !== undefined) {
+
+			// Native movement deltas can be zero for touch or pen even when its position changed.
+			movement.deltaX = event.clientX - position.x;
+			movement.deltaY = event.clientY - position.y;
+			position.x = event.clientX;
+			position.y = event.clientY;
+
+			if(this.count >= 2) {
+
+				this.moveGesture(movement);
+
+			}
+
+		} else {
+
+			movement.deltaX = 0;
+			movement.deltaY = 0;
+
+		}
+
+	}
+
+	/**
+	 * Measures the change from the previous geometry of the same pointer set.
+	 *
+	 * @param movement - The event to populate with centroid pan, scale and rotation.
+	 */
+
+	private moveGesture(movement: MovementEvent): void {
+
+		const { centerX, centerY, distance, angle } = this;
+		this.measure();
+
+		movement.deltaX = this.centerX - centerX;
+		movement.deltaY = this.centerY - centerY;
+
+		if(distance > minDistance && this.distance > minDistance) {
+
+			movement.scale = this.distance / distance;
+
+		}
+
+		if(angle !== undefined && this.angle !== undefined) {
+
+			const delta = this.angle - angle;
+
+			// Keep the signed delta continuous across the -π / +π boundary.
+			movement.rotation = Math.atan2(Math.sin(delta), Math.cos(delta));
+
+		}
+
+	}
+
+	/**
+	 * Refreshes the centroid, mean pairwise distance and reference angle.
+	 */
+
+	private measure(): void {
+
+		let count = 0;
+		let x = 0;
+		let y = 0;
+		let distance = 0;
+		let anchorId = Infinity;
+		let anchor: PointerPosition | undefined;
+
+		if(!this.locked) {
+
+			for(const [id, position] of this.positions) {
+
+				if(position.type === "mouse") {
+
+					continue;
+
+				}
+
+				++count;
+				x += position.x;
+				y += position.y;
+
+				if(id < anchorId) {
+
+					anchorId = id;
+					anchor = position;
+
+				}
+
+				// Count each pair once, regardless of insertion order.
+				for(const [otherId, other] of this.positions) {
+
+					if(otherId < id && other.type !== "mouse") {
+
+						distance += Math.hypot(position.x - other.x, position.y - other.y);
+
+					}
+
+				}
+
+			}
+
+		}
+
+		this.count = count;
+		this.centerX = count > 0 ? x / count : 0;
+		this.centerY = count > 0 ? y / count : 0;
+		this.distance = count >= 2 ? (2 * distance) / (count * (count - 1)) : 0;
+		this.angle = undefined;
+
+		if(count >= 3 && anchor !== undefined) {
+
+			const dx = anchor.x - this.centerX;
+			const dy = anchor.y - this.centerY;
+
+			if(Math.hypot(dx, dy) > minDistance) {
+
+				this.angle = Math.atan2(dy, dx);
+
+			}
+
+		}
+
+	}
+
+	/**
+	 * Clears pressed pointers and their movement references.
+	 */
+
+	clear(): void {
+
+		this.positions.clear();
+		this.mouseX = 0;
+		this.mouseY = 0;
+		this.measure();
+
+	}
+
+}
