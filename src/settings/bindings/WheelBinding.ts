@@ -1,25 +1,20 @@
 import { Input } from "../../core/Input.js";
 import { WheelRotation } from "../../enums/WheelRotation.js";
+import { BindingBase } from "./BindingBase.js";
 
 /**
- * A trigger that fires on a wheel rotation.
+ * Triggers when the wheel scrolls in the configured direction.
  *
  * @group Settings
  */
 
-export interface WheelInput {
+export interface WheelBinding extends BindingBase {
 
 	/**
-	 * The binding type.
+	 * The binding kind.
 	 */
 
-	readonly type: "trigger";
-
-	/**
-	 * The triggering event.
-	 */
-
-	readonly event: "wheel";
+	readonly kind: "wheel";
 
 	/**
 	 * The direction of the wheel rotation.

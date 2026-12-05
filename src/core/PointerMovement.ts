@@ -1,3 +1,4 @@
+import { InputDevice } from "../enums/InputDevice.js";
 import { MovementEvent } from "../events/MovementEvent.js";
 import { PointerPosition } from "./PointerPosition.js";
 
@@ -126,14 +127,15 @@ export class PointerMovement {
 	 * Records a press and sets a new gesture reference when a non-mouse pointer joins.
 	 *
 	 * @param event - The pointer press.
+	 * @return The recorded press.
 	 */
 
-	press(event: PointerEvent): void {
+	press(event: PointerEvent): PointerPosition {
 
 		const position = new PointerPosition(event);
 		this.positions.set(event.pointerId, position);
 
-		if(position.type === "mouse") {
+		if(position.device === InputDevice.MOUSE) {
 
 			this.mouseX = position.x;
 			this.mouseY = position.y;
@@ -144,10 +146,12 @@ export class PointerMovement {
 
 		}
 
+		return position;
+
 	}
 
 	/**
-	 * Removes a pointer and sets a new gesture reference when a non-mouse pointer leaves.
+	 * Removes a pointer and updates the centroid if needed.
 	 *
 	 * @param id - The released pointer ID.
 	 * @return Its original press, if tracked.
@@ -158,7 +162,7 @@ export class PointerMovement {
 		const position = this.positions.get(id);
 		this.positions.delete(id);
 
-		if(position !== undefined && position.type !== "mouse") {
+		if(position !== undefined && position.device !== InputDevice.MOUSE) {
 
 			this.measure();
 
@@ -327,7 +331,7 @@ export class PointerMovement {
 
 			for(const [id, position] of this.positions) {
 
-				if(position.type === "mouse") {
+				if(position.device === InputDevice.MOUSE) {
 
 					continue;
 
@@ -348,7 +352,7 @@ export class PointerMovement {
 				// Count each pair once, regardless of insertion order.
 				for(const [otherId, other] of this.positions) {
 
-					if(otherId < id && other.type !== "mouse") {
+					if(otherId < id && other.device !== InputDevice.MOUSE) {
 
 						pairDistanceSum += Math.hypot(position.x - other.x, position.y - other.y);
 

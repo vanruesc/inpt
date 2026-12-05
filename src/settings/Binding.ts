@@ -1,31 +1,29 @@
-import { BindingInput } from "./bindings/BindingInput.js";
+import { ClickBinding } from "./bindings/ClickBinding.js";
+import { HoldBinding } from "./bindings/HoldBinding.js";
+import { OrderedHoldBinding } from "./bindings/OrderedHoldBinding.js";
+import { PinchBinding } from "./bindings/PinchBinding.js";
+import { PressBinding } from "./bindings/PressBinding.js";
+import { ReleaseBinding } from "./bindings/ReleaseBinding.js";
+import { RotateBinding } from "./bindings/RotateBinding.js";
+import { SequenceBinding } from "./bindings/SequenceBinding.js";
+import { TapBinding } from "./bindings/TapBinding.js";
+import { WheelBinding } from "./bindings/WheelBinding.js";
 
 /**
- * An action bound to an input descriptor.
+ * Declares when an action is active or what triggers it.
  *
  * @group Settings
  */
 
-export interface Binding {
-
-	/**
-	 * The input descriptor.
-	 */
-
-	readonly input: BindingInput;
-
-	/**
-	 * The action name.
-	 */
-
-	readonly action: string;
-
-	/**
-	 * Higher priorities match first.
-	 *
-	 * @defaultValue 0
-	 */
-
-	readonly priority?: number;
-
-}
+export type Binding = (
+	HoldBinding |
+	OrderedHoldBinding |
+	PressBinding |
+	ReleaseBinding |
+	SequenceBinding |
+	WheelBinding |
+	ClickBinding |
+	TapBinding |
+	PinchBinding |
+	RotateBinding
+);

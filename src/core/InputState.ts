@@ -1,37 +1,12 @@
+import { InputDevice, PointerDevice } from "../enums/InputDevice.js";
 import { KeyCode } from "../enums/KeyCode.js";
 import { Modifier } from "../enums/Modifier.js";
 import { PointerButton } from "../enums/PointerButton.js";
-import { SequenceInput } from "../settings/bindings/SequenceInput.js";
+import { SequenceBinding } from "../settings/bindings/SequenceBinding.js";
 import { Input } from "./Input.js";
+import { ModifierInfo } from "./ModifierInfo.js";
 import { PointerMovement } from "./PointerMovement.js";
 import { SequenceProgress } from "./SequenceProgress.js";
-
-/**
- * The physical keys associated with each generic modifier.
- */
-
-const modifierKeys = new Map<Modifier, readonly [KeyCode, KeyCode]>([
-	["Alt", ["AltLeft", "AltRight"]],
-	["Ctrl", ["ControlLeft", "ControlRight"]],
-	["Meta", ["MetaLeft", "MetaRight"]],
-	["Shift", ["ShiftLeft", "ShiftRight"]]
-]);
-
-/**
- * The generic modifier associated with each physical modifier key.
- */
-
-const modifiers = new Map<Input, Modifier>();
-
-for(const [modifier, keys] of modifierKeys) {
-
-	for(const key of keys) {
-
-		modifiers.set(key, modifier);
-
-	}
-
-}
 
 /**
  * Tracks held inputs and the progress of released-step sequences.
@@ -41,6 +16,12 @@ for(const [modifier, keys] of modifierKeys) {
  */
 
 export class InputState {
+
+	/**
+	 * Modifier key meta information.
+	 */
+
+	private readonly modifierInfo: ModifierInfo;
 
 	/**
 	 * The press index of each held input.
@@ -58,13 +39,13 @@ export class InputState {
 	 * The progress of each sequence in the registry.
 	 */
 
-	private readonly sequences: Map<SequenceInput, SequenceProgress>;
+	private readonly sequences: Map<SequenceBinding, SequenceProgress>;
 
 	/**
 	 * The sequences completed by the most recent fresh press.
 	 */
 
-	private readonly completedSequences: Set<SequenceInput>;
+	private readonly completedSequences: Set<SequenceBinding>;
 
 	/**
 	 * The most recent press index.
@@ -84,6 +65,7 @@ export class InputState {
 
 	constructor() {
 
+		this.modifierInfo = new ModifierInfo();
 		this.indices = new Map();
 		this.pointers = new Map();
 		this.sequences = new Map();
@@ -108,21 +90,23 @@ export class InputState {
 	/**
 	 * Records a press and returns whether the input was newly held.
 	 *
+	 * @param device - The originating keyboard or pointer device.
 	 * @param input - A physical key or pointer button.
 	 * @param pointerId - The source of a pointer button, when applicable.
 	 * @return Whether the input transitioned to held.
 	 */
 
-	press(input: KeyCode | PointerButton, pointerId = -1): boolean {
+	press(device: InputDevice.KEY | PointerDevice, input: KeyCode | PointerButton, pointerId = -1): boolean {
 
-		if(typeof input === "number") {
+		if(device !== InputDevice.KEY) {
 
-			let pointers = this.pointers.get(input);
+			const button = input as PointerButton;
+			let pointers = this.pointers.get(button);
 
 			if(pointers === undefined) {
 
 				pointers = new Set();
-				this.pointers.set(input, pointers);
+				this.pointers.set(button, pointers);
 
 			}
 
@@ -139,7 +123,7 @@ export class InputState {
 		const index = ++this.pressIndex;
 		this.indices.set(input, index);
 
-		const modifier = modifiers.get(input);
+		const modifier = device === InputDevice.KEY ? this.modifierInfo.modifiers.get(input) : undefined;
 
 		if(modifier !== undefined && !this.indices.has(modifier)) {
 
@@ -155,16 +139,18 @@ export class InputState {
 	/**
 	 * Records a release and returns whether the input is no longer held.
 	 *
+	 * @param device - The originating keyboard or pointer device.
 	 * @param input - A physical key or pointer button.
 	 * @param pointerId - The source of a pointer button, when applicable.
 	 * @return Whether the input transitioned to released.
 	 */
 
-	release(input: KeyCode | PointerButton, pointerId = -1): boolean {
+	release(device: InputDevice.KEY | PointerDevice, input: KeyCode | PointerButton, pointerId = -1): boolean {
 
-		if(typeof input === "number") {
+		if(device !== InputDevice.KEY) {
 
-			const pointers = this.pointers.get(input);
+			const button = input as PointerButton;
+			const pointers = this.pointers.get(button);
 
 			if(pointers === undefined || !pointers.delete(pointerId) || pointers.size > 0) {
 
@@ -172,14 +158,14 @@ export class InputState {
 
 			}
 
-			this.pointers.delete(input);
+			this.pointers.delete(button);
 
 		}
 
 		const released = this.indices.delete(input);
-		const modifier = modifiers.get(input);
+		const modifier = device === InputDevice.KEY ? this.modifierInfo.modifiers.get(input) : undefined;
 
-		if(modifier !== undefined && modifierKeys.get(modifier)!.every(key => !this.indices.has(key))) {
+		if(modifier !== undefined && this.modifierInfo.modifierKeys.get(modifier)!.every(key => !this.indices.has(key))) {
 
 			this.indices.delete(modifier);
 
@@ -229,19 +215,39 @@ export class InputState {
 
 	matchesPress(primary: Input, input: KeyCode | PointerButton): boolean {
 
-		return primary === input || (modifiers.get(input) === primary && this.indices.get(primary) === this.pressIndex);
+		return primary === input || (
+			this.modifierInfo.modifiers.get(input) === primary &&
+			this.indices.get(primary) === this.pressIndex
+		);
+
+	}
+
+	/**
+	 * Checks whether a recorded key release ended a hold of the primary key or modifier.
+	 *
+	 * @param primary - The key or modifier in the binding.
+	 * @param input - The physical key that was just released.
+	 * @return Whether the primary input was released.
+	 */
+
+	matchesRelease(primary: KeyCode | Modifier, input: KeyCode): boolean {
+
+		return primary === input || (
+			this.modifierInfo.modifiers.get(input) === primary &&
+			!this.indices.has(primary)
+		);
 
 	}
 
 	/**
 	 * Advances all registered sequences before matching actions for a fresh press.
 	 *
-	 * @param sequences - The current sequence descriptors.
+	 * @param sequences - The current sequence bindings.
 	 * @param input - The physical input that was pressed.
 	 * @param time - The time of the press, in milliseconds.
 	 */
 
-	advanceSequences(sequences: readonly SequenceInput[], input: KeyCode | PointerButton, time: number): void {
+	advanceSequences(sequences: readonly SequenceBinding[], input: KeyCode | PointerButton, time: number): void {
 
 		this.completedSequences.clear();
 
@@ -260,11 +266,11 @@ export class InputState {
 	/**
 	 * Checks whether a sequence completed on the most recent press.
 	 *
-	 * @param sequence - The sequence descriptor.
+	 * @param sequence - The sequence binding.
 	 * @return Whether the sequence just completed.
 	 */
 
-	matchesSequence(sequence: SequenceInput): boolean {
+	matchesSequence(sequence: SequenceBinding): boolean {
 
 		return this.completedSequences.has(sequence);
 
@@ -275,13 +281,13 @@ export class InputState {
 	 *
 	 * The previous step's press index changes if it was released and pressed again.
 	 *
-	 * @param sequence - The sequence descriptor.
+	 * @param sequence - The sequence binding.
 	 * @param input - The physical input that was pressed.
 	 * @param time - The time of the press, in milliseconds.
 	 * @return Whether the sequence just completed.
 	 */
 
-	private advanceSequence(sequence: SequenceInput, input: KeyCode | PointerButton, time: number): boolean {
+	private advanceSequence(sequence: SequenceBinding, input: KeyCode | PointerButton, time: number): boolean {
 
 		const { inputs, maxGap = 1000 } = sequence;
 		const progress = this.sequences.get(sequence);

@@ -1,8 +1,7 @@
 import { Input } from "../../core/Input.js";
 import { Binding } from "../Binding.js";
-import { BindingInput } from "./BindingInput.js";
 import { BindingPrimary } from "./BindingPrimary.js";
-import { normalizeInput } from "./normalizeInput.js";
+import { bindingKey, normalizeBinding } from "./normalizeBinding.js";
 
 /**
  * A registered binding and its matching information.
@@ -13,25 +12,13 @@ import { normalizeInput } from "./normalizeInput.js";
 export class RegisteredBinding {
 
 	/**
-	 * The normalized descriptor.
+	 * The normalized binding declaration.
 	 */
 
-	readonly input: BindingInput;
+	readonly definition: Binding;
 
 	/**
-	 * The action name.
-	 */
-
-	readonly action: string;
-
-	/**
-	 * Higher priorities match first.
-	 */
-
-	readonly priority: number;
-
-	/**
-	 * The normalized descriptor's identity.
+	 * The normalized binding's identity.
 	 */
 
 	readonly key: string;
@@ -67,63 +54,45 @@ export class RegisteredBinding {
 	readonly specificity: number;
 
 	/**
-	 * Constructs a binding from a descriptor.
+	 * Registers a binding declaration and prepares its matching information.
 	 *
 	 * @param binding - The binding to register.
 	 */
 
-	constructor({ input, action, priority = 0 }: Binding) {
+	constructor(binding: Binding) {
 
-		this.input = normalizeInput(input);
-		this.action = action;
-		this.priority = priority;
-		this.key = JSON.stringify(this.input);
-		this.held = [];
+		const definition = normalizeBinding(binding);
+		this.definition = definition;
+		this.key = bindingKey(definition);
+		this.held = "requires" in definition ? definition.requires ?? [] : [];
 		this.primary = undefined;
 		this.pointerCount = 0;
 		this.maxPointers = Infinity;
-		this.specificity = 0;
+		this.specificity = this.held.length;
 
-		switch(this.input.type) {
+		switch(definition.kind) {
 
-			case "input":
-				this.primary = this.input.input;
-				this.held = [this.primary];
-				break;
-
-			case "chord":
-				this.primary = this.input.primary;
-				this.held = [this.primary, ...this.input.requires.filter(value => value !== this.primary)];
+			case "hold":
+				this.primary = definition.input;
+				this.held = [definition.input, ...this.held.filter(value => value !== definition.input)];
 				this.specificity = this.held.length - 1;
 				break;
 
-			case "hold":
-				this.primary = this.input.inputs.at(-1);
-				this.held = this.input.inputs;
+			case "orderedHold":
+				this.primary = definition.inputs.at(-1);
+				this.held = definition.inputs;
 				this.specificity = this.held.length - 1;
 				break;
 
 			case "pinch":
 			case "rotate":
-				this.primary = this.input.type;
-				this.pointerCount = this.input.pointers!;
-				this.maxPointers = this.input.maxPointers ?? Infinity;
-				this.held = this.input.requires!;
-				this.specificity = this.held.length;
+				this.primary = definition.kind;
+				this.pointerCount = definition.minPointers!;
+				this.maxPointers = definition.maxPointers ?? Infinity;
 				break;
 
-			case "trigger":
-				if(this.input.event === "sequence") {
-
-					this.specificity = this.input.inputs.length - 1;
-
-				} else {
-
-					this.held = this.input.requires!;
-					this.specificity = this.held.length;
-
-				}
-
+			case "sequence":
+				this.specificity = definition.inputs.length - 1;
 				break;
 
 		}
@@ -139,8 +108,10 @@ export class RegisteredBinding {
 
 	precedes(match: RegisteredBinding | undefined): boolean {
 
-		return match === undefined || this.priority > match.priority ||
-			(this.priority === match.priority && this.specificity > match.specificity);
+		const priority = this.definition.priority ?? 0;
+		const otherPriority = match?.definition.priority ?? 0;
+		return match === undefined || priority > otherPriority ||
+			(priority === otherPriority && this.specificity > match.specificity);
 
 	}
 
@@ -152,7 +123,7 @@ export class RegisteredBinding {
 
 	toJSON(): Binding {
 
-		return { input: normalizeInput(this.input), action: this.action, priority: this.priority };
+		return normalizeBinding(this.definition);
 
 	}
 

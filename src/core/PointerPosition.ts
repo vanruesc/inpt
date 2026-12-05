@@ -1,3 +1,6 @@
+import { getPointerDevice, InputDevice, PointerDevice } from "../enums/InputDevice.js";
+import { PointerButton } from "../enums/PointerButton.js";
+
 /**
  * A pressed pointer's button and last position.
  *
@@ -10,13 +13,13 @@ export class PointerPosition {
 	 * The button from the original press.
 	 */
 
-	readonly button: number;
+	readonly button: PointerButton;
 
 	/**
-	 * The native pointer type.
+	 * The device that pressed the pointer.
 	 */
 
-	readonly type: string;
+	readonly device: PointerDevice;
 
 	/**
 	 * The last horizontal position.
@@ -40,9 +43,9 @@ export class PointerPosition {
 	constructor(event: PointerEvent) {
 
 		this.button = event.button;
-		this.type = event.pointerType;
-		this.x = this.type === "mouse" ? event.screenX : event.clientX;
-		this.y = this.type === "mouse" ? event.screenY : event.clientY;
+		this.device = getPointerDevice(event.pointerType);
+		this.x = this.device === InputDevice.MOUSE ? event.screenX : event.clientX;
+		this.y = this.device === InputDevice.MOUSE ? event.screenY : event.clientY;
 
 	}
 

@@ -4,6 +4,7 @@ export * from "./Input.js";
 export * from "./InputManager.js";
 export * from "./InputManagerEventMap.js";
 export * from "./InputState.js";
+export * from "./ModifierInfo.js";
 export * from "./PendingGesture.js";
 export * from "./PointerGestures.js";
 export * from "./PointerMovement.js";

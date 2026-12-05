@@ -52,13 +52,13 @@ window.addEventListener("load", () => {
 	settings.pointer.setLockBehavior(PointerButton.MAIN, "none");
 
 	settings.bindings.set([
-		{ input: { type: "trigger", event: "press", input: "KeyR" }, action: "red" },
-		{ input: { type: "trigger", event: "press", input: "KeyG" }, action: "green" },
-		{ input: { type: "trigger", event: "press", input: "KeyB" }, action: "blue" },
-		{ input: { type: "input", input: PointerButton.MAIN }, action: "move" },
-		{ input: { type: "chord", primary: PointerButton.MAIN, requires: ["Ctrl"] }, action: "resize" },
-		{ input: { type: "pinch" }, action: "zoom" },
-		{ input: { type: "rotate" }, action: "rotate" }
+		{ action: "red", kind: "press", input: "KeyR" },
+		{ action: "green", kind: "press", input: "KeyG" },
+		{ action: "blue", kind: "press", input: "KeyB" },
+		{ action: "move", kind: "hold", input: PointerButton.MAIN },
+		{ action: "resize", kind: "hold", input: PointerButton.MAIN, requires: ["Ctrl"] },
+		{ action: "zoom", kind: "pinch" },
+		{ action: "rotate", kind: "rotate" }
 	]);
 
 	inputManager.addEventListener("activate", ({ action }) => actions.add(action));

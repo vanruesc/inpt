@@ -293,7 +293,7 @@ export class PointerGestures {
 		const previous = this.taps.get(group.type);
 
 		if(previous !== undefined && previous.pointers === tap.pointers &&
-			tap.timeStamp - previous.timeStamp <= this.settings.multiClickInterval &&
+			tap.timestamp - previous.timestamp <= this.settings.multiClickInterval &&
 			distance(previous, tap) <= this.settings.tapMaxDistance) {
 
 			tap.count = previous.count + 1;
