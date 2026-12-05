@@ -7,25 +7,25 @@ describe("InputSettings", () => {
 	it("round-trips pointer settings and preserves current and default binding order", () => {
 
 		const settings = new InputSettings();
-		const input = { type: "input", input: "KeyA" } as const;
 
-		settings.bindings
-			.bind(input, "default-first")
-			.bind(input, "default-second")
-			.bind({ type: "rotate", pointers: 4, maxPointers: 5, requires: ["Shift"] }, "rotate")
-			.useCurrentBindingsAsDefault();
+		settings.bindings.setDefault([
+			{ action: "default-first", kind: "hold", input: "KeyA" },
+			{ action: "default-second", kind: "hold", input: "KeyA" },
+			{ action: "rotate", kind: "rotate", minPointers: 4, maxPointers: 5, requires: ["Shift"] }
+		]);
 
 		settings.bindings.set([
-			{ input, action: "current-first" },
-			{ input, action: "current-second" },
-			{ input: { type: "chord", primary: "KeyR", requires: ["Ctrl"] }, action: "chord", priority: 2 },
-			{ input: { type: "hold", inputs: ["KeyC", "KeyX"] }, action: "hold" },
-			{ input: { type: "pinch", maxPointers: 2, requires: ["Ctrl"] }, action: "pinch" },
-			{ input: { type: "trigger", event: "press", input: "KeyS", requires: ["Ctrl"] }, action: "save" },
-			{ input: { type: "trigger", event: "sequence", inputs: ["KeyG", "KeyG"], maxGap: 800 }, action: "repeat" },
-			{ input: { type: "trigger", event: "wheel", rotation: WheelRotation.NEGATIVE_Y }, action: "zoom" },
-			{ input: { type: "trigger", event: "click", exclusive: true }, action: "select" },
-			{ input: { type: "trigger", event: "tap", pointers: 3, count: 2 }, action: "open" }
+			{ action: "current-first", kind: "hold", input: "KeyA" },
+			{ action: "current-second", kind: "hold", input: "KeyA" },
+			{ action: "chord", kind: "hold", input: "KeyR", requires: ["Ctrl"], priority: 2 },
+			{ action: "hold", kind: "orderedHold", inputs: ["KeyC", "KeyX"] },
+			{ action: "pinch", kind: "pinch", maxPointers: 2, requires: ["Ctrl"] },
+			{ action: "save", kind: "press", input: "KeyS", requires: ["Ctrl"] },
+			{ action: "confirm", kind: "release", input: "Enter" },
+			{ action: "repeat", kind: "sequence", inputs: ["KeyG", "KeyG"], maxGap: 800 },
+			{ action: "zoom", kind: "wheel", rotation: WheelRotation.NEGATIVE_Y },
+			{ action: "select", kind: "click", exclusive: true },
+			{ action: "open", kind: "tap", pointers: 3, count: 2 }
 		]);
 
 		settings.pointer.sensitivityX = 0.8;
@@ -43,17 +43,20 @@ describe("InputSettings", () => {
 
 		loaded.fromJSON(json);
 		assert.deepEqual(loaded.toJSON(), settings.toJSON());
-		assert.equal(loaded.toJSON().version, 1);
+		assert.equal(loaded.toJSON().version, 2);
 		assert.equal(JSON.stringify(loaded.clone()), json);
 		const { current, defaults } = loaded.toJSON().bindings;
-		assert.deepEqual(current.find(({ action }) => action === "open")?.input, {
-			type: "trigger", event: "tap", pointers: 3, count: 2, exclusive: false, requires: []
+		assert.deepEqual(current.find(({ action }) => action === "confirm"), {
+			action: "confirm", kind: "release", input: "Enter", requires: [], priority: 0
 		});
-		assert.deepEqual(current.find(({ action }) => action === "pinch")?.input, {
-			type: "pinch", pointers: 2, maxPointers: 2, requires: ["Ctrl"]
+		assert.deepEqual(current.find(({ action }) => action === "open"), {
+			action: "open", kind: "tap", pointers: 3, count: 2, exclusive: false, requires: [], priority: 0
 		});
-		assert.deepEqual(defaults.find(({ action }) => action === "rotate")?.input, {
-			type: "rotate", pointers: 4, maxPointers: 5, requires: ["Shift"]
+		assert.deepEqual(current.find(({ action }) => action === "pinch"), {
+			action: "pinch", kind: "pinch", minPointers: 2, maxPointers: 2, requires: ["Ctrl"], priority: 0
+		});
+		assert.deepEqual(defaults.find(({ action }) => action === "rotate"), {
+			action: "rotate", kind: "rotate", minPointers: 4, maxPointers: 5, requires: ["Shift"], priority: 0
 		});
 
 		manager.handleEvent(Object.assign(new Event("keydown"), { code: "KeyA" }));
@@ -66,18 +69,18 @@ describe("InputSettings", () => {
 
 	it("publishes one complete settings change and one reset for each bulk edit", () => {
 
-		const input = { type: "input", input: "KeyA" } as const;
+		const input = { kind: "hold", input: "KeyA" } as const;
 		const source = new InputSettings();
 
 		source.pointer.sensitivityX = 2;
-		source.bindings.bind(input, "new");
+		source.bindings.bind({ action: "new", ...input });
 
 		for(const method of ["copy", "fromJSON"] as const) {
 
 			const manager = new InputManager();
 			const settings = manager.settings;
 
-			settings.bindings.bind(input, "old");
+			settings.bindings.bind({ action: "old", ...input });
 
 			const snapshots: [number, string][] = [];
 			let resets = 0;
@@ -110,16 +113,17 @@ describe("InputSettings", () => {
 	it("rejects invalid tap counts and held gesture pointer bounds", () => {
 
 		const { bindings } = new InputSettings();
-		assert.throws(() => bindings.bind({ type: "pinch", pointers: 1 }, "zoom"), RangeError);
-		assert.throws(() => bindings.bind({ type: "rotate", pointers: 2 }, "rotate"), RangeError);
-		assert.throws(() => bindings.bind({ type: "rotate", pointers: 3.5 }, "rotate"), RangeError);
-		assert.throws(() => bindings.bind({ type: "pinch", maxPointers: 1 }, "zoom"), RangeError);
-		assert.throws(() => bindings.bind({ type: "rotate", pointers: 4, maxPointers: 3 }, "rotate"), RangeError);
-		assert.throws(() => bindings.bind({ type: "rotate", maxPointers: 3.5 }, "rotate"), RangeError);
+		assert.throws(() => bindings.bind({ action: "zoom", kind: "pinch", minPointers: 1 }), RangeError);
+		assert.throws(() => bindings.bind({ action: "rotate", kind: "rotate", minPointers: 2 }), RangeError);
+		assert.throws(() => bindings.bind({ action: "rotate", kind: "rotate", minPointers: 3.5 }), RangeError);
+		assert.throws(() => bindings.bind({ action: "zoom", kind: "pinch", maxPointers: 1 }), RangeError);
+		const invalidBounds = { action: "rotate", kind: "rotate", minPointers: 4, maxPointers: 3 } as const;
+		assert.throws(() => bindings.bind(invalidBounds), RangeError);
+		assert.throws(() => bindings.bind({ action: "rotate", kind: "rotate", maxPointers: 3.5 }), RangeError);
 
 		for(const pointers of [0, -1, 1.5, Infinity, NaN]) {
 
-			assert.throws(() => bindings.bind({ type: "trigger", event: "tap", pointers }, "tap"), RangeError);
+			assert.throws(() => bindings.bind({ action: "tap", kind: "tap", pointers }), RangeError);
 
 		}
 
@@ -128,10 +132,10 @@ describe("InputSettings", () => {
 	it("rejects unknown versions before applying any changes", () => {
 
 		const settings = new InputSettings();
-		settings.bindings.bind({ type: "input", input: "KeyA" }, "current");
+		settings.bindings.bind({ action: "current", kind: "hold", input: "KeyA" });
 		const json = JSON.stringify(settings);
 
-		assert.throws(() => settings.fromJSON("{\"version\":2}"), RangeError);
+		assert.throws(() => settings.fromJSON("{\"version\":1}"), RangeError);
 		assert.equal(JSON.stringify(settings), json);
 
 	});

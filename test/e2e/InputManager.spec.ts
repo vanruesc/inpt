@@ -32,8 +32,8 @@ test.beforeEach(async({ page }) => {
 test("switches drag actions with either Ctrl key and tracks movement outside the surface", async({ page }) => {
 
 	await setBindings(page, [
-		{ input: { type: "input", input: PointerButton.MAIN }, action: "move" },
-		{ input: { type: "chord", primary: PointerButton.MAIN, requires: ["Ctrl"] }, action: "resize" }
+		{ action: "move", kind: "hold", input: PointerButton.MAIN },
+		{ action: "resize", kind: "hold", input: PointerButton.MAIN, requires: ["Ctrl"] }
 	]);
 
 	await page.mouse.move(40, 40);
@@ -67,7 +67,7 @@ test("switches drag actions with either Ctrl key and tracks movement outside the
 test("consumes only a fresh shortcut press with its modifier held", async({ page }) => {
 
 	await setBindings(page, [
-		{ input: { type: "trigger", event: "press", input: "KeyS", requires: ["Ctrl"] }, action: "save" }
+		{ action: "save", kind: "press", input: "KeyS", requires: ["Ctrl"] }
 	]);
 
 	await page.keyboard.down("KeyS");
@@ -85,8 +85,8 @@ test("consumes only a fresh shortcut press with its modifier held", async({ page
 test("consumes matching wheel input and gives vertical deltas precedence", async({ page }) => {
 
 	await setBindings(page, [
-		{ input: { type: "trigger", event: "wheel", rotation: WheelRotation.NEGATIVE_Y }, action: "zoom" },
-		{ input: { type: "trigger", event: "wheel", rotation: WheelRotation.POSITIVE_X }, action: "horizontal" }
+		{ action: "zoom", kind: "wheel", rotation: WheelRotation.NEGATIVE_Y },
+		{ action: "horizontal", kind: "wheel", rotation: WheelRotation.POSITIVE_X }
 	]);
 
 	await page.mouse.move(40, 40);
@@ -102,8 +102,8 @@ test("consumes matching wheel input and gives vertical deltas precedence", async
 test("uses the browser's click counts for single and double click bindings", async({ page }) => {
 
 	await setBindings(page, [
-		{ input: { type: "trigger", event: "click" }, action: "single" },
-		{ input: { type: "trigger", event: "click", count: 2 }, action: "double" }
+		{ action: "single", kind: "click" },
+		{ action: "double", kind: "click", count: 2 }
 	]);
 
 	await page.locator("#surface").dblclick();
@@ -119,9 +119,9 @@ test.describe("touch", () => {
 	test("recognizes single and double taps without triggering a mouse click action", async({ page }) => {
 
 		await setBindings(page, [
-			{ input: { type: "trigger", event: "tap" }, action: "tap" },
-			{ input: { type: "trigger", event: "tap", count: 2 }, action: "double-tap" },
-			{ input: { type: "trigger", event: "click" }, action: "mouse-click" }
+			{ action: "tap", kind: "tap" },
+			{ action: "double-tap", kind: "tap", count: 2 },
+			{ action: "mouse-click", kind: "click" }
 		]);
 
 		await page.evaluate(() => {
@@ -142,8 +142,8 @@ test.describe("touch", () => {
 	test("fires one group tap after two overlapping contacts lift", async({ page, context }) => {
 
 		await setBindings(page, [
-			{ input: { type: "trigger", event: "tap" }, action: "tap" },
-			{ input: { type: "trigger", event: "tap", pointers: 2 }, action: "pair" }
+			{ action: "tap", kind: "tap" },
+			{ action: "pair", kind: "tap", pointers: 2 }
 		]);
 
 		await page.evaluate(() => {
@@ -162,7 +162,7 @@ test.describe("touch", () => {
 
 	test("discards a touch that strays or is canceled and accepts the next tap", async({ page, context }) => {
 
-		await setBindings(page, [{ input: { type: "trigger", event: "tap" }, action: "tap" }]);
+		await setBindings(page, [{ action: "tap", kind: "tap" }]);
 
 		await page.evaluate(() => {
 

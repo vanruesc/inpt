@@ -35,7 +35,7 @@ describe("InputManager", () => {
 	it("matches ordered holds across unrelated presses and preserves the generic modifier's press order", () => {
 
 		const manager = new InputManager();
-		manager.settings.bindings.bind({ type: "hold", inputs: ["Ctrl", "KeyG", "KeyX"] }, "constrain");
+		manager.settings.bindings.bind({ action: "constrain", kind: "orderedHold", inputs: ["Ctrl", "KeyG", "KeyX"] });
 		const events = record(manager);
 
 		send(manager, "keydown", { code: "ControlLeft" });
@@ -58,14 +58,14 @@ describe("InputManager", () => {
 	it("resolves priority, requirement count, and registration order for each primary input", () => {
 
 		const manager = new InputManager();
-		const chord = { type: "chord", primary: "KeyA", requires: ["Ctrl", "Shift"] } as const;
+		const chord = { kind: "hold", input: "KeyA", requires: ["Ctrl", "Shift"] } as const;
 		manager.settings.bindings.set([
-			{ input: { type: "input", input: "KeyA" }, action: "base" },
-			{ input: { type: "chord", primary: "KeyA", requires: ["Ctrl"] }, action: "modifier" },
-			{ input: chord, action: "both-first" },
-			{ input: chord, action: "both-later" },
-			{ input: { type: "chord", primary: "KeyA", requires: ["Alt"] }, action: "priority", priority: 1 },
-			{ input: { type: "input", input: "KeyB" }, action: "independent" }
+			{ action: "base", kind: "hold", input: "KeyA" },
+			{ action: "modifier", kind: "hold", input: "KeyA", requires: ["Ctrl"] },
+			{ action: "both-first", ...chord },
+			{ action: "both-later", ...chord },
+			{ action: "priority", kind: "hold", input: "KeyA", requires: ["Alt"], priority: 1 },
+			{ action: "independent", kind: "hold", input: "KeyB" }
 		]);
 
 		const events = record(manager);
@@ -92,8 +92,8 @@ describe("InputManager", () => {
 
 		const manager = new InputManager();
 		manager.settings.bindings.set([
-			{ input: { type: "input", input: "Space" }, action: "move" },
-			{ input: { type: "input", input: PointerButton.MAIN }, action: "move" }
+			{ action: "move", kind: "hold", input: "Space" },
+			{ action: "move", kind: "hold", input: PointerButton.MAIN }
 		]);
 
 		const events = record(manager);
@@ -107,10 +107,77 @@ describe("InputManager", () => {
 
 	});
 
+	it("matches key release bindings with requirements held at keyup", () => {
+
+		const manager = new InputManager();
+		manager.settings.bindings.set([
+			{ action: "held", kind: "hold", input: "KeyS" },
+			{ action: "plain", kind: "release", input: "KeyS" },
+			{ action: "save", kind: "release", input: "KeyS", requires: ["Ctrl"] }
+		]);
+		const events = record(manager);
+
+		assert.equal(send(manager, "keyup", { code: "KeyS" }).defaultPrevented, false);
+		send(manager, "keydown", { code: "KeyS" });
+		send(manager, "keydown", { code: "ControlLeft" });
+		assert.deepEqual(events, ["activate:held"]);
+		assert.equal(send(manager, "keyup", { code: "KeyS" }).defaultPrevented, true);
+		assert.equal(send(manager, "keyup", { code: "KeyS" }).defaultPrevented, false);
+
+		send(manager, "keydown", { code: "KeyS" });
+		send(manager, "keyup", { code: "ControlLeft" });
+		send(manager, "keyup", { code: "KeyS" });
+
+		assert.deepEqual(events, [
+			"activate:held", "deactivate:held", "trigger:save",
+			"activate:held", "deactivate:held", "trigger:plain"
+		]);
+
+	});
+
+	it("releases generic modifiers on the last keyup and forgets held keys on reset", () => {
+
+		const manager = new InputManager();
+		manager.settings.bindings.bind({ action: "released", kind: "release", input: "Ctrl" });
+		const events = record(manager);
+
+		send(manager, "keydown", { code: "ControlLeft" });
+		send(manager, "keydown", { code: "ControlRight" });
+		send(manager, "keyup", { code: "ControlLeft" });
+		assert.deepEqual(events, []);
+		send(manager, "keyup", { code: "ControlRight" });
+		send(manager, "keydown", { code: "ControlLeft" });
+		send(manager, "blur");
+		send(manager, "keyup", { code: "ControlLeft" });
+
+		assert.deepEqual(events, ["trigger:released", "reset"]);
+
+	});
+
+	it("keeps a pointer button held across mouse, touch and pen until the last release", () => {
+
+		const manager = new InputManager();
+		manager.settings.bindings.bind({ action: "move", kind: "hold", input: PointerButton.MAIN });
+		const events = record(manager);
+		const touch = point(2, 0, 0);
+		const pen = point(3, 10, 10, "pen");
+
+		send(manager, "mousedown", { button: PointerButton.MAIN });
+		send(manager, "pointerdown", touch);
+		send(manager, "pointerdown", pen);
+		send(manager, "mouseup", { button: PointerButton.MAIN });
+		send(manager, "pointerup", touch);
+		assert.deepEqual(events, ["activate:move"]);
+
+		send(manager, "pointerup", pen);
+		assert.deepEqual(events, ["activate:move", "deactivate:move"]);
+
+	});
+
 	it("applies a bulk edit before emitting one reset and waits for fresh input", () => {
 
 		const manager = new InputManager();
-		manager.settings.bindings.bind({ type: "input", input: "KeyA" }, "old");
+		manager.settings.bindings.bind({ action: "old", kind: "hold", input: "KeyA" });
 		const events = record(manager);
 
 		manager.addEventListener("reset", () => {
@@ -122,8 +189,8 @@ describe("InputManager", () => {
 		send(manager, "keydown", { code: "KeyA" });
 
 		manager.settings.bindings.set([
-			{ input: { type: "input", input: "KeyA" }, action: "new" },
-			{ input: { type: "input", input: "KeyB" }, action: "other" }
+			{ action: "new", kind: "hold", input: "KeyA" },
+			{ action: "other", kind: "hold", input: "KeyB" }
 		]);
 
 		send(manager, "keydown", { code: "KeyA", repeat: true });
@@ -138,8 +205,8 @@ describe("InputManager", () => {
 
 		const manager = new InputManager();
 		manager.settings.bindings.set([
-			{ input: { type: "input", input: "KeyA" }, action: "plain" },
-			{ input: { type: "chord", primary: "KeyA", requires: ["Ctrl"] }, action: "modified" }
+			{ action: "plain", kind: "hold", input: "KeyA" },
+			{ action: "modified", kind: "hold", input: "KeyA", requires: ["Ctrl"] }
 		]);
 
 		const events = record(manager);
@@ -156,7 +223,7 @@ describe("InputManager", () => {
 
 		const manager = new InputManager();
 		manager.settings.bindings
-			.bind({ type: "trigger", event: "sequence", inputs: ["KeyG", "KeyX"], maxGap: 100 }, "sequence");
+			.bind({ action: "sequence", kind: "sequence", inputs: ["KeyG", "KeyX"], maxGap: 100 });
 
 		const events = record(manager);
 
@@ -193,8 +260,8 @@ describe("InputManager", () => {
 
 		const manager = new InputManager();
 		manager.settings.bindings
-			.bind({ type: "trigger", event: "sequence", inputs: ["KeyG", "KeyX"] }, "short")
-			.bind({ type: "trigger", event: "sequence", inputs: ["KeyG", "KeyX", "KeyY"] }, "long");
+			.bind({ action: "short", kind: "sequence", inputs: ["KeyG", "KeyX"] })
+			.bind({ action: "long", kind: "sequence", inputs: ["KeyG", "KeyX", "KeyY"] });
 
 		const events = record(manager);
 
@@ -213,9 +280,9 @@ describe("InputManager", () => {
 
 		mock.timers.enable({ apis: ["setTimeout"] });
 		const manager = new InputManager();
-		const click = { type: "trigger", event: "click" } as const;
+		const click = { kind: "click" } as const;
 		const { bindings, pointer } = manager.settings;
-		bindings.bind({ ...click, exclusive: true }, "exclusive").bind({ ...click, count: 2 }, "double");
+		bindings.bind({ action: "exclusive", ...click, exclusive: true }).bind({ action: "double", ...click, count: 2 });
 		const events = record(manager);
 
 		/**
@@ -255,9 +322,9 @@ describe("InputManager", () => {
 
 		const manager = new InputManager();
 		manager.settings.bindings.set([
-			{ input: { type: "trigger", event: "tap" }, action: "tap" },
-			{ input: { type: "trigger", event: "tap", count: 2 }, action: "double-tap" },
-			{ input: { type: "trigger", event: "click" }, action: "mouse-click" }
+			{ action: "tap", kind: "tap" },
+			{ action: "double-tap", kind: "tap", count: 2 },
+			{ action: "mouse-click", kind: "click" }
 		]);
 
 		const events = record(manager);
@@ -284,8 +351,8 @@ describe("InputManager", () => {
 
 		const manager = new InputManager();
 		manager.settings.bindings
-			.bind({ type: "trigger", event: "tap", exclusive: true }, "tap")
-			.bind({ type: "trigger", event: "tap", count: 2 }, "double");
+			.bind({ action: "tap", kind: "tap", exclusive: true })
+			.bind({ action: "double", kind: "tap", count: 2 });
 
 		const events = record(manager);
 		const touch = { ...point(1, 0, 0), isPrimary: true };
@@ -312,9 +379,9 @@ describe("InputManager", () => {
 
 		const manager = new InputManager();
 		manager.settings.bindings
-			.bind({ type: "trigger", event: "tap" }, "single")
-			.bind({ type: "trigger", event: "tap", pointers: 2, requires: ["Ctrl"] }, "pair")
-			.bind({ type: "pinch" }, "zoom");
+			.bind({ action: "single", kind: "tap" })
+			.bind({ action: "pair", kind: "tap", pointers: 2, requires: ["Ctrl"] })
+			.bind({ action: "zoom", kind: "pinch" });
 
 		const events = record(manager);
 		const primary = { ...point(1, 0, 0), isPrimary: true };
@@ -338,12 +405,12 @@ describe("InputManager", () => {
 
 		mock.timers.enable({ apis: ["setTimeout"] });
 		const manager = new InputManager();
-		const tap = { type: "trigger", event: "tap" } as const;
+		const tap = { kind: "tap" } as const;
 		const { bindings, pointer } = manager.settings;
-		bindings.bind({ ...tap, exclusive: true }, "single")
-			.bind({ ...tap, pointers: 2, exclusive: true }, "pair")
-			.bind({ ...tap, pointers: 2, count: 2 }, "double-pair")
-			.bind({ ...tap, pointers: 3, count: 2 }, "double-triple");
+		bindings.bind({ action: "single", ...tap, exclusive: true })
+			.bind({ action: "pair", ...tap, pointers: 2, exclusive: true })
+			.bind({ action: "double-pair", ...tap, pointers: 2, count: 2 })
+			.bind({ action: "double-triple", ...tap, pointers: 3, count: 2 });
 
 		const events = record(manager);
 		const pair = [[0, 0], [40, 20]] as const;
@@ -377,10 +444,10 @@ describe("InputManager", () => {
 
 		mock.timers.enable({ apis: ["setTimeout"] });
 		const manager = new InputManager();
-		const tap = { type: "trigger", event: "tap" } as const;
-		manager.settings.bindings.bind({ ...tap, exclusive: true }, "single")
-			.bind({ ...tap, count: 2 }, "double")
-			.bind({ ...tap, pointers: 2 }, "pair");
+		const tap = { kind: "tap" } as const;
+		manager.settings.bindings.bind({ action: "single", ...tap, exclusive: true })
+			.bind({ action: "double", ...tap, count: 2 })
+			.bind({ action: "pair", ...tap, pointers: 2 });
 
 		const events = record(manager);
 		touchTap(manager, [[0, 0]], 0);
@@ -393,8 +460,8 @@ describe("InputManager", () => {
 	it("discards a group for excess motion, excess duration, or a new contact during release", () => {
 
 		const manager = new InputManager();
-		const tap = { type: "trigger", event: "tap" } as const;
-		manager.settings.bindings.bind(tap, "single").bind({ ...tap, pointers: 2 }, "pair");
+		const tap = { kind: "tap" } as const;
+		manager.settings.bindings.bind({ action: "single", ...tap }).bind({ action: "pair", ...tap, pointers: 2 });
 
 		const events = record(manager);
 		const primary = { ...point(1, 0, 0), isPrimary: true };
@@ -431,8 +498,10 @@ describe("InputManager", () => {
 
 		mock.timers.enable({ apis: ["setTimeout"] });
 		const manager = new InputManager();
-		const tap = { type: "trigger", event: "tap", pointers: 2 } as const;
-		manager.settings.bindings.bind({ ...tap, exclusive: true }, "pair").bind({ ...tap, count: 2 }, "double");
+		const tap = { kind: "tap", pointers: 2 } as const;
+		manager.settings.bindings
+			.bind({ action: "pair", ...tap, exclusive: true })
+			.bind({ action: "double", ...tap, count: 2 });
 
 		const events = record(manager);
 		const pair = [[0, 0], [20, 0]] as const;
@@ -456,7 +525,7 @@ describe("InputManager", () => {
 	it("emits centroid pan, pinch and signed rotation across contact changes", () => {
 
 		const manager = new InputManager();
-		manager.settings.bindings.bind({ type: "pinch" }, "zoom").bind({ type: "rotate" }, "rotate");
+		manager.settings.bindings.bind({ action: "zoom", kind: "pinch" }).bind({ action: "rotate", kind: "rotate" });
 
 		const events = record(manager);
 		const moves: { deltaX: number; deltaY: number; scale?: number; rotation?: number }[] = [];
@@ -514,8 +583,8 @@ describe("InputManager", () => {
 
 		const manager = new InputManager();
 		manager.settings.bindings
-			.bind({ type: "pinch" }, "plain")
-			.bind({ type: "pinch", pointers: 3, requires: ["Ctrl"] }, "modified");
+			.bind({ action: "plain", kind: "pinch" })
+			.bind({ action: "modified", kind: "pinch", minPointers: 3, requires: ["Ctrl"] });
 
 		const events = record(manager);
 
@@ -540,9 +609,9 @@ describe("InputManager", () => {
 
 		const manager = new InputManager();
 		manager.settings.bindings
-			.bind({ type: "pinch", pointers: 2, maxPointers: 2 }, "exact-zoom", 1)
-			.bind({ type: "pinch" }, "zoom")
-			.bind({ type: "rotate", maxPointers: 3 }, "rotate");
+			.bind({ action: "exact-zoom", kind: "pinch", minPointers: 2, maxPointers: 2, priority: 1 })
+			.bind({ action: "zoom", kind: "pinch" })
+			.bind({ action: "rotate", kind: "rotate", maxPointers: 3 });
 
 		const events = record(manager);
 		const third = point(3, 0, 20);
@@ -574,10 +643,10 @@ describe("InputManager", () => {
 		});
 
 		const manager = new InputManager({ domElement: element as unknown as HTMLElement });
-		const tap = { type: "trigger", event: "tap", pointers: 2 } as const;
-		manager.settings.bindings.bind({ ...tap, exclusive: true }, "pair")
-			.bind({ ...tap, count: 2 }, "double")
-			.bind({ type: "pinch" }, "zoom");
+		const tap = { kind: "tap", pointers: 2 } as const;
+		manager.settings.bindings.bind({ action: "pair", ...tap, exclusive: true })
+			.bind({ action: "double", ...tap, count: 2 })
+			.bind({ action: "zoom", kind: "pinch" });
 		touchTap(manager, [[0, 0], [10, 0]], 0);
 
 		const events = record(manager);

@@ -9,35 +9,39 @@ describe("Bindings", () => {
 
 		const bindings = new Bindings();
 		const requires: Input[] = ["Ctrl", PointerButton.MAIN, "Shift"];
-		const input = { type: "chord", primary: "KeyA", requires } as const;
+		const input = { kind: "hold", input: "KeyA", requires } as const;
+		let changes = 0;
+		bindings.addEventListener("change", () => ++changes);
 
-		bindings.bind(input, "first");
-		bindings.bind(input, "second");
+		bindings.bind({ action: "first", ...input });
+		bindings.bind({ action: "second", ...input });
 		requires.reverse();
-		bindings.bind(input, "first", 2);
+		const first = { action: "first", ...input, priority: 2 };
+		bindings.bind(first).bind(first);
 
 		assert.deepEqual(bindings.toJSON().current.map(({ action, priority }) => [action, priority]), [
 			["first", 2], ["second", 0]
 		]);
 
-		assert.equal(bindings.unbind(input, "second"), true);
-		assert.equal(bindings.unbind(input, "second"), false);
+		assert.equal(bindings.unbind({ action: "second", ...input, priority: 5 }), true);
+		assert.equal(bindings.unbind({ action: "second", ...input }), false);
 		assert.deepEqual(bindings.toJSON().current.map(({ action }) => action), ["first"]);
+		assert.equal(changes, 4);
 
 	});
 
 	it("keeps defaults and clones independent from edits and exported data", () => {
 
 		const bindings = new Bindings();
-		const input = { type: "input", input: "KeyA" } as const;
-		bindings.bind(input, "default").useCurrentBindingsAsDefault();
+		const binding = { action: "default", kind: "hold", input: "KeyA" } as const;
+		bindings.bind(binding).useCurrentBindingsAsDefault();
 
 		const clone = bindings.clone();
 		const serialized = bindings.toJSON();
 		Reflect.set(serialized.current[0], "action", "external");
 
-		bindings.unbind(input);
-		bindings.bind(input, "current");
+		bindings.unbind(binding);
+		bindings.bind({ ...binding, action: "current" });
 		bindings.applyDefault();
 
 		assert.deepEqual(bindings.toJSON(), clone.toJSON());
