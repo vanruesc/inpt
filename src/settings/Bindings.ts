@@ -1,5 +1,6 @@
 import { EventTarget } from "synthetic-event";
 import { InputState } from "../core/InputState.js";
+import { ClickTriggerEvent } from "../enums/ClickTriggerEvent.js";
 import { KeyCode } from "../enums/KeyCode.js";
 import { PointerButton } from "../enums/PointerButton.js";
 import { WheelRotation } from "../enums/WheelRotation.js";
@@ -272,7 +273,7 @@ export class Bindings extends EventTarget<SettingsEventMap> {
 
 			const primary = binding.primary;
 
-			if(primary !== undefined && pointerCount >= binding.pointerCount &&
+			if(primary !== undefined && pointerCount >= binding.pointerCount && pointerCount <= binding.maxPointers &&
 				state.matches(binding.held, binding.input.type === "hold") && binding.precedes(matches.get(primary))) {
 
 				matches.set(primary, binding);
@@ -337,16 +338,18 @@ export class Bindings extends EventTarget<SettingsEventMap> {
 	 * @param event - The kind of gesture.
 	 * @param count - The number of consecutive gestures.
 	 * @param state - The current input state.
+	 * @param pointers - The number of simultaneous contacts in a tap.
 	 * @return The matching trigger, if any.
 	 * @internal
 	 */
 
-	matchClick(event: "click" | "tap", count: number, state: InputState): ClickMatch | undefined {
+	matchClick(event: ClickTriggerEvent, count: number, state: InputState, pointers = 1): ClickMatch | undefined {
 
 		const binding = this.match(({ input, held }) =>
 			input.type === "trigger" &&
 			input.event === event &&
 			input.count === count &&
+			(input.pointers ?? 1) === pointers &&
 			state.matches(held)
 		);
 
@@ -364,6 +367,7 @@ export class Bindings extends EventTarget<SettingsEventMap> {
 		defer &&= this.current.some(({ input }) =>
 			input.type === "trigger" &&
 			input.event === event &&
+			(input.pointers ?? 1) === pointers &&
 			(input.count ?? 1) > count
 		);
 

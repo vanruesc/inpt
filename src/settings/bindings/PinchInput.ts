@@ -23,6 +23,12 @@ export interface PinchInput {
 	readonly pointers?: number;
 
 	/**
+	 * The maximum number of non-mouse pointers that may be down. Omit for no upper bound.
+	 */
+
+	readonly maxPointers?: number;
+
+	/**
 	 * Additional inputs that must be held.
 	 */
 

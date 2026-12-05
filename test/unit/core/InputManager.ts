@@ -4,6 +4,32 @@ import { InputManager, PointerButton } from "inpt";
 import { closeTo } from "../../support/assert.ts";
 import { point, record, send } from "../../support/inputEvents.ts";
 
+/**
+ * Sends a group tap at the given contact positions.
+ *
+ * @param manager - The manager under test.
+ * @param positions - Viewport coordinates, starting with the primary touch.
+ * @param timeStamp - The time of the first press.
+ */
+
+function touchTap(manager: InputManager, positions: readonly (readonly [number, number])[], timeStamp: number): void {
+
+	const contacts = positions.map(([x, y], i) => ({ ...point(i + 1, x, y), isPrimary: i === 0 }));
+
+	for(const [i, contact] of contacts.entries()) {
+
+		send(manager, "pointerdown", { ...contact, timeStamp: timeStamp + i });
+
+	}
+
+	for(const [i, contact] of contacts.entries()) {
+
+		send(manager, "pointerup", { ...contact, timeStamp: timeStamp + contacts.length + i });
+
+	}
+
+}
+
 describe("InputManager", () => {
 
 	it("matches ordered holds across unrelated presses and preserves the generic modifier's press order", () => {
@@ -282,6 +308,151 @@ describe("InputManager", () => {
 
 	});
 
+	it("triggers an exact touch group once, with requirements checked on the final release", () => {
+
+		const manager = new InputManager();
+		manager.settings.bindings
+			.bind({ type: "trigger", event: "tap" }, "single")
+			.bind({ type: "trigger", event: "tap", pointers: 2, requires: ["Ctrl"] }, "pair")
+			.bind({ type: "pinch" }, "zoom");
+
+		const events = record(manager);
+		const primary = { ...point(1, 0, 0), isPrimary: true };
+		const secondary = { ...point(2, 20, 0), isPrimary: false };
+
+		send(manager, "pointerdown", { ...primary, timeStamp: 0 });
+		send(manager, "pointerdown", { ...secondary, timeStamp: 10 });
+		send(manager, "pointerup", { ...primary, timeStamp: 20 });
+		assert.deepEqual(events, ["activate:zoom", "deactivate:zoom"]);
+
+		send(manager, "keydown", { code: "ControlLeft" });
+		send(manager, "pointerup", { ...secondary, timeStamp: 30 });
+		assert.deepEqual(events, ["activate:zoom", "deactivate:zoom", "trigger:pair"]);
+
+		touchTap(manager, [[0, 0], [20, 0], [40, 0]], 50);
+		assert.deepEqual(events.slice(3), ["activate:zoom", "deactivate:zoom"]);
+
+	});
+
+	it("compares repeat taps by contact count and release centroid and defers matching counts only", ({ mock }) => {
+
+		mock.timers.enable({ apis: ["setTimeout"] });
+		const manager = new InputManager();
+		const tap = { type: "trigger", event: "tap" } as const;
+		const { bindings, pointer } = manager.settings;
+		bindings.bind({ ...tap, exclusive: true }, "single")
+			.bind({ ...tap, pointers: 2, exclusive: true }, "pair")
+			.bind({ ...tap, pointers: 2, count: 2 }, "double-pair")
+			.bind({ ...tap, pointers: 3, count: 2 }, "double-triple");
+
+		const events = record(manager);
+		const pair = [[0, 0], [40, 20]] as const;
+		touchTap(manager, [[20, 10]], 0);
+		touchTap(manager, pair, 20);
+		assert.deepEqual(events, ["trigger:single"]);
+
+		// Reverse the contacts and shift the group so only the release centroid is within range.
+		send(manager, "pointerdown", { ...point(1, 52, 20), isPrimary: true, timeStamp: 40 });
+		send(manager, "pointerdown", { ...point(2, 12, 0), isPrimary: false, timeStamp: 41 });
+		send(manager, "pointerup", { ...point(1, 48, 20), timeStamp: 42 });
+		send(manager, "pointerup", { ...point(2, 8, 0), timeStamp: 43 });
+		mock.timers.tick(pointer.multiClickInterval);
+		assert.deepEqual(events, ["trigger:single", "trigger:double-pair"]);
+
+		touchTap(manager, pair, 500);
+		touchTap(manager, [[0, 0], [20, 10], [40, 20]], 520);
+		touchTap(manager, pair, 540);
+		assert.deepEqual(events.slice(2), ["trigger:pair"]);
+
+		touchTap(manager, [[20, 0], [60, 20]], 560);
+		assert.deepEqual(events.slice(2), ["trigger:pair", "trigger:pair"]);
+
+		touchTap(manager, [[20, 0], [60, 20]], 1000);
+		mock.timers.tick(pointer.multiClickInterval);
+		assert.deepEqual(events.slice(2), ["trigger:pair", "trigger:pair", "trigger:pair", "trigger:pair"]);
+
+	});
+
+	it("cancels a pending single tap when a valid group forms", ({ mock }) => {
+
+		mock.timers.enable({ apis: ["setTimeout"] });
+		const manager = new InputManager();
+		const tap = { type: "trigger", event: "tap" } as const;
+		manager.settings.bindings.bind({ ...tap, exclusive: true }, "single")
+			.bind({ ...tap, count: 2 }, "double")
+			.bind({ ...tap, pointers: 2 }, "pair");
+
+		const events = record(manager);
+		touchTap(manager, [[0, 0]], 0);
+		touchTap(manager, [[0, 0], [20, 0]], 20);
+		mock.timers.tick(manager.settings.pointer.multiClickInterval);
+		assert.deepEqual(events, ["trigger:pair"]);
+
+	});
+
+	it("discards a group for excess motion, excess duration, or a new contact during release", () => {
+
+		const manager = new InputManager();
+		const tap = { type: "trigger", event: "tap" } as const;
+		manager.settings.bindings.bind(tap, "single").bind({ ...tap, pointers: 2 }, "pair");
+
+		const events = record(manager);
+		const primary = { ...point(1, 0, 0), isPrimary: true };
+		const secondary = { ...point(2, 20, 0), isPrimary: false };
+		const late = { ...point(3, 30, 0), isPrimary: false };
+
+		send(manager, "pointerdown", { ...primary, timeStamp: 0 });
+		send(manager, "pointerdown", { ...secondary, timeStamp: 10 });
+		send(manager, "pointermove", { ...secondary, clientX: 40, timeStamp: 20 });
+		send(manager, "pointermove", { ...secondary, timeStamp: 30 });
+		send(manager, "pointerup", { ...secondary, timeStamp: 40 });
+		send(manager, "pointerup", { ...primary, timeStamp: 50 });
+
+		// Each contact stays down for 200 ms, while the group exceeds the 250 ms limit.
+		send(manager, "pointerdown", { ...primary, timeStamp: 100 });
+		send(manager, "pointerdown", { ...secondary, timeStamp: 200 });
+		send(manager, "pointerup", { ...primary, timeStamp: 300 });
+		send(manager, "pointerup", { ...secondary, timeStamp: 400 });
+
+		send(manager, "pointerdown", { ...primary, timeStamp: 500 });
+		send(manager, "pointerdown", { ...secondary, timeStamp: 510 });
+		send(manager, "pointerup", { ...primary, timeStamp: 520 });
+		send(manager, "pointerdown", { ...late, timeStamp: 530 });
+		send(manager, "pointerup", { ...secondary, timeStamp: 540 });
+		send(manager, "pointerup", { ...late, timeStamp: 550 });
+		assert.deepEqual(events, []);
+
+		touchTap(manager, [[0, 0], [20, 0]], 600);
+		assert.deepEqual(events, ["trigger:pair"]);
+
+	});
+
+	it("clears unfinished groups and pending tap timers on pointer cancellation", ({ mock }) => {
+
+		mock.timers.enable({ apis: ["setTimeout"] });
+		const manager = new InputManager();
+		const tap = { type: "trigger", event: "tap", pointers: 2 } as const;
+		manager.settings.bindings.bind({ ...tap, exclusive: true }, "pair").bind({ ...tap, count: 2 }, "double");
+
+		const events = record(manager);
+		const pair = [[0, 0], [20, 0]] as const;
+		const primary = { ...point(1, 0, 0), isPrimary: true };
+		const secondary = { ...point(2, 20, 0), isPrimary: false };
+		touchTap(manager, pair, 0);
+		send(manager, "pointerdown", { ...primary, timeStamp: 20 });
+		send(manager, "pointerdown", { ...secondary, timeStamp: 21 });
+		send(manager, "pointerup", { ...primary, timeStamp: 22 });
+		send(manager, "pointercancel", { ...secondary, timeStamp: 23 });
+		send(manager, "pointerup", { ...secondary, timeStamp: 24 });
+		mock.timers.tick(manager.settings.pointer.multiClickInterval);
+		assert.deepEqual(events, ["reset"]);
+
+		touchTap(manager, pair, 30);
+		mock.timers.tick(manager.settings.pointer.multiClickInterval);
+		assert.deepEqual(events, ["reset", "trigger:pair"]);
+
+	});
+
 	it("emits centroid pan, pinch and signed rotation across contact changes", () => {
 
 		const manager = new InputManager();
@@ -365,7 +536,34 @@ describe("InputManager", () => {
 
 	});
 
-	it("rebases gestures after pointer lock and clears contacts on cancellation", () => {
+	it("switches bounded gestures as contacts cross their maximum", () => {
+
+		const manager = new InputManager();
+		manager.settings.bindings
+			.bind({ type: "pinch", pointers: 2, maxPointers: 2 }, "exact-zoom", 1)
+			.bind({ type: "pinch" }, "zoom")
+			.bind({ type: "rotate", maxPointers: 3 }, "rotate");
+
+		const events = record(manager);
+		const third = point(3, 0, 20);
+		const fourth = point(4, 20, 20);
+		send(manager, "pointerdown", point(1, 0, 0));
+		send(manager, "pointerdown", point(2, 20, 0));
+		send(manager, "pointerdown", third);
+		send(manager, "pointerdown", fourth);
+		send(manager, "pointerup", fourth);
+		send(manager, "pointerup", third);
+
+		assert.deepEqual(events, [
+			"activate:exact-zoom", "deactivate:exact-zoom", "activate:zoom", "activate:rotate",
+			"deactivate:rotate", "activate:rotate", "deactivate:zoom", "deactivate:rotate", "activate:exact-zoom"
+		]);
+
+	});
+
+	it("rebases gestures after pointer lock and clears contacts and tap timers on interruption", ({ mock }) => {
+
+		mock.timers.enable({ apis: ["setTimeout"] });
 
 		const document = Object.assign(new EventTarget(), { pointerLockElement: null as EventTarget | null });
 
@@ -376,7 +574,11 @@ describe("InputManager", () => {
 		});
 
 		const manager = new InputManager({ domElement: element as unknown as HTMLElement });
-		manager.settings.bindings.bind({ type: "pinch" }, "zoom");
+		const tap = { type: "trigger", event: "tap", pointers: 2 } as const;
+		manager.settings.bindings.bind({ ...tap, exclusive: true }, "pair")
+			.bind({ ...tap, count: 2 }, "double")
+			.bind({ type: "pinch" }, "zoom");
+		touchTap(manager, [[0, 0], [10, 0]], 0);
 
 		const events = record(manager);
 		const moves: [number | undefined, number | undefined, number | undefined, number][] = [];
@@ -391,6 +593,7 @@ describe("InputManager", () => {
 		document.pointerLockElement = element;
 		send(manager, "pointerlockchange");
 		send(manager, "pointermove", point(2, 40, 0));
+		mock.timers.tick(manager.settings.pointer.multiClickInterval);
 		document.pointerLockElement = null;
 		send(manager, "pointerlockchange");
 		send(manager, "pointermove", point(2, 44, 0));

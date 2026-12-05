@@ -28,13 +28,13 @@ export interface PointerSettingsJSON {
 	readonly lockBehavior: readonly (readonly [PointerButton, PointerLockBehavior])[];
 
 	/**
-	 * The maximum tap duration in milliseconds.
+	 * The maximum time from the first press to the final release of a tap, in milliseconds.
 	 */
 
 	readonly tapMaxDuration: number;
 
 	/**
-	 * The maximum tap movement in CSS pixels.
+	 * The maximum distance from each tap contact's start and between consecutive release centroids, in CSS pixels.
 	 */
 
 	readonly tapMaxDistance: number;

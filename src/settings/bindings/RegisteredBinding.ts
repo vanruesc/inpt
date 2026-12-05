@@ -55,6 +55,12 @@ export class RegisteredBinding {
 	readonly pointerCount: number;
 
 	/**
+	 * The maximum eligible pointer count, or infinity if unbounded.
+	 */
+
+	readonly maxPointers: number;
+
+	/**
 	 * The number of additional inputs needed to match.
 	 */
 
@@ -75,6 +81,7 @@ export class RegisteredBinding {
 		this.held = [];
 		this.primary = undefined;
 		this.pointerCount = 0;
+		this.maxPointers = Infinity;
 		this.specificity = 0;
 
 		switch(this.input.type) {
@@ -100,6 +107,7 @@ export class RegisteredBinding {
 			case "rotate":
 				this.primary = this.input.type;
 				this.pointerCount = this.input.pointers!;
+				this.maxPointers = this.input.maxPointers ?? Infinity;
 				this.held = this.input.requires!;
 				this.specificity = this.held.length;
 				break;

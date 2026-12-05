@@ -139,6 +139,27 @@ test.describe("touch", () => {
 
 	});
 
+	test("fires one group tap after two overlapping contacts lift", async({ page, context }) => {
+
+		await setBindings(page, [
+			{ input: { type: "trigger", event: "tap" }, action: "tap" },
+			{ input: { type: "trigger", event: "tap", pointers: 2 }, action: "pair" }
+		]);
+
+		await page.evaluate(() => {
+
+			window.inputFixture.manager.settings.pointer.tapMaxDuration = 5000;
+
+		});
+
+		const session = await context.newCDPSession(page);
+		const touchPoints = [{ id: 1, x: 40, y: 40 }, { id: 2, x: 80, y: 40 }];
+		await session.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints });
+		await session.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+		expect(await page.evaluate(() => window.inputFixture.events)).toEqual(["trigger:pair"]);
+
+	});
+
 	test("discards a touch that strays or is canceled and accepts the next tap", async({ page, context }) => {
 
 		await setBindings(page, [{ input: { type: "trigger", event: "tap" }, action: "tap" }]);

@@ -1,3 +1,4 @@
+export * from "./ClientPosition.js";
 export * from "./Disposable.js";
 export * from "./Input.js";
 export * from "./InputManager.js";
@@ -8,4 +9,5 @@ export * from "./PointerGestures.js";
 export * from "./PointerMovement.js";
 export * from "./PointerPosition.js";
 export * from "./SequenceProgress.js";
+export * from "./TapGroup.js";
 export * from "./TapSeries.js";

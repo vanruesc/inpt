@@ -194,7 +194,7 @@ export class InputManager extends EventTarget<InputManagerEventMap> implements D
 
 		this.gestures = new PointerGestures(
 			settings.pointer,
-			(type, count) => settings.bindings.matchClick(type, count, this.inputState),
+			(type, count, pointers) => settings.bindings.matchClick(type, count, this.inputState, pointers),
 			action => this.trigger(action)
 		);
 
@@ -756,13 +756,9 @@ export class InputManager extends EventTarget<InputManagerEventMap> implements D
 
 			const pointerCount = this.inputState.activePointerCount();
 
-			if(pointerCount === 1) {
+			if(pointerCount > 0) {
 
-				this.gestures.pointerDown(event);
-
-			} else if(pointerCount > 1) {
-
-				this.gestures.cancelTaps();
+				this.gestures.pointerDown(event, pointerCount);
 
 			}
 

@@ -1,9 +1,12 @@
 import { ClickTriggerEvent } from "../enums/ClickTriggerEvent.js";
 import { GestureChannel } from "../enums/GestureChannel.js";
 import { PointerButton } from "../enums/PointerButton.js";
+import { TapGroupType } from "../enums/TapGroupType.js";
 import { ClickMatch } from "../settings/ClickMatch.js";
 import { PointerSettings } from "../settings/PointerSettings.js";
+import { ClientPosition } from "./ClientPosition.js";
 import { PendingGesture } from "./PendingGesture.js";
+import { TapGroup } from "./TapGroup.js";
 import { TapSeries } from "./TapSeries.js";
 
 /**
@@ -14,7 +17,7 @@ import { TapSeries } from "./TapSeries.js";
  * @return The distance.
  */
 
-function distance(a: PointerEvent, b: PointerEvent): number {
+function distance(a: ClientPosition, b: ClientPosition): number {
 
 	return Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
 
@@ -38,7 +41,7 @@ export class PointerGestures {
 	 * Finds a trigger for a completed gesture.
 	 */
 
-	private readonly match: (type: "click" | "tap", count: number) => ClickMatch | undefined;
+	private readonly match: (type: ClickTriggerEvent, count: number, pointers: number) => ClickMatch | undefined;
 
 	/**
 	 * Emits the action associated with a trigger.
@@ -47,16 +50,16 @@ export class PointerGestures {
 	private readonly emit: (action: string) => void;
 
 	/**
-	 * Touch or pen presses that can still complete as taps.
+	 * The contacts that can still complete as a tap.
 	 */
 
-	private readonly starts: Map<number, PointerEvent>;
+	private group: TapGroup | undefined;
 
 	/**
 	 * The latest tap series for each pointer type.
 	 */
 
-	private readonly taps: Map<string, TapSeries>;
+	private readonly taps: Map<TapGroupType, TapSeries>;
 
 	/**
 	 * A pending exclusive action for each gesture channel.
@@ -98,7 +101,7 @@ export class PointerGestures {
 
 	constructor(settings: PointerSettings, match: PointerGestures["match"], emit: PointerGestures["emit"]) {
 
-		this.starts = new Map();
+		this.group = undefined;
 		this.taps = new Map();
 		this.pending = new Map();
 		this.mousePressed = false;
@@ -159,17 +162,34 @@ export class PointerGestures {
 	}
 
 	/**
-	 * Starts tracking a possible touch or pen tap.
+	 * Starts or extends a possible tap while eligible pointers are down.
 	 *
 	 * @param event - The pointer press.
+	 * @param pointerCount - The number of eligible pointers, including this press.
 	 */
 
-	pointerDown(event: PointerEvent): void {
+	pointerDown(event: PointerEvent, pointerCount: number): void {
 
-		if((event.pointerType === "touch" || event.pointerType === "pen") &&
-			event.isPrimary && (event.button as PointerButton) === PointerButton.MAIN) {
+		const type = event.pointerType;
+		const main = (event.button as PointerButton) === PointerButton.MAIN;
+		const group = this.group;
 
-			this.starts.set(event.pointerId, event);
+		if(pointerCount === 1) {
+
+			if((type === "touch" || type === "pen") && event.isPrimary && main) {
+
+				this.group = new TapGroup(type, event);
+
+			}
+
+		} else if(type === "touch" && group?.type === "touch" && !group.releasing && main) {
+
+			this.cancelSingleTaps();
+			group.starts.set(event.pointerId, event);
+
+		} else {
+
+			this.cancelTaps();
 
 		}
 
@@ -181,15 +201,30 @@ export class PointerGestures {
 
 	cancelTaps(): void {
 
-		this.starts.clear();
+		this.group = undefined;
 		this.taps.clear();
+		this.cancelPending("touch");
+		this.cancelPending("pen");
 
-		for(const [channel, { timer }] of this.pending) {
+	}
 
-			if(channel !== "click") {
+	/**
+	 * Discards single-contact tap series and timers when contacts overlap.
+	 */
 
-				clearTimeout(timer);
-				this.pending.delete(channel);
+	private cancelSingleTaps(): void {
+
+		for(const type of ["touch", "pen"] as const) {
+
+			if(this.taps.get(type)?.pointers === 1) {
+
+				this.taps.delete(type);
+
+			}
+
+			if(this.pending.get(type)?.pointers === 1) {
+
+				this.cancelPending(type);
 
 			}
 
@@ -205,63 +240,76 @@ export class PointerGestures {
 
 	pointerMove(event: PointerEvent): void {
 
-		const start = this.starts.get(event.pointerId);
+		const group = this.group;
+		const start = group?.starts.get(event.pointerId);
 
-		if(start !== undefined && distance(start, event) > this.settings.tapMaxDistance) {
+		if(group !== undefined && start !== undefined && distance(start, event) > this.settings.tapMaxDistance) {
 
-			this.starts.delete(event.pointerId);
-			this.taps.delete(event.pointerType);
+			this.group = undefined;
+			this.taps.delete(group.type);
 
 		}
 
 	}
 
 	/**
-	 * Completes a possible touch or pen tap.
+	 * Records a release and completes the tap when all contacts have lifted.
 	 *
 	 * @param event - The pointer release.
 	 */
 
 	pointerUp(event: PointerEvent): void {
 
-		const start = this.starts.get(event.pointerId);
-		this.starts.delete(event.pointerId);
+		const group = this.group;
+		const start = group?.starts.get(event.pointerId);
 
-		if(start === undefined || (event.pointerType !== "touch" && event.pointerType !== "pen")) {
+		if(group === undefined || start === undefined) {
 
 			return;
 
 		}
 
-		const type = event.pointerType;
-
-		if(event.timeStamp - start.timeStamp > this.settings.tapMaxDuration ||
+		if(event.timeStamp - group.timeStamp > this.settings.tapMaxDuration ||
 			distance(start, event) > this.settings.tapMaxDistance) {
 
-			this.taps.delete(type);
+			this.group = undefined;
+			this.taps.delete(group.type);
 			return;
 
 		}
 
-		const previous = this.taps.get(type);
-		const count = previous !== undefined &&
-			event.timeStamp - previous.event.timeStamp <= this.settings.multiClickInterval &&
-			distance(previous.event, event) <= this.settings.tapMaxDistance ? previous.count + 1 : 1;
+		const tap = group.release(event);
 
-		this.taps.set(type, { event, count });
-		this.complete(type, count);
+		if(tap === undefined) {
+
+			return;
+
+		}
+
+		this.group = undefined;
+		const previous = this.taps.get(group.type);
+
+		if(previous !== undefined && previous.pointers === tap.pointers &&
+			tap.timeStamp - previous.timeStamp <= this.settings.multiClickInterval &&
+			distance(previous, tap) <= this.settings.tapMaxDistance) {
+
+			tap.count = previous.count + 1;
+
+		}
+
+		this.taps.set(group.type, tap);
+		this.complete(group.type, tap.count, tap.pointers);
 
 	}
 
 	/**
-	 * Resolves a completed gesture and any lower-count action waiting on it.
+	 * Clears and returns an exclusive action waiting in a gesture channel.
 	 *
 	 * @param channel - The gesture series.
-	 * @param count - The number of consecutive gestures.
-	 * @return Whether the gesture matched a binding.
+	 * @return The canceled action and timer, if any.
 	 */
 
-	private complete(channel: GestureChannel, count: number): boolean {
+	private cancelPending(channel: GestureChannel): PendingGesture | undefined {
 
 		const pending = this.pending.get(channel);
 
@@ -270,23 +318,40 @@ export class PointerGestures {
 			clearTimeout(pending.timer);
 			this.pending.delete(channel);
 
-			if(count === 1) {
+		}
 
-				// A new series means the browser or tap recognizer ended the old one.
-				const revision = this.revision;
-				this.emit(pending.action);
+		return pending;
 
-				if(revision !== this.revision) {
+	}
 
-					return false;
+	/**
+	 * Resolves a completed gesture and any lower-count action waiting on it.
+	 *
+	 * @param channel - The gesture series.
+	 * @param count - The number of consecutive gestures.
+	 * @param pointers - The number of simultaneous contacts in the gesture.
+	 * @return Whether the gesture matched a binding.
+	 */
 
-				}
+	private complete(channel: GestureChannel, count: number, pointers = 1): boolean {
+
+		const pending = this.cancelPending(channel);
+
+		if(pending !== undefined && count === 1) {
+
+			// A new series means the browser or tap recognizer ended the old one.
+			const revision = this.revision;
+			this.emit(pending.action);
+
+			if(revision !== this.revision) {
+
+				return false;
 
 			}
 
 		}
 
-		const match = this.match(channel === "click" ? "click" : "tap", count);
+		const match = this.match(channel === "click" ? "click" : "tap", count, pointers);
 		// An unbound intermediate count can still lead to a higher-count match.
 		const deferred = match === undefined ?
 			(count > 1 ? pending?.action : undefined) : (match.defer ? match.action : undefined);
@@ -308,7 +373,7 @@ export class PointerGestures {
 
 			}, this.settings.multiClickInterval);
 
-			this.pending.set(channel, { action: deferred, timer });
+			this.pending.set(channel, { action: deferred, pointers, timer });
 
 		} else if(match !== undefined) {
 
@@ -330,16 +395,8 @@ export class PointerGestures {
 
 		this.mousePressed = false;
 		this.lastDetail = 0;
-		this.starts.clear();
-		this.taps.clear();
-
-		for(const { timer } of this.pending.values()) {
-
-			clearTimeout(timer);
-
-		}
-
-		this.pending.clear();
+		this.cancelTaps();
+		this.cancelPending("click");
 
 	}
 

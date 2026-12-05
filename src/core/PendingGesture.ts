@@ -13,6 +13,12 @@ export interface PendingGesture {
 	action: string;
 
 	/**
+	 * The number of simultaneous contacts in the gesture.
+	 */
+
+	pointers: number;
+
+	/**
 	 * The timer for the pending action.
 	 */
 

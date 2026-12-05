@@ -43,6 +43,7 @@ export function normalizeInput(input: BindingInput): BindingInput {
 
 			const minimum = input.type === "pinch" ? 2 : 3;
 			const pointers = input.pointers ?? minimum;
+			const { maxPointers } = input;
 
 			if(!Number.isSafeInteger(pointers) || pointers < minimum) {
 
@@ -50,7 +51,18 @@ export function normalizeInput(input: BindingInput): BindingInput {
 
 			}
 
-			return { type: input.type, pointers, requires: normalizeRequirements(input.requires) };
+			if(maxPointers !== undefined && (!Number.isSafeInteger(maxPointers) || maxPointers < pointers)) {
+
+				throw new RangeError(`${input.type} requires an integer maxPointers of at least ${pointers}`);
+
+			}
+
+			return {
+				type: input.type,
+				pointers,
+				...(maxPointers === undefined ? {} : { maxPointers }),
+				requires: normalizeRequirements(input.requires)
+			};
 
 		}
 
@@ -71,14 +83,26 @@ export function normalizeInput(input: BindingInput): BindingInput {
 					};
 
 				case "click":
-				case "tap":
+				case "tap": {
+
+					const { pointers = 1 } = input;
+
+					if(input.event === "tap" && (!Number.isSafeInteger(pointers) || pointers < 1)) {
+
+						throw new RangeError("tap requires a positive integer pointer count");
+
+					}
+
 					return {
 						type: "trigger",
 						event: input.event,
 						count: input.count ?? 1,
+						...(input.event === "tap" ? { pointers } : {}),
 						exclusive: input.exclusive ?? false,
 						requires: normalizeRequirements(input.requires)
 					};
+
+				}
 
 			}
 

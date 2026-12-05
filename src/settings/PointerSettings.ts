@@ -31,7 +31,7 @@ export class PointerSettings extends EventTarget<SettingsEventMap> {
 	private lockBehavior: Map<PointerButton, PointerLockBehavior>;
 
 	/**
-	 * The maximum time between a touch or pen press and release, in milliseconds.
+	 * The maximum time from the first press to the final release of a tap, in milliseconds.
 	 *
 	 * @defaultValue 250
 	 */
@@ -39,7 +39,7 @@ export class PointerSettings extends EventTarget<SettingsEventMap> {
 	tapMaxDuration: number;
 
 	/**
-	 * The maximum distance from a tap's start, in CSS pixels.
+	 * The maximum distance from each tap contact's start and between consecutive release centroids, in CSS pixels.
 	 *
 	 * @defaultValue 10
 	 */

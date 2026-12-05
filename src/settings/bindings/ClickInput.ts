@@ -1,4 +1,5 @@
 import { Input } from "../../core/Input.js";
+import { ClickTriggerEvent } from "../../enums/ClickTriggerEvent.js";
 
 /**
  * A trigger that fires on a completed primary mouse click or touch/pen tap.
@@ -18,7 +19,7 @@ export interface ClickInput {
 	 * The triggering event.
 	 */
 
-	readonly event: "click" | "tap";
+	readonly event: ClickTriggerEvent;
 
 	/**
 	 * The required number of consecutive clicks or taps.
@@ -27,6 +28,14 @@ export interface ClickInput {
 	 */
 
 	readonly count?: number;
+
+	/**
+	 * The exact number of simultaneous contacts required for a tap. Applies only to taps.
+	 *
+	 * @defaultValue 1
+	 */
+
+	readonly pointers?: number;
 
 	/**
 	 * Waits for possible higher counts before triggering this action.
