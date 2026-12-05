@@ -1,8 +1,8 @@
 import { EventTarget } from "synthetic-event";
 import { InputState } from "../core/InputState.js";
-import { KeyCode } from "../core/KeyCode.js";
-import { PointerButton } from "../core/PointerButton.js";
-import { WheelRotation } from "../core/WheelRotation.js";
+import { KeyCode } from "../enums/KeyCode.js";
+import { PointerButton } from "../enums/PointerButton.js";
+import { WheelRotation } from "../enums/WheelRotation.js";
 import { Binding } from "./Binding.js";
 import { BindingInput } from "./bindings/BindingInput.js";
 import { BindingPrimary } from "./bindings/BindingPrimary.js";

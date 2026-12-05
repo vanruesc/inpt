@@ -1,8 +1,8 @@
+import { KeyCode } from "../enums/KeyCode.js";
+import { Modifier } from "../enums/Modifier.js";
+import { PointerButton } from "../enums/PointerButton.js";
 import { SequenceInput } from "../settings/bindings/SequenceInput.js";
 import { Input } from "./Input.js";
-import { KeyCode } from "./KeyCode.js";
-import { Modifier } from "./Modifier.js";
-import { PointerButton } from "./PointerButton.js";
 import { PointerMovement } from "./PointerMovement.js";
 import { SequenceProgress } from "./SequenceProgress.js";
 

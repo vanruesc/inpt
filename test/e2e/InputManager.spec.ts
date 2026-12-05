@@ -1,8 +1,8 @@
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 import type { Binding } from "inpt";
-import { PointerButton } from "../../src/core/PointerButton.ts";
-import { WheelRotation } from "../../src/core/WheelRotation.ts";
+import { PointerButton } from "../../src/enums/PointerButton.ts";
+import { WheelRotation } from "../../src/enums/WheelRotation.ts";
 
 /**
  * Configures the fixture and clears the reset emitted by the binding change.

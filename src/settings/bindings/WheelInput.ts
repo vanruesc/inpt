@@ -1,5 +1,5 @@
 import { Input } from "../../core/Input.js";
-import { WheelRotation } from "../../core/WheelRotation.js";
+import { WheelRotation } from "../../enums/WheelRotation.js";
 
 /**
  * A trigger that fires on a wheel rotation.

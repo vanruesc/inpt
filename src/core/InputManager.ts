@@ -1,4 +1,8 @@
 import { Event, EventTarget } from "synthetic-event";
+import { KeyCode } from "../enums/KeyCode.js";
+import { PointerButton } from "../enums/PointerButton.js";
+import { PointerLockBehavior } from "../enums/PointerLockBehavior.js";
+import { getWheelRotation } from "../enums/WheelRotation.js";
 import { MovementEvent } from "../events/MovementEvent.js";
 import { BindingPrimary } from "../settings/bindings/BindingPrimary.js";
 import { RegisteredBinding } from "../settings/bindings/RegisteredBinding.js";
@@ -6,11 +10,7 @@ import { InputSettings } from "../settings/InputSettings.js";
 import { Disposable } from "./Disposable.js";
 import { InputManagerEventMap } from "./InputManagerEventMap.js";
 import { InputState } from "./InputState.js";
-import { KeyCode } from "./KeyCode.js";
-import { PointerButton } from "./PointerButton.js";
 import { PointerGestures } from "./PointerGestures.js";
-import { PointerLockBehavior } from "./PointerLockBehavior.js";
-import { getWheelRotation } from "./WheelRotation.js";
 
 /**
  * Events scoped to the manager's element.

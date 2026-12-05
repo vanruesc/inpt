@@ -1,8 +1,9 @@
+import { ClickTriggerEvent } from "../enums/ClickTriggerEvent.js";
+import { GestureChannel } from "../enums/GestureChannel.js";
+import { PointerButton } from "../enums/PointerButton.js";
 import { ClickMatch } from "../settings/ClickMatch.js";
 import { PointerSettings } from "../settings/PointerSettings.js";
-import { GestureChannel } from "./GestureChannel.js";
 import { PendingGesture } from "./PendingGesture.js";
-import { PointerButton } from "./PointerButton.js";
 import { TapSeries } from "./TapSeries.js";
 
 /**
