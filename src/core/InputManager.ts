@@ -141,7 +141,7 @@ export class InputManager extends EventTarget<InputManagerEventMap> implements D
 	private readonly matchedActions: Set<string>;
 
 	/**
-	 * Identifies the current reconciliation if a listener dispatches input synchronously.
+	 * Changes when a reset or a newer reconciliation invalidates the current matches.
 	 */
 
 	private reconciliation: number;
@@ -363,6 +363,7 @@ export class InputManager extends EventTarget<InputManagerEventMap> implements D
 	private resetInputState(): void {
 
 		++this.revision;
+		++this.reconciliation;
 
 		const pointerIds = Array.from(this.inputState.pointerMovement.ids());
 		const actions = Array.from(this.activeActions);
@@ -417,7 +418,6 @@ export class InputManager extends EventTarget<InputManagerEventMap> implements D
 
 	private reconcileActions(input?: KeyCode | PointerButton): boolean {
 
-		const revision = this.revision;
 		const reconciliation = ++this.reconciliation;
 		const matches = this.heldMatches;
 		const actions = this.matchedActions;
@@ -432,20 +432,23 @@ export class InputManager extends EventTarget<InputManagerEventMap> implements D
 
 		let matched = input !== undefined && matches.has(input);
 
-		// Record each transition before dispatch in case a listener resets or reconciles the inputs.
+		// End old actions first. Update the active set before dispatch so listeners see the transition.
 		for(const action of this.activeActions) {
 
-			if(!actions.has(action)) {
+			if(actions.has(action)) {
 
-				this.activeActions.delete(action);
-				this.dispatchEvent({ type: "deactivate", action });
-				matched = true;
+				continue;
 
-				if(revision !== this.revision || reconciliation !== this.reconciliation) {
+			}
 
-					return matched;
+			this.activeActions.delete(action);
+			this.dispatchEvent({ type: "deactivate", action });
+			matched = true;
 
-				}
+			// A listener can reset state or refill the reused match collections synchronously.
+			if(reconciliation !== this.reconciliation) {
+
+				return true;
 
 			}
 
@@ -453,17 +456,19 @@ export class InputManager extends EventTarget<InputManagerEventMap> implements D
 
 		for(const action of actions) {
 
-			if(!this.activeActions.has(action)) {
+			if(this.activeActions.has(action)) {
 
-				this.activeActions.add(action);
-				this.dispatchEvent({ type: "activate", action });
-				matched = true;
+				continue;
 
-				if(revision !== this.revision || reconciliation !== this.reconciliation) {
+			}
 
-					return matched;
+			this.activeActions.add(action);
+			this.dispatchEvent({ type: "activate", action });
+			matched = true;
 
-				}
+			if(reconciliation !== this.reconciliation) {
+
+				return true;
 
 			}
 
@@ -575,10 +580,11 @@ export class InputManager extends EventTarget<InputManagerEventMap> implements D
 			}
 
 			this.lockRequest = null;
+			const currentElement = this.domElement === element;
 
 			if(document.pointerLockElement === element) {
 
-				if(this.domElement === element && this.lockButtons.size > 0) {
+				if(currentElement && this.lockButtons.size > 0) {
 
 					this.ownsPointerLock = true;
 
@@ -588,19 +594,25 @@ export class InputManager extends EventTarget<InputManagerEventMap> implements D
 
 				}
 
-			} else if(this.domElement === element) {
+				return;
 
-				const buttons = Array.from(this.lockButtons.keys());
-				this.lockButtons.clear();
+			}
 
-				// A denied lock request leaves these buttons with ordinary hold behavior.
-				for(const button of buttons) {
+			if(!currentElement) {
 
-					if(!this.mouseButtons.has(button)) {
+				return;
 
-						this.onRelease(button);
+			}
 
-					}
+			const buttons = Array.from(this.lockButtons.keys());
+			this.lockButtons.clear();
+
+			// A denied lock request leaves physically held buttons with ordinary hold behavior.
+			for(const button of buttons) {
+
+				if(!this.mouseButtons.has(button)) {
+
+					this.onRelease(button);
 
 				}
 
@@ -638,20 +650,19 @@ export class InputManager extends EventTarget<InputManagerEventMap> implements D
 		if(this.ownsPointerLock && !locked) {
 
 			this.resetInputState();
+			return;
 
-		} else {
+		}
 
-			if(locked) {
+		if(locked) {
 
-				this.gestures.cancelTaps();
+			this.gestures.cancelTaps();
 
-			}
+		}
 
-			if(changed) {
+		if(changed) {
 
-				this.reconcileActions();
-
-			}
+			this.reconcileActions();
 
 		}
 
@@ -820,6 +831,46 @@ export class InputManager extends EventTarget<InputManagerEventMap> implements D
 	}
 
 	/**
+	 * Resets input when a tracked pointer is interrupted.
+	 *
+	 * @param event - A pointer cancellation or capture loss.
+	 */
+
+	private onPointerInterrupted(event: PointerEvent): void {
+
+		// Pointer lock can release capture while the input is still active.
+		if(event.type === "lostpointercapture" && this.pointerLocked) {
+
+			return;
+
+		}
+
+		// A browser can cancel each contact in turn after the first one has already reset input.
+		if(this.inputState.pointerMovement.has(event.pointerId)) {
+
+			this.resetInputState();
+
+		}
+
+	}
+
+	/**
+	 * Suppresses the native context menu if a binding uses the secondary button.
+	 *
+	 * @param event - The context menu event.
+	 */
+
+	private onContextMenu(event: MouseEvent): void {
+
+		if(this.settings.bindings.matchesContextMenu(this.inputState)) {
+
+			event.preventDefault();
+
+		}
+
+	}
+
+	/**
 	 * Fires a one-shot wheel action if the rotation is bound.
 	 *
 	 * @param event - The native wheel event.
@@ -834,6 +885,36 @@ export class InputManager extends EventTarget<InputManagerEventMap> implements D
 
 			event.preventDefault();
 			this.trigger(action);
+
+		}
+
+	}
+
+	/**
+	 * Records a fresh key press and ignores native auto-repeat events.
+	 *
+	 * @param event - The native keyboard event.
+	 */
+
+	private onKeyDown(event: KeyboardEvent): void {
+
+		if(!event.repeat) {
+
+			this.onPress(event.code as KeyCode, event);
+
+		}
+
+	}
+
+	/**
+	 * Clears held input when the document becomes hidden.
+	 */
+
+	private onVisibilityChange(): void {
+
+		if(this.domElement?.ownerDocument.hidden === true) {
+
+			this.resetInputState();
 
 		}
 
@@ -877,14 +958,7 @@ export class InputManager extends EventTarget<InputManagerEventMap> implements D
 
 			case "pointercancel":
 			case "lostpointercapture":
-				// A browser can cancel each contact in turn after the first one has already reset input.
-				if((event.type === "pointercancel" || !this.pointerLocked) &&
-					this.inputState.pointerMovement.has((event as PointerEvent).pointerId)) {
-
-					this.resetInputState();
-
-				}
-
+				this.onPointerInterrupted(event as PointerEvent);
 				break;
 
 			case "pointerlockchange":
@@ -892,12 +966,7 @@ export class InputManager extends EventTarget<InputManagerEventMap> implements D
 				break;
 
 			case "contextmenu":
-				if(this.settings.bindings.matchesContextMenu(this.inputState)) {
-
-					(event as MouseEvent).preventDefault();
-
-				}
-
+				this.onContextMenu(event as MouseEvent);
 				break;
 
 			case "click":
@@ -908,31 +977,16 @@ export class InputManager extends EventTarget<InputManagerEventMap> implements D
 				this.onWheel(event as WheelEvent);
 				break;
 
-			case "keydown": {
-
-				const key = event as KeyboardEvent;
-
-				if(!key.repeat) {
-
-					this.onPress(key.code as KeyCode, key);
-
-				}
-
+			case "keydown":
+				this.onKeyDown(event as KeyboardEvent);
 				break;
-
-			}
 
 			case "keyup":
 				this.onRelease((event as KeyboardEvent).code as KeyCode);
 				break;
 
 			case "visibilitychange":
-				if(this.domElement?.ownerDocument.hidden === true) {
-
-					this.resetInputState();
-
-				}
-
+				this.onVisibilityChange();
 				break;
 
 			case "change":

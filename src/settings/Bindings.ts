@@ -7,6 +7,7 @@ import { WheelRotation } from "../enums/WheelRotation.js";
 import { Binding } from "./Binding.js";
 import { BindingInput } from "./bindings/BindingInput.js";
 import { BindingPrimary } from "./bindings/BindingPrimary.js";
+import { ClickInput } from "./bindings/ClickInput.js";
 import { RegisteredBinding } from "./bindings/RegisteredBinding.js";
 import { SequenceInput } from "./bindings/SequenceInput.js";
 import { normalizeInput } from "./bindings/normalizeInput.js";
@@ -242,7 +243,9 @@ export class Bindings extends EventTarget<SettingsEventMap> {
 
 		this.sequences = [];
 
-		for(const { input } of this.current) {
+		for(const binding of this.current) {
+
+			const input = binding.input;
 
 			if(input.type === "trigger" && input.event === "sequence") {
 
@@ -273,8 +276,13 @@ export class Bindings extends EventTarget<SettingsEventMap> {
 
 			const primary = binding.primary;
 
-			if(primary !== undefined && pointerCount >= binding.pointerCount && pointerCount <= binding.maxPointers &&
-				state.matches(binding.held, binding.input.type === "hold") && binding.precedes(matches.get(primary))) {
+			if(primary === undefined || pointerCount < binding.pointerCount || pointerCount > binding.maxPointers) {
+
+				continue;
+
+			}
+
+			if(state.matches(binding.held, binding.input.type === "hold") && binding.precedes(matches.get(primary))) {
 
 				matches.set(primary, binding);
 
@@ -295,7 +303,9 @@ export class Bindings extends EventTarget<SettingsEventMap> {
 
 	matchPress(input: KeyCode | PointerButton, state: InputState): string | undefined {
 
-		return this.match(({ input: descriptor, held }) => {
+		return this.match(binding => {
+
+			const descriptor = binding.input;
 
 			if(descriptor.type !== "trigger") {
 
@@ -303,10 +313,13 @@ export class Bindings extends EventTarget<SettingsEventMap> {
 
 			}
 
-			return (
-				(descriptor.event === "press" && state.matchesPress(descriptor.input, input) && state.matches(held)) ||
-				(descriptor.event === "sequence" && state.matchesSequence(descriptor))
-			);
+			if(descriptor.event === "sequence") {
+
+				return state.matchesSequence(descriptor);
+
+			}
+
+			return descriptor.event === "press" && state.matchesPress(descriptor.input, input) && state.matches(binding.held);
 
 		})?.action;
 
@@ -323,12 +336,13 @@ export class Bindings extends EventTarget<SettingsEventMap> {
 
 	matchWheel(rotation: WheelRotation, state: InputState): string | undefined {
 
-		return this.match(({ input, held }) =>
-			input.type === "trigger" &&
-			input.event === "wheel" &&
-			input.rotation === rotation &&
-			state.matches(held)
-		)?.action;
+		return this.match(binding => {
+
+			const input = binding.input;
+			return input.type === "trigger" && input.event === "wheel" && input.rotation === rotation &&
+				state.matches(binding.held);
+
+		})?.action;
 
 	}
 
@@ -345,12 +359,18 @@ export class Bindings extends EventTarget<SettingsEventMap> {
 
 	matchClick(event: ClickTriggerEvent, count: number, state: InputState, pointers = 1): ClickMatch | undefined {
 
-		const binding = this.match(({ input, held }) =>
-			input.type === "trigger" &&
-			input.event === event &&
-			input.count === count &&
-			(input.pointers ?? 1) === pointers &&
-			state.matches(held)
+		/**
+		 * Checks whether a descriptor belongs to the same click or tap series.
+		 *
+		 * @param input - The descriptor to compare.
+		 * @return Whether the gesture kind and contact count match.
+		 */
+
+		const sameGesture = (input: BindingInput): input is ClickInput =>
+			input.type === "trigger" && input.event === event && (input.pointers ?? 1) === pointers;
+
+		const binding = this.match(candidate =>
+			sameGesture(candidate.input) && candidate.input.count === count && state.matches(candidate.held)
 		);
 
 		if(binding === undefined) {
@@ -359,16 +379,9 @@ export class Bindings extends EventTarget<SettingsEventMap> {
 
 		}
 
-		let defer = (
-			"exclusive" in binding.input &&
-			binding.input.exclusive === true
-		);
-
-		defer &&= this.current.some(({ input }) =>
-			input.type === "trigger" &&
-			input.event === event &&
-			(input.pointers ?? 1) === pointers &&
-			(input.count ?? 1) > count
+		// A later gesture checks its own held requirements when it completes.
+		const defer = "exclusive" in binding.input && binding.input.exclusive === true && this.current.some(candidate =>
+			sameGesture(candidate.input) && (candidate.input.count ?? 1) > count
 		);
 
 		return { action: binding.action, defer };
@@ -385,16 +398,19 @@ export class Bindings extends EventTarget<SettingsEventMap> {
 
 	matchesContextMenu(state: InputState): boolean {
 
-		return this.current.some(({ input, held, primary }) => {
+		return this.current.some(binding => {
+
+			const input = binding.input;
 
 			if(input.type === "trigger") {
 
-				return input.event === "press" && input.input === PointerButton.SECONDARY && state.matches(held);
+				return input.event === "press" && input.input === PointerButton.SECONDARY && state.matches(binding.held);
 
 			}
 
-			return primary === PointerButton.SECONDARY &&
-				(input.type === "hold" ? state.matches(held, true) : state.matches(held.slice(1)));
+			// An ordered hold includes the secondary press as its final step.
+			return binding.primary === PointerButton.SECONDARY &&
+				(input.type === "hold" ? state.matches(binding.held, true) : state.matches(binding.held.slice(1)));
 
 		});
 

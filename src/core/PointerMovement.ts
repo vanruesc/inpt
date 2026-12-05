@@ -211,48 +211,66 @@ export class PointerMovement {
 
 		if(event.pointerType === "mouse") {
 
-			movement.deltaX = event.movementX ?? event.screenX - (position?.x ?? this.mouseX);
-			movement.deltaY = event.movementY ?? event.screenY - (position?.y ?? this.mouseY);
-			this.mouseX = event.screenX;
-			this.mouseY = event.screenY;
+			this.moveMouse(event, movement, position);
+			return;
 
-			if(position !== undefined) {
+		}
 
-				position.x = event.screenX;
-				position.y = event.screenY;
-
-			}
-
-		} else if(position !== undefined) {
-
-			// Native movement deltas can be zero for touch or pen even when its position changed.
-			movement.deltaX = event.clientX - position.x;
-			movement.deltaY = event.clientY - position.y;
-			position.x = event.clientX;
-			position.y = event.clientY;
-
-			if(this.count > 0) {
-
-				if(this.count === 1) {
-
-					this.centerX = position.x;
-					this.centerY = position.y;
-
-				} else {
-
-					this.moveGesture(movement);
-
-				}
-
-				movement.centroidX = this.centerX;
-				movement.centroidY = this.centerY;
-
-			}
-
-		} else {
+		if(position === undefined) {
 
 			movement.deltaX = 0;
 			movement.deltaY = 0;
+			return;
+
+		}
+
+		// Native movement deltas can be zero for touch or pen even when its position changed.
+		movement.deltaX = event.clientX - position.x;
+		movement.deltaY = event.clientY - position.y;
+		position.x = event.clientX;
+		position.y = event.clientY;
+
+		if(this.count === 0) {
+
+			return;
+
+		}
+
+		if(this.count === 1) {
+
+			this.centerX = position.x;
+			this.centerY = position.y;
+
+		} else {
+
+			this.moveGesture(movement);
+
+		}
+
+		movement.centroidX = this.centerX;
+		movement.centroidY = this.centerY;
+
+	}
+
+	/**
+	 * Updates mouse deltas using screen coordinates as the fallback reference.
+	 *
+	 * @param event - The native mouse movement sample.
+	 * @param movement - The movement event to populate.
+	 * @param position - The last position of the pressed mouse pointer, if tracked.
+	 */
+
+	private moveMouse(event: PointerEvent, movement: MovementEvent, position: PointerPosition | undefined): void {
+
+		movement.deltaX = event.movementX ?? event.screenX - (position?.x ?? this.mouseX);
+		movement.deltaY = event.movementY ?? event.screenY - (position?.y ?? this.mouseY);
+		this.mouseX = event.screenX;
+		this.mouseY = event.screenY;
+
+		if(position !== undefined) {
+
+			position.x = event.screenX;
+			position.y = event.screenY;
 
 		}
 
@@ -266,21 +284,24 @@ export class PointerMovement {
 
 	private moveGesture(movement: MovementEvent): void {
 
-		const { centerX, centerY, distance, angle } = this;
+		const previousX = this.centerX;
+		const previousY = this.centerY;
+		const previousDistance = this.distance;
+		const previousAngle = this.angle;
 		this.measure();
 
-		movement.deltaX = this.centerX - centerX;
-		movement.deltaY = this.centerY - centerY;
+		movement.deltaX = this.centerX - previousX;
+		movement.deltaY = this.centerY - previousY;
 
-		if(distance > minDistance && this.distance > minDistance) {
+		if(previousDistance > minDistance && this.distance > minDistance) {
 
-			movement.scale = this.distance / distance;
+			movement.scale = this.distance / previousDistance;
 
 		}
 
-		if(angle !== undefined && this.angle !== undefined) {
+		if(previousAngle !== undefined && this.angle !== undefined) {
 
-			const delta = this.angle - angle;
+			const delta = this.angle - previousAngle;
 
 			// Keep the signed delta continuous across the -π / +π boundary.
 			movement.rotation = Math.atan2(Math.sin(delta), Math.cos(delta));
@@ -298,7 +319,7 @@ export class PointerMovement {
 		let count = 0;
 		let x = 0;
 		let y = 0;
-		let distance = 0;
+		let pairDistanceSum = 0;
 		let anchorId = Infinity;
 		let anchor: PointerPosition | undefined;
 
@@ -316,6 +337,7 @@ export class PointerMovement {
 				x += position.x;
 				y += position.y;
 
+				// The lowest ID gives rotation a stable reference as the same contacts move.
 				if(id < anchorId) {
 
 					anchorId = id;
@@ -328,7 +350,7 @@ export class PointerMovement {
 
 					if(otherId < id && other.type !== "mouse") {
 
-						distance += Math.hypot(position.x - other.x, position.y - other.y);
+						pairDistanceSum += Math.hypot(position.x - other.x, position.y - other.y);
 
 					}
 
@@ -341,7 +363,8 @@ export class PointerMovement {
 		this.count = count;
 		this.centerX = count > 0 ? x / count : 0;
 		this.centerY = count > 0 ? y / count : 0;
-		this.distance = count >= 2 ? (2 * distance) / (count * (count - 1)) : 0;
+		// There are count * (count - 1) / 2 unordered pairs.
+		this.distance = count >= 2 ? (2 * pairDistanceSum) / (count * (count - 1)) : 0;
 		this.angle = undefined;
 
 		if(count >= 3 && anchor !== undefined) {

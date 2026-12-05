@@ -182,7 +182,12 @@ export class PointerGestures {
 
 			}
 
-		} else if(type === "touch" && group?.type === "touch" && !group.releasing && main) {
+			return;
+
+		}
+
+		// Every contact must land before the first release so that they all overlap.
+		if(type === "touch" && group?.type === "touch" && !group.releasing && main) {
 
 			this.cancelSingleTaps();
 			group.starts.set(event.pointerId, event);
@@ -245,8 +250,7 @@ export class PointerGestures {
 
 		if(group !== undefined && start !== undefined && distance(start, event) > this.settings.tapMaxDistance) {
 
-			this.group = undefined;
-			this.taps.delete(group.type);
+			this.discardTap(group.type);
 
 		}
 
@@ -272,8 +276,7 @@ export class PointerGestures {
 		if(event.timeStamp - group.timeStamp > this.settings.tapMaxDuration ||
 			distance(start, event) > this.settings.tapMaxDistance) {
 
-			this.group = undefined;
-			this.taps.delete(group.type);
+			this.discardTap(group.type);
 			return;
 
 		}
@@ -303,6 +306,19 @@ export class PointerGestures {
 	}
 
 	/**
+	 * Discards an unfinished tap and its series progress. A pending action can still fire for an earlier valid tap.
+	 *
+	 * @param type - The native pointer type of the invalid tap.
+	 */
+
+	private discardTap(type: TapGroupType): void {
+
+		this.group = undefined;
+		this.taps.delete(type);
+
+	}
+
+	/**
 	 * Clears and returns an exclusive action waiting in a gesture channel.
 	 *
 	 * @param channel - The gesture series.
@@ -321,6 +337,35 @@ export class PointerGestures {
 		}
 
 		return pending;
+
+	}
+
+	/**
+	 * Starts an exclusive wait for a higher count in the same gesture series.
+	 *
+	 * @param channel - The gesture series.
+	 * @param action - The action to fire if the wait expires.
+	 * @param pointers - The number of simultaneous contacts in the gesture.
+	 */
+
+	private defer(channel: GestureChannel, action: string, pointers: number): void {
+
+		const timer = setTimeout(() => {
+
+			this.pending.delete(channel);
+
+			if(channel === "click") {
+
+				// The exclusive wait can end before the browser's native click series.
+				this.lastDetail = 0;
+
+			}
+
+			this.emit(action);
+
+		}, this.settings.multiClickInterval);
+
+		this.pending.set(channel, { action, pointers, timer });
 
 	}
 
@@ -352,36 +397,30 @@ export class PointerGestures {
 		}
 
 		const match = this.match(channel === "click" ? "click" : "tap", count, pointers);
-		// An unbound intermediate count can still lead to a higher-count match.
-		const deferred = match === undefined ?
-			(count > 1 ? pending?.action : undefined) : (match.defer ? match.action : undefined);
+		if(match === undefined) {
 
-		if(deferred !== undefined) {
+			// An unbound intermediate count can still lead to a higher-count match.
+			if(count > 1 && pending !== undefined) {
 
-			const timer = setTimeout(() => {
+				this.defer(channel, pending.action, pointers);
 
-				this.pending.delete(channel);
+			}
 
-				if(channel === "click") {
+			return false;
 
-					// The exclusive wait can end before the browser's native click series.
-					this.lastDetail = 0;
+		}
 
-				}
+		if(match.defer) {
 
-				this.emit(deferred);
+			this.defer(channel, match.action, pointers);
 
-			}, this.settings.multiClickInterval);
-
-			this.pending.set(channel, { action: deferred, pointers, timer });
-
-		} else if(match !== undefined) {
+		} else {
 
 			this.emit(match.action);
 
 		}
 
-		return match !== undefined;
+		return true;
 
 	}
 
