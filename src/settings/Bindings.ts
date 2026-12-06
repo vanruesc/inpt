@@ -1,5 +1,5 @@
 import { EventTarget } from "synthetic-event";
-import { InputState } from "../core/InputState.js";
+import { ReadonlyInputState } from "../core/ReadonlyInputState.js";
 import { ClickTriggerEvent } from "../enums/ClickTriggerEvent.js";
 import { KeyCode } from "../enums/KeyCode.js";
 import { PointerButton } from "../enums/PointerButton.js";
@@ -262,7 +262,7 @@ export class Bindings extends EventTarget<SettingsEventMap> {
 	 * @internal
 	 */
 
-	matchHeld(state: InputState, matches: Map<BindingPrimary, RegisteredBinding>): void {
+	matchHeld(state: ReadonlyInputState, matches: Map<BindingPrimary, RegisteredBinding>): void {
 
 		matches.clear();
 		const pointerCount = state.activePointerCount();
@@ -296,7 +296,7 @@ export class Bindings extends EventTarget<SettingsEventMap> {
 	 * @internal
 	 */
 
-	matchPress(input: KeyCode | PointerButton, state: InputState): string | undefined {
+	matchPress(input: KeyCode | PointerButton, state: ReadonlyInputState): string | undefined {
 
 		return this.match(binding => {
 
@@ -323,7 +323,7 @@ export class Bindings extends EventTarget<SettingsEventMap> {
 	 * @internal
 	 */
 
-	matchRelease(input: KeyCode, state: InputState): string | undefined {
+	matchRelease(input: KeyCode, state: ReadonlyInputState): string | undefined {
 
 		return this.match(binding => {
 
@@ -344,7 +344,7 @@ export class Bindings extends EventTarget<SettingsEventMap> {
 	 * @internal
 	 */
 
-	matchWheel(rotation: WheelRotation, state: InputState): string | undefined {
+	matchWheel(rotation: WheelRotation, state: ReadonlyInputState): string | undefined {
 
 		return this.match(binding => {
 
@@ -366,7 +366,7 @@ export class Bindings extends EventTarget<SettingsEventMap> {
 	 * @internal
 	 */
 
-	matchClick(event: ClickTriggerEvent, count: number, state: InputState, pointers = 1): ClickMatch | undefined {
+	matchClick(event: ClickTriggerEvent, count: number, state: ReadonlyInputState, pointers = 1): ClickMatch | undefined {
 
 		/**
 		 * Checks whether a binding belongs to the same click or tap series.
@@ -406,7 +406,7 @@ export class Bindings extends EventTarget<SettingsEventMap> {
 	 * @internal
 	 */
 
-	matchesContextMenu(state: InputState): boolean {
+	matchesContextMenu(state: ReadonlyInputState): boolean {
 
 		return this.current.some(binding => {
 
