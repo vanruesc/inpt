@@ -47,7 +47,7 @@ export class PointerSettings extends EventTarget<SettingsEventMap> {
 	tapMaxDistance: number;
 
 	/**
-	 * The maximum gap between taps and the wait for exclusive clicks, in milliseconds.
+	 * The maximum gap between consecutive taps and the wait for exclusive clicks and taps, in milliseconds.
 	 *
 	 * @defaultValue 400
 	 */
@@ -113,7 +113,7 @@ export class PointerSettings extends EventTarget<SettingsEventMap> {
 	}
 
 	/**
-	 * Sets the horizontal and vertical rotation sensitivity.
+	 * Sets the horizontal and vertical movement sensitivity.
 	 *
 	 * This sensitivity acts as a baseline scale for pointer movement deltas.
 	 *
@@ -129,7 +129,7 @@ export class PointerSettings extends EventTarget<SettingsEventMap> {
 	}
 
 	/**
-	 * Returns the pointer behavior for a specific button.
+	 * Returns the pointer lock behavior for a specific mouse button. Unconfigured buttons use `"none"`.
 	 *
 	 * @param button - A pointer button.
 	 * @return The behavior.
@@ -142,7 +142,7 @@ export class PointerSettings extends EventTarget<SettingsEventMap> {
 	}
 
 	/**
-	 * Sets the pointer behavior for a specific button.
+	 * Sets the {@link PointerLockBehavior} for a specific mouse button.
 	 *
 	 * @param button - The button.
 	 * @param behavior - The behavior.

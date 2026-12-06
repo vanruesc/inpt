@@ -36,8 +36,9 @@ export interface InputManagerOptions {
 }
 
 /**
- * An input manager.
+ * Matches keyboard and pointer inputs against configured bindings and emits action and movement events.
  *
+ * @see {@link InputManagerEventMap}
  * @group Core
  */
 
@@ -229,6 +230,7 @@ export class InputManager extends EventTarget<InputManagerEventMap> implements D
 
 	/**
 	 * Indicates whether the pointer is currently locked to this element.
+	 * Pinch and rotation bindings are suspended while the pointer is locked.
 	 */
 
 	get pointerLocked(): boolean {

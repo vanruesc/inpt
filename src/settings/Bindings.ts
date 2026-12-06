@@ -18,6 +18,9 @@ import { SettingsEventMap } from "./SettingsEventMap.js";
 /**
  * The registry of held inputs and one-shot triggers.
  *
+ * Competing matches are ranked by higher priority, more required inputs, then earlier registration.
+ * Held bindings compete per primary input or gesture, so independent inputs can activate actions together.
+ *
  * @group Settings
  */
 

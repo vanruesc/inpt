@@ -16,7 +16,7 @@ export interface PinchBinding extends BindingBase {
 	readonly kind: "pinch";
 
 	/**
-	 * The minimum number of non-mouse pointers, at least 2.
+	 * The inclusive minimum of non-mouse pointers, an integer of at least 2.
 	 *
 	 * @defaultValue 2
 	 */
@@ -24,7 +24,7 @@ export interface PinchBinding extends BindingBase {
 	readonly minPointers?: number;
 
 	/**
-	 * The maximum number of non-mouse pointers. Omit for no upper bound.
+	 * The inclusive maximum, an integer at least as large as the minimum. Omit for no upper bound.
 	 */
 
 	readonly maxPointers?: number;

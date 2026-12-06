@@ -5,6 +5,7 @@ import { BindingBase } from "./BindingBase.js";
 
 /**
  * Triggers when a held keyboard input is released.
+ * The action fires after the manager updates held actions for that release.
  *
  * @group Settings
  */

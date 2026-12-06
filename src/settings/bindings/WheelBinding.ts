@@ -4,6 +4,7 @@ import { BindingBase } from "./BindingBase.js";
 
 /**
  * Triggers when the wheel scrolls in the configured direction.
+ * On diagonal scrolls, a nonzero vertical delta takes precedence.
  *
  * @group Settings
  */

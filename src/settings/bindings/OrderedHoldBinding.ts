@@ -3,6 +3,7 @@ import { BindingBase } from "./BindingBase.js";
 
 /**
  * Activates after the inputs are pressed in order and while they all remain held.
+ * Unrelated presses can occur between the required inputs.
  *
  * @group Settings
  */

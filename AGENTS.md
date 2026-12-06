@@ -8,6 +8,12 @@
   surrounding style and explain parameters, return values, and assumptions where they need clarification.
 - Do not edit `package.json` unless the user explicitly asks for it.
 
+## Documentation
+
+- Keep `README.md` short and aimed at first-time users.
+- Document public API behavior, defaults, and edge cases in JSDoc on the relevant exported type or member. Explain
+  implementation decisions and invariants in source comments near the code they describe.
+
 ## Exports and internal APIs
 
 - Re-export new library modules through the relevant `index.ts` so tests can import them from the built bundle.

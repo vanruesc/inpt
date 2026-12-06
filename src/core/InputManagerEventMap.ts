@@ -5,19 +5,21 @@ import { MovementEvent } from "../events/MovementEvent.js";
 /**
  * Events emitted by the input manager.
  *
+ * When an input change switches held actions, deactivation events precede activation events.
+ *
  * @group Core
  */
 
 export interface InputManagerEventMap {
 
 	/**
-	 * Indicates that a specific action was activated.
+	 * Fires when the first held binding for an action becomes active.
 	 */
 
 	activate: ActionEvent<"activate">;
 
 	/**
-	 * Indicates that a specific action was deactivated.
+	 * Fires when the last active binding for an action ends.
 	 */
 
 	deactivate: ActionEvent<"deactivate">;
@@ -35,7 +37,8 @@ export interface InputManagerEventMap {
 	move: MovementEvent;
 
 	/**
-	 * Signals that the input state has been reset.
+	 * Fires after active actions end and the manager clears held inputs, sequences, and pending gestures.
+	 * Edits to current bindings, loss of focus, and disabling the manager can cause a reset.
 	 */
 
 	reset: Event<"reset">;

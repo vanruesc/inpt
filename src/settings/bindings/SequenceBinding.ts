@@ -3,6 +3,7 @@ import { BindingBase } from "./BindingBase.js";
 
 /**
  * Triggers on the final press of a sequence.
+ * Unrelated presses and input resets clear sequence progress.
  *
  * @group Settings
  */

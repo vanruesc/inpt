@@ -16,7 +16,7 @@ export interface RotateBinding extends BindingBase {
 	readonly kind: "rotate";
 
 	/**
-	 * The minimum number of non-mouse pointers, at least 3.
+	 * The inclusive minimum of non-mouse pointers, an integer of at least 3.
 	 *
 	 * @defaultValue 3
 	 */
@@ -24,7 +24,7 @@ export interface RotateBinding extends BindingBase {
 	readonly minPointers?: number;
 
 	/**
-	 * The maximum number of non-mouse pointers. Omit for no upper bound.
+	 * The inclusive maximum, an integer at least as large as the minimum. Omit for no upper bound.
 	 */
 
 	readonly maxPointers?: number;

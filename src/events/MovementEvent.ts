@@ -1,7 +1,13 @@
 import { Event } from "synthetic-event";
 
 /**
- * A movement event.
+ * Movement of a tracked or locked pointer.
+ *
+ * For multi-pointer gestures, movement deltas track the centroid. Adding or removing an eligible pointer
+ * rebases the deltas so panning stays smooth. Pointer sensitivity scales both deltas.
+ *
+ * Centroid coordinates use viewport CSS pixels and include single-contact movement.
+ * Mouse moves and pointer lock leave both coordinates undefined.
  *
  * @group Events
  */
@@ -21,13 +27,13 @@ export interface MovementEvent extends Event<"move"> {
 	gesturePointerCount: number;
 
 	/**
-	 * The position change along the X-axis. Multi-pointer gestures report centroid movement.
+	 * The horizontal movement delta.
 	 */
 
 	deltaX: number;
 
 	/**
-	 * The position change along the Y-axis. Multi-pointer gestures report centroid movement.
+	 * The vertical movement delta.
 	 */
 
 	deltaY: number;
@@ -45,26 +51,27 @@ export interface MovementEvent extends Event<"move"> {
 	y: number;
 
 	/**
-	 * The horizontal center of eligible pointers in viewport CSS pixels, available on eligible non-mouse moves.
+	 * The horizontal centroid on an eligible non-mouse move.
 	 */
 
 	centroidX?: number;
 
 	/**
-	 * The vertical center of eligible pointers in viewport CSS pixels, available on eligible non-mouse moves.
+	 * The vertical centroid on an eligible non-mouse move.
 	 */
 
 	centroidY?: number;
 
 	/**
-	 * The multiplicative change in mean pointer distance, available with at least two non-mouse pointers.
+	 * The ratio of current to previous mean pairwise distance, available when at least two eligible pointers
+	 * define a usable distance.
 	 */
 
 	scale?: number;
 
 	/**
-	 * The signed change in angle in radians, available with at least three non-mouse pointers.
-	 * Clockwise rotation is positive.
+	 * The signed change in angle in radians, positive clockwise. Available when at least three eligible pointers
+	 * define a usable angle.
 	 */
 
 	rotation?: number;

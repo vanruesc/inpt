@@ -16,7 +16,7 @@ export interface ClickBinding extends BindingBase {
 	readonly kind: "click";
 
 	/**
-	 * The number of consecutive clicks.
+	 * The number of consecutive clicks in the browser's native click sequence.
 	 *
 	 * @defaultValue 1
 	 */
@@ -24,7 +24,8 @@ export interface ClickBinding extends BindingBase {
 	readonly count?: number;
 
 	/**
-	 * Waits for possible higher counts before triggering the action.
+	 * Uses {@link PointerSettings#multiClickInterval} to wait when a higher click count is bound.
+	 * By default, each matching count can trigger immediately.
 	 *
 	 * @defaultValue false
 	 */

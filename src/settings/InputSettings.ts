@@ -5,7 +5,8 @@ import { PointerSettings } from "./PointerSettings.js";
 import { SettingsEventMap } from "./SettingsEventMap.js";
 
 /**
- * Input settings.
+ * Bindings and pointer settings. Calling `copy()` or `fromJSON()` emits one `change` event
+ * after both sections have been applied.
  *
  * @group Settings
  */
