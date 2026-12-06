@@ -695,7 +695,7 @@ describe("InputManager", () => {
 
 	});
 
-	it("exits a lock that resolves after the lock-hold button is released", async() => {
+	it("keeps a lock that resolves after the lock-hold button is released", async() => {
 
 		const request = Promise.withResolvers<void>();
 		const { document, element } = createPointerLockTarget(() => request.promise);
@@ -711,7 +711,48 @@ describe("InputManager", () => {
 
 		request.resolve();
 		await request.promise;
-		assert.equal(manager.pointerLocked, false);
+		assert.equal(manager.pointerLocked, true);
+
+	});
+
+	it("pauses lock-hold movement on release and resumes it without requesting another lock", async({ mock }) => {
+
+		const request = Promise.withResolvers<void>();
+		const requestPointerLock = mock.fn(() => request.promise);
+		const { document, element } = createPointerLockTarget(requestPointerLock);
+		const manager = new InputManager({ domElement: element });
+		const button = PointerButton.MAIN;
+		const secondary = PointerButton.SECONDARY;
+		manager.settings.pointer.setLockBehavior(button, "lock-hold");
+		manager.settings.bindings.bind({ action: "look", kind: "hold", input: button });
+		const events = record(manager);
+		const moves: number[] = [];
+		manager.addEventListener("move", ({ deltaX }) => moves.push(deltaX));
+
+		send(manager, "pointerdown", point(1, 0, 0, "mouse"));
+		send(manager, "mousedown", { button });
+		document.pointerLockElement = element;
+		document.dispatchEvent(new Event("pointerlockchange"));
+		request.resolve();
+		await request.promise;
+
+		send(manager, "pointermove", point(1, 2, 0, "mouse"));
+		send(manager, "mousedown", { button: secondary });
+		send(manager, "mouseup", { button });
+		send(manager, "pointermove", point(1, 50, 0, "mouse"));
+		assert.equal(manager.pointerLocked, true);
+		assert.deepEqual(moves, [2]);
+
+		send(manager, "mousedown", { button });
+		send(manager, "pointermove", point(1, 53, 0, "mouse"));
+		send(manager, "mouseup", { button });
+		send(manager, "mouseup", { button: secondary });
+		send(manager, "pointerup", point(1, 53, 0, "mouse"));
+		send(manager, "pointermove", point(1, 57, 0, "mouse"));
+		assert.equal(manager.pointerLocked, true);
+		assert.equal(requestPointerLock.mock.callCount(), 1);
+		assert.deepEqual(moves, [2, 3]);
+		assert.deepEqual(events, ["activate:look", "deactivate:look", "activate:look", "deactivate:look"]);
 
 	});
 
@@ -763,15 +804,19 @@ describe("InputManager", () => {
 
 	});
 
-	it("keeps a latched button active until the owned pointer lock ends", async() => {
+	it("keeps a latched button active and emits movement until the owned pointer lock ends", async() => {
 
 		const request = Promise.withResolvers<void>();
 		const { document, element } = createPointerLockTarget(() => request.promise);
 		const manager = new InputManager({ domElement: element });
 		const button = PointerButton.MAIN;
+		const secondary = PointerButton.SECONDARY;
 		manager.settings.pointer.setLockBehavior(button, "lock");
+		manager.settings.pointer.setLockBehavior(secondary, "lock-hold");
 		manager.settings.bindings.bind({ action: "look", kind: "hold", input: button });
 		const events = record(manager);
+		const moves: number[] = [];
+		manager.addEventListener("move", ({ deltaX }) => moves.push(deltaX));
 
 		send(manager, "mousedown", { button });
 		document.pointerLockElement = element;
@@ -780,7 +825,11 @@ describe("InputManager", () => {
 		await request.promise;
 
 		send(manager, "mouseup", { button });
+		send(manager, "mousedown", { button: secondary });
+		send(manager, "mouseup", { button: secondary });
+		send(manager, "pointermove", point(1, 2, 0, "mouse"));
 		assert.deepEqual(events, ["activate:look"]);
+		assert.deepEqual(moves, [2]);
 
 		document.exitPointerLock();
 		assert.deepEqual(events, ["activate:look", "deactivate:look", "reset"]);

@@ -656,8 +656,9 @@ export class InputManager extends EventTarget<InputManagerEventMap> implements D
 	private onPointerMove(event: PointerEvent): void {
 
 		const pointers = this.inputState.pointerMovement;
+		const locked = this.pointerLocked;
 
-		if(!pointers.has(event.pointerId) && !this.pointerLocked) {
+		if(!locked && !pointers.has(event.pointerId)) {
 
 			return;
 
@@ -667,6 +668,14 @@ export class InputManager extends EventTarget<InputManagerEventMap> implements D
 
 		const movement = this.movementEvent;
 		const gesture = pointers.move(event, movement);
+
+		// Keep the movement reference current even while lock-hold suppresses events.
+		if(locked && !this.pointerLock.movementAllowed) {
+
+			return;
+
+		}
+
 		const scale = gesture?.scale;
 		const rotation = gesture?.rotation;
 		const reconciliation = this.reconciliation;

@@ -46,10 +46,17 @@ export class PointerLock {
 	private readonly mouseButtons: Set<PointerButton>;
 
 	/**
-	 * Buttons using pointer lock, with the behavior they had when pressed.
+	 * Buttons that requested or joined the lock, with the behavior they had when pressed.
+	 * Their modes remain active after release until the lock ends or the request fails.
 	 */
 
 	private readonly lockButtons: Map<PointerButton, PointerLockBehavior>;
+
+	/**
+	 * Cached movement eligibility for the current lock, updated when button or lock state changes.
+	 */
+
+	private _movementAllowed: boolean;
 
 	/**
 	 * Whether a pointer lock request is pending.
@@ -74,6 +81,7 @@ export class PointerLock {
 		this.context = context;
 		this.mouseButtons = new Set();
 		this.lockButtons = new Map();
+		this._movementAllowed = true;
 		this.requestPending = false;
 		this.ownsLock = false;
 
@@ -101,6 +109,17 @@ export class PointerLock {
 	}
 
 	/**
+	 * Indicates whether the current lock allows movement events.
+	 * A lock acquired outside this handler allows movement without a button press.
+	 */
+
+	get movementAllowed(): boolean {
+
+		return this._movementAllowed;
+
+	}
+
+	/**
 	 * Indicates whether an owned lock ended unexpectedly.
 	 */
 
@@ -123,17 +142,21 @@ export class PointerLock {
 
 		const element = this.context.domElement;
 
-		if(behavior !== "none" && element?.requestPointerLock !== undefined) {
+		if(behavior === "none" || element?.requestPointerLock === undefined) {
 
-			this.lockButtons.set(button, behavior);
-			void this.request(element);
+			this._movementAllowed ||= this.lockButtons.has(button);
+			return;
 
 		}
+
+		this.lockButtons.set(button, behavior);
+		this._movementAllowed = true;
+		void this.request(element);
 
 	}
 
 	/**
-	 * Records a physical mouse release and exits lock when the last lock-hold button is released.
+	 * Records a physical mouse release while keeping the pointer lock active.
 	 *
 	 * @param button - The released button.
 	 * @return Whether to release the logical button.
@@ -141,19 +164,42 @@ export class PointerLock {
 
 	release(button: PointerButton): boolean {
 
-		if(!this.mouseButtons.delete(button) || this.lockButtons.get(button) === "lock") {
+		if(!this.mouseButtons.delete(button)) {
 
 			return false;
 
 		}
 
-		if(this.lockButtons.delete(button) && this.lockButtons.size === 0 && this.ownsLock) {
+		const behavior = this.lockButtons.get(button);
 
-			this.exit();
+		if(behavior === "lock-hold") {
+
+			this.updateMovementAllowed();
 
 		}
 
-		return true;
+		return behavior !== "lock";
+
+	}
+
+	/**
+	 * Refreshes movement eligibility after a lock-hold button is released.
+	 */
+
+	private updateMovementAllowed(): void {
+
+		for(const [button, behavior] of this.lockButtons) {
+
+			if(behavior === "lock" || this.mouseButtons.has(button)) {
+
+				this._movementAllowed = true;
+				return;
+
+			}
+
+		}
+
+		this._movementAllowed = false;
 
 	}
 
@@ -165,12 +211,13 @@ export class PointerLock {
 
 		this.mouseButtons.clear();
 		this.lockButtons.clear();
+		this._movementAllowed = true;
 		this.exit();
 
 	}
 
 	/**
-	 * Requests pointer lock and handles the result against the current target and button state.
+	 * Requests pointer lock and handles the result against the current target and lock state.
 	 *
 	 * @param element - The target that initiated the request.
 	 * @return A promise that resolves after the request is handled.
@@ -232,6 +279,7 @@ export class PointerLock {
 
 		const buttons = Array.from(this.lockButtons.keys());
 		this.lockButtons.clear();
+		this._movementAllowed = true;
 
 		// A denied lock request leaves physically held buttons with ordinary hold behavior.
 		for(const button of buttons) {
