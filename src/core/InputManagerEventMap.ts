@@ -8,6 +8,8 @@ import { ScaleEvent } from "../events/ScaleEvent.js";
  * Events emitted by the input manager.
  *
  * When an input change switches held actions, deactivation events precede activation events.
+ * The manager reuses `move`, `scale`, and `rotate` event objects. Copy any values you need after your listener returns.
+ * Dispatching a pointer move synchronously inside a listener can also overwrite the current event's values.
  *
  * @group Core
  */

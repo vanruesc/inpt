@@ -4,6 +4,8 @@ import { KeyCode } from "../enums/KeyCode.js";
 import { PointerButton } from "../enums/PointerButton.js";
 import { getWheelRotation } from "../enums/WheelRotation.js";
 import { MovementEvent } from "../events/MovementEvent.js";
+import { RotateEvent } from "../events/RotateEvent.js";
+import { ScaleEvent } from "../events/ScaleEvent.js";
 import { BindingPrimary } from "../settings/bindings/BindingPrimary.js";
 import { RegisteredBinding } from "../settings/bindings/RegisteredBinding.js";
 import { InputSettings } from "../settings/InputSettings.js";
@@ -101,6 +103,18 @@ export class InputManager extends EventTarget<InputManagerEventMap> implements D
 	private readonly movementEvent: MovementEvent;
 
 	/**
+	 * The reusable scale event.
+	 */
+
+	private readonly scaleEvent: ScaleEvent;
+
+	/**
+	 * The reusable rotation event.
+	 */
+
+	private readonly rotateEvent: RotateEvent;
+
+	/**
 	 * Changes when a listener resets inputs during action dispatch.
 	 */
 
@@ -148,6 +162,9 @@ export class InputManager extends EventTarget<InputManagerEventMap> implements D
 			x: 0,
 			y: 0
 		};
+
+		this.scaleEvent = { type: "scale", action: "", scale: 1 };
+		this.rotateEvent = { type: "rotate", action: "", rotation: 0 };
 
 		this.gestures = new PointerGestures(this);
 		this.pointerLock = new PointerLock(this);
@@ -664,19 +681,25 @@ export class InputManager extends EventTarget<InputManagerEventMap> implements D
 
 		}
 
-		const pinchBinding = this.heldMatches.get("pinch");
+		const pinchAction = this.heldMatches.get("pinch")?.definition.action;
 
-		if(scale !== undefined && pinchBinding !== undefined) {
+		if(scale !== undefined && pinchAction !== undefined) {
 
-			this.dispatchEvent({ type: "scale", action: pinchBinding.definition.action, scale });
+			const scaleEvent = this.scaleEvent;
+			scaleEvent.action = pinchAction;
+			scaleEvent.scale = scale;
+			this.dispatchEvent(scaleEvent);
 
 		}
 
-		const rotateBinding = this.heldMatches.get("rotate");
+		const rotateAction = this.heldMatches.get("rotate")?.definition.action;
 
-		if(rotation !== undefined && rotateBinding !== undefined && reconciliation === this.reconciliation) {
+		if(rotation !== undefined && rotateAction !== undefined && reconciliation === this.reconciliation) {
 
-			this.dispatchEvent({ type: "rotate", action: rotateBinding.definition.action, rotation });
+			const rotateEvent = this.rotateEvent;
+			rotateEvent.action = rotateAction;
+			rotateEvent.rotation = rotation;
+			this.dispatchEvent(rotateEvent);
 
 		}
 
