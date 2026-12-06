@@ -9,6 +9,26 @@ import { PointerPosition } from "./PointerPosition.js";
 const minDistance = 1e-6;
 
 /**
+ * Changes in pinch and rotation geometry for one pointer sample.
+ */
+
+interface GestureDelta {
+
+	/**
+	 * The scale factor, when the pointer distances are usable.
+	 */
+
+	scale: number | undefined;
+
+	/**
+	 * The rotation delta in radians, when the pointer angles are usable.
+	 */
+
+	rotation: number | undefined;
+
+}
+
+/**
  * Tracks pressed pointers and measures single-pointer and multi-pointer movement.
  *
  * @internal
@@ -21,6 +41,12 @@ export class PointerMovement {
 	 */
 
 	private readonly positions: Map<number, PointerPosition>;
+
+	/**
+	 * Reused to report gesture changes separately from pointer movement.
+	 */
+
+	private readonly gestureDelta: GestureDelta;
 
 	/**
 	 * Whether pointer lock excludes non-mouse pointers from gesture geometry.
@@ -77,6 +103,7 @@ export class PointerMovement {
 	constructor() {
 
 		this.positions = new Map();
+		this.gestureDelta = { scale: undefined, rotation: undefined };
 		this.locked = false;
 		this.count = 0;
 		this.centerX = 0;
@@ -199,9 +226,10 @@ export class PointerMovement {
 	 *
 	 * @param event - The native movement sample.
 	 * @param movement - The event to update, before sensitivity is applied.
+	 * @return Reused gesture deltas for a multi-pointer sample, when available.
 	 */
 
-	move(event: PointerEvent, movement: MovementEvent): void {
+	move(event: PointerEvent, movement: MovementEvent): Readonly<GestureDelta> | undefined {
 
 		const position = this.positions.get(event.pointerId);
 		movement.pointerCount = this.positions.size;
@@ -210,13 +238,11 @@ export class PointerMovement {
 		movement.y = event.screenY;
 		movement.centroidX = undefined;
 		movement.centroidY = undefined;
-		movement.scale = undefined;
-		movement.rotation = undefined;
 
 		if(event.pointerType === "mouse") {
 
 			this.moveMouse(event, movement, position);
-			return;
+			return undefined;
 
 		}
 
@@ -224,7 +250,7 @@ export class PointerMovement {
 
 			movement.deltaX = 0;
 			movement.deltaY = 0;
-			return;
+			return undefined;
 
 		}
 
@@ -236,9 +262,11 @@ export class PointerMovement {
 
 		if(this.count === 0) {
 
-			return;
+			return undefined;
 
 		}
+
+		let gesture: Readonly<GestureDelta> | undefined;
 
 		if(this.count === 1) {
 
@@ -247,12 +275,13 @@ export class PointerMovement {
 
 		} else {
 
-			this.moveGesture(movement);
+			gesture = this.moveGesture(movement);
 
 		}
 
 		movement.centroidX = this.centerX;
 		movement.centroidY = this.centerY;
+		return gesture;
 
 	}
 
@@ -283,10 +312,11 @@ export class PointerMovement {
 	/**
 	 * Measures the change from the previous geometry of the same pointer set.
 	 *
-	 * @param movement - The event to populate with centroid pan, scale and rotation.
+	 * @param movement - The event to populate with centroid movement.
+	 * @return The scale and rotation deltas for this sample.
 	 */
 
-	private moveGesture(movement: MovementEvent): void {
+	private moveGesture(movement: MovementEvent): Readonly<GestureDelta> {
 
 		const previousX = this.centerX;
 		const previousY = this.centerY;
@@ -297,20 +327,21 @@ export class PointerMovement {
 		movement.deltaX = this.centerX - previousX;
 		movement.deltaY = this.centerY - previousY;
 
-		if(previousDistance > minDistance && this.distance > minDistance) {
-
-			movement.scale = this.distance / previousDistance;
-
-		}
+		const gesture = this.gestureDelta;
+		gesture.scale = previousDistance > minDistance && this.distance > minDistance ?
+			this.distance / previousDistance : undefined;
+		gesture.rotation = undefined;
 
 		if(previousAngle !== undefined && this.angle !== undefined) {
 
 			const delta = this.angle - previousAngle;
 
 			// Keep the signed delta continuous across the -π / +π boundary.
-			movement.rotation = Math.atan2(Math.sin(delta), Math.cos(delta));
+			gesture.rotation = Math.atan2(Math.sin(delta), Math.cos(delta));
 
 		}
+
+		return gesture;
 
 	}
 

@@ -62,18 +62,4 @@ export interface MovementEvent extends Event<"move"> {
 
 	centroidY?: number;
 
-	/**
-	 * The ratio of current to previous mean pairwise distance, available when at least two eligible pointers
-	 * define a usable distance.
-	 */
-
-	scale?: number;
-
-	/**
-	 * The signed change in angle in radians, positive clockwise. Available when at least three eligible pointers
-	 * define a usable angle.
-	 */
-
-	rotation?: number;
-
 }

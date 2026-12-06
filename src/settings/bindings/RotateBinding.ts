@@ -3,6 +3,7 @@ import { BindingBase } from "./BindingBase.js";
 
 /**
  * Activates when the pointer count is within the rotation bounds.
+ * While the binding matches, usable rotation updates emit a {@link RotateEvent}.
  *
  * @group Settings
  */

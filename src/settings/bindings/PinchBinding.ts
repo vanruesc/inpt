@@ -3,6 +3,7 @@ import { BindingBase } from "./BindingBase.js";
 
 /**
  * Activates when the pointer count is within the pinch bounds.
+ * While the binding matches, usable pinch updates emit a {@link ScaleEvent}.
  *
  * @group Settings
  */

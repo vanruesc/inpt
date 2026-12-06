@@ -1,2 +1,4 @@
 export * from "./ActionEvent.js";
 export * from "./MovementEvent.js";
+export * from "./RotateEvent.js";
+export * from "./ScaleEvent.js";

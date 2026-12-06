@@ -1,6 +1,8 @@
 import { Event } from "synthetic-event";
 import { ActionEvent } from "../events/ActionEvent.js";
 import { MovementEvent } from "../events/MovementEvent.js";
+import { RotateEvent } from "../events/RotateEvent.js";
+import { ScaleEvent } from "../events/ScaleEvent.js";
 
 /**
  * Events emitted by the input manager.
@@ -35,6 +37,18 @@ export interface InputManagerEventMap {
 	 */
 
 	move: MovementEvent;
+
+	/**
+	 * Fires after movement when a pinch binding matches and its scale factor is available.
+	 */
+
+	scale: ScaleEvent;
+
+	/**
+	 * Fires after movement when a rotate binding matches and its rotation delta is available.
+	 */
+
+	rotate: RotateEvent;
 
 	/**
 	 * Fires after active actions end and the manager clears held inputs, sequences, and pending gestures.

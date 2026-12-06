@@ -631,7 +631,7 @@ export class InputManager extends EventTarget<InputManagerEventMap> implements D
 	}
 
 	/**
-	 * Emits movement for captured or locked pointers and updates tap candidates.
+	 * Emits movement and matching gesture updates for captured or locked pointers and updates tap candidates.
 	 *
 	 * @param event - The native pointer movement.
 	 */
@@ -649,10 +649,36 @@ export class InputManager extends EventTarget<InputManagerEventMap> implements D
 		this.gestures.pointerMove(event);
 
 		const movement = this.movementEvent;
-		pointers.move(event, movement);
+		const gesture = pointers.move(event, movement);
+		const scale = gesture?.scale;
+		const rotation = gesture?.rotation;
+		const reconciliation = this.reconciliation;
 		movement.deltaX *= this.settings.pointer.sensitivityX;
 		movement.deltaY *= this.settings.pointer.sensitivityY;
 		this.dispatchEvent(movement);
+
+		// A listener can reset input or change the matching bindings before the gesture events fire.
+		if(gesture === undefined || reconciliation !== this.reconciliation) {
+
+			return;
+
+		}
+
+		const pinchBinding = this.heldMatches.get("pinch");
+
+		if(scale !== undefined && pinchBinding !== undefined) {
+
+			this.dispatchEvent({ type: "scale", action: pinchBinding.definition.action, scale });
+
+		}
+
+		const rotateBinding = this.heldMatches.get("rotate");
+
+		if(rotation !== undefined && rotateBinding !== undefined && reconciliation === this.reconciliation) {
+
+			this.dispatchEvent({ type: "rotate", action: rotateBinding.definition.action, rotation });
+
+		}
 
 	}
 

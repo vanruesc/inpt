@@ -71,21 +71,29 @@ window.addEventListener("load", () => {
 
 	});
 
-	inputManager.addEventListener("move", (event) => {
+	inputManager.addEventListener("scale", ({ action, scale }) => {
 
-		if(actions.has("zoom") && event.scale !== undefined) {
+		if(action === "zoom") {
 
-			zoom = Math.min(Math.max(zoom * event.scale, 0.25), 4);
+			zoom = Math.min(Math.max(zoom * scale, 0.25), 4);
 			box.style.scale = String(zoom);
 
 		}
 
-		if(actions.has("rotate") && event.rotation !== undefined) {
+	});
 
-			angle += event.rotation;
+	inputManager.addEventListener("rotate", ({ action, rotation }) => {
+
+		if(action === "rotate") {
+
+			angle += rotation;
 			box.style.rotate = `${angle}rad`;
 
 		}
+
+	});
+
+	inputManager.addEventListener("move", (event) => {
 
 		if(actions.has("move")) {
 
