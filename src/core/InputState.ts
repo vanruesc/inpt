@@ -6,6 +6,7 @@ import { SequenceBinding } from "../settings/bindings/SequenceBinding.js";
 import { Input } from "./Input.js";
 import { ModifierInfo } from "./ModifierInfo.js";
 import { PointerMovement } from "./PointerMovement.js";
+import { ReadonlyInputState } from "./ReadonlyInputState.js";
 import { SequenceProgress } from "./SequenceProgress.js";
 
 /**
@@ -15,7 +16,7 @@ import { SequenceProgress } from "./SequenceProgress.js";
  * @internal
  */
 
-export class InputState {
+export class InputState implements ReadonlyInputState {
 
 	/**
 	 * Modifier key meta information.
@@ -75,15 +76,55 @@ export class InputState {
 
 	}
 
-	/**
-	 * Returns the number of non-mouse pointers eligible for gestures.
-	 *
-	 * @return The eligible pointer count.
-	 */
-
-	activePointerCount(): number {
+	get activePointerCount(): number {
 
 		return this.pointerMovement.gesturePointerCount;
+
+	}
+
+	matches(inputs: readonly Input[], ordered = false): boolean {
+
+		let previous = 0;
+
+		for(const input of inputs) {
+
+			const index = this.indices.get(input);
+
+			if(index === undefined || (ordered && index <= previous)) {
+
+				return false;
+
+			}
+
+			previous = index;
+
+		}
+
+		return true;
+
+	}
+
+	matchesPress(primary: Input, input: KeyCode | PointerButton): boolean {
+
+		return primary === input || (
+			this.modifierInfo.modifiers.get(input) === primary &&
+			this.indices.get(primary) === this.pressIndex
+		);
+
+	}
+
+	matchesRelease(primary: KeyCode | Modifier, input: KeyCode): boolean {
+
+		return primary === input || (
+			this.modifierInfo.modifiers.get(input) === primary &&
+			!this.indices.has(primary)
+		);
+
+	}
+
+	matchesSequence(sequence: SequenceBinding): boolean {
+
+		return this.completedSequences.has(sequence);
 
 	}
 
@@ -176,70 +217,6 @@ export class InputState {
 	}
 
 	/**
-	 * Checks whether input requirements are held, optionally in increasing press order.
-	 *
-	 * @param inputs - The required inputs.
-	 * @param ordered - Whether to compare their press order.
-	 * @return Whether every requirement is satisfied.
-	 */
-
-	matches(inputs: readonly Input[], ordered = false): boolean {
-
-		let previous = 0;
-
-		for(const input of inputs) {
-
-			const index = this.indices.get(input);
-
-			if(index === undefined || (ordered && index <= previous)) {
-
-				return false;
-
-			}
-
-			previous = index;
-
-		}
-
-		return true;
-
-	}
-
-	/**
-	 * Checks whether a fresh physical press matches a primary input.
-	 *
-	 * @param primary - The required primary input.
-	 * @param input - The physical input that was pressed.
-	 * @return Whether this press started a hold of the primary input.
-	 */
-
-	matchesPress(primary: Input, input: KeyCode | PointerButton): boolean {
-
-		return primary === input || (
-			this.modifierInfo.modifiers.get(input) === primary &&
-			this.indices.get(primary) === this.pressIndex
-		);
-
-	}
-
-	/**
-	 * Checks whether a recorded key release ended a hold of the primary key or modifier.
-	 *
-	 * @param primary - The key or modifier in the binding.
-	 * @param input - The physical key that was just released.
-	 * @return Whether the primary input was released.
-	 */
-
-	matchesRelease(primary: KeyCode | Modifier, input: KeyCode): boolean {
-
-		return primary === input || (
-			this.modifierInfo.modifiers.get(input) === primary &&
-			!this.indices.has(primary)
-		);
-
-	}
-
-	/**
 	 * Advances all registered sequences before matching actions for a fresh press.
 	 *
 	 * @param sequences - The current sequence bindings.
@@ -260,19 +237,6 @@ export class InputState {
 			}
 
 		}
-
-	}
-
-	/**
-	 * Checks whether a sequence completed on the most recent press.
-	 *
-	 * @param sequence - The sequence binding.
-	 * @return Whether the sequence just completed.
-	 */
-
-	matchesSequence(sequence: SequenceBinding): boolean {
-
-		return this.completedSequences.has(sequence);
 
 	}
 

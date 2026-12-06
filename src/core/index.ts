@@ -9,6 +9,7 @@ export * from "./PendingGesture.js";
 export * from "./PointerGestures.js";
 export * from "./PointerMovement.js";
 export * from "./PointerPosition.js";
+export * from "./ReadonlyInputState.js";
 export * from "./SequenceProgress.js";
 export * from "./TapGroup.js";
 export * from "./TapSeries.js";
