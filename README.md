@@ -1,4 +1,4 @@
-# Inpt
+# inpt
 
 [![CI](https://github.com/vanruesc/inpt/actions/workflows/ci.yml/badge.svg)](https://github.com/vanruesc/inpt/actions/workflows/ci.yml)
 [![Version](https://badgen.net/npm/v/inpt?color=green)](https://www.npmjs.com/package/inpt)
@@ -30,7 +30,7 @@ import { InputManager } from "inpt";
 
 const manager = new InputManager({ domElement: document.querySelector("#canvas") });
 
-// Example: bind the same undo action to Ctrl+Z, Cmd+Z, and a two-finger tap on the canvas
+// Bind the same undo action to Ctrl+Z, Cmd+Z, and a two-finger tap on the canvas.
 manager.settings.bindings.set([
 	{ action: "undo", kind: "press", input: "KeyZ", requires: ["Ctrl"] },
 	{ action: "undo", kind: "press", input: "KeyZ", requires: ["Meta"] },
@@ -41,7 +41,6 @@ manager.addEventListener("trigger", ({ action }) => {
 
 	if(action === "undo") {
 
-		// Your app's undo handler.
 		undoLastStroke();
 
 	}
@@ -56,32 +55,14 @@ import { InputManager } from "inpt";
 
 const manager = new InputManager({ domElement: document.querySelector("#viewer") });
 
+// Bind scaling and rotating to pinch and rotate gestures.
 manager.settings.bindings.set([
 	{ action: "scale-model", kind: "pinch", maxPointers: 2 },
 	{ action: "rotate-model", kind: "rotate" }
 ]);
 
-const active = new Set();
-manager.addEventListener("activate", ({ action }) => active.add(action));
-manager.addEventListener("deactivate", ({ action }) => active.delete(action));
-
-manager.addEventListener("move", ({ scale, rotation }) => {
-
-	// Pinch gestures generate a scale factor.
-	if(active.has("scale-model") && scale !== undefined) {
-
-		scaleModelBy(scale);
-
-	}
-
-	// Three-tap gestures generate a rotation delta in radians.
-	if(active.has("rotate-model") && rotation !== undefined) {
-
-		rotateModelBy(rotation);
-
-	}
-
-});
+manager.addEventListener("scale", ({ scale }) => scaleModelBy(scale));
+manager.addEventListener("rotate", ({ rotation }) => rotateModelBy(rotation));
 ```
 
 ## Saving and loading
