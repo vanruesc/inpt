@@ -2,7 +2,6 @@ import { Event, EventTarget } from "synthetic-event";
 import { InputDevice, PointerDevice } from "../enums/InputDevice.js";
 import { KeyCode } from "../enums/KeyCode.js";
 import { PointerButton } from "../enums/PointerButton.js";
-import { PointerLockBehavior } from "../enums/PointerLockBehavior.js";
 import { getWheelRotation } from "../enums/WheelRotation.js";
 import { MovementEvent } from "../events/MovementEvent.js";
 import { BindingPrimary } from "../settings/bindings/BindingPrimary.js";
@@ -12,6 +11,7 @@ import { Disposable } from "./Disposable.js";
 import { InputManagerEventMap } from "./InputManagerEventMap.js";
 import { InputState } from "./InputState.js";
 import { PointerGestures } from "./PointerGestures.js";
+import { PointerLock } from "./PointerLock.js";
 
 /**
  * InputManager options.
@@ -57,9 +57,11 @@ export class InputManager extends EventTarget<InputManagerEventMap> implements D
 
 	/**
 	 * The held inputs and sequence progress.
+	 *
+	 * @internal
 	 */
 
-	private readonly inputState: InputState;
+	readonly inputState: InputState;
 
 	/**
 	 * The click and tap recognizer.
@@ -68,28 +70,10 @@ export class InputManager extends EventTarget<InputManagerEventMap> implements D
 	private readonly gestures: PointerGestures;
 
 	/**
-	 * Physically held mouse buttons, including secondary presses without a pointer event.
+	 * The pointer lock handler.
 	 */
 
-	private readonly mouseButtons: Set<PointerButton>;
-
-	/**
-	 * Buttons using pointer lock, with the behavior they had when pressed.
-	 */
-
-	private readonly lockButtons: Map<PointerButton, PointerLockBehavior>;
-
-	/**
-	 * Completes a pending pointer lock request.
-	 */
-
-	private lockRequest: (() => void) | null;
-
-	/**
-	 * Whether this manager is using the current pointer lock.
-	 */
-
-	private ownsPointerLock: boolean;
+	private readonly pointerLock: PointerLock;
 
 	/**
 	 * The actions that have been activated.
@@ -146,11 +130,8 @@ export class InputManager extends EventTarget<InputManagerEventMap> implements D
 		this._domElement = null;
 		this._enabled = false;
 
+		this.settings = settings;
 		this.inputState = new InputState();
-		this.mouseButtons = new Set();
-		this.lockButtons = new Map();
-		this.lockRequest = null;
-		this.ownsPointerLock = false;
 		this.activeActions = new Set();
 		this.heldMatches = new Map();
 		this.matchedActions = new Set();
@@ -167,13 +148,9 @@ export class InputManager extends EventTarget<InputManagerEventMap> implements D
 			y: 0
 		};
 
-		this.gestures = new PointerGestures(
-			settings.pointer,
-			(type, count, pointers) => settings.bindings.matchClick(type, count, this.inputState, pointers),
-			action => this.trigger(action)
-		);
+		this.gestures = new PointerGestures(this);
+		this.pointerLock = new PointerLock(this);
 
-		this.settings = settings;
 		this.domElement = domElement;
 		this.enabled = true;
 
@@ -256,7 +233,7 @@ export class InputManager extends EventTarget<InputManagerEventMap> implements D
 
 	get pointerLocked(): boolean {
 
-		return this.domElement?.ownerDocument.pointerLockElement === this.domElement;
+		return this.pointerLock.locked;
 
 	}
 
@@ -347,12 +324,10 @@ export class InputManager extends EventTarget<InputManagerEventMap> implements D
 
 		this.inputState.clear();
 		this.gestures.clear();
-		this.mouseButtons.clear();
-		this.lockButtons.clear();
 		this.activeActions.clear();
 		this.heldMatches.clear();
 		this.matchedActions.clear();
-		this.unlockPointer();
+		this.pointerLock.clear();
 
 		for(const id of pointerIds) {
 
@@ -378,9 +353,10 @@ export class InputManager extends EventTarget<InputManagerEventMap> implements D
 	 * Emits a one-shot action.
 	 *
 	 * @param action - The triggered action.
+	 * @internal
 	 */
 
-	private trigger(action: string): void {
+	trigger(action: string): void {
 
 		this.dispatchEvent({ type: "trigger", action });
 
@@ -508,112 +484,14 @@ export class InputManager extends EventTarget<InputManagerEventMap> implements D
 	 * @param device - The device that released the button.
 	 * @param button - The released pointer button.
 	 * @param pointerId - The source pointer for touch or pen releases.
+	 * @internal
 	 */
 
-	private releasePointerButton(device: PointerDevice, button: PointerButton, pointerId?: number): void {
+	releasePointerButton(device: PointerDevice, button: PointerButton, pointerId?: number): void {
 
 		if(this.inputState.release(device, button, pointerId) || pointerId !== undefined) {
 
 			this.reconcileActions();
-
-		}
-
-	}
-
-	// #region Pointer Lock
-
-	/**
-	 * Requests pointer lock and cleans up if the initiating input is reset before it completes.
-	 */
-
-	private lockPointer(): void {
-
-		const element = this.domElement;
-
-		if(element?.requestPointerLock === undefined || this.lockRequest !== null) {
-
-			return;
-
-		}
-
-		if(this.pointerLocked) {
-
-			this.ownsPointerLock = true;
-			return;
-
-		}
-
-		const document = element.ownerDocument;
-
-		/**
-		 * Settles this request once, whether completion arrives as an event or a promise.
-		 */
-
-		const finish = () => {
-
-			document.removeEventListener("pointerlockchange", finish);
-			document.removeEventListener("pointerlockerror", finish);
-
-			if(this.lockRequest !== finish) {
-
-				return;
-
-			}
-
-			this.lockRequest = null;
-			const currentElement = this.domElement === element;
-
-			if(document.pointerLockElement === element) {
-
-				if(currentElement && this.lockButtons.size > 0) {
-
-					this.ownsPointerLock = true;
-
-				} else {
-
-					document.exitPointerLock();
-
-				}
-
-				return;
-
-			}
-
-			if(!currentElement) {
-
-				return;
-
-			}
-
-			const buttons = Array.from(this.lockButtons.keys());
-			this.lockButtons.clear();
-
-			// A denied lock request leaves physically held buttons with ordinary hold behavior.
-			for(const button of buttons) {
-
-				if(!this.mouseButtons.has(button)) {
-
-					this.releasePointerButton(InputDevice.MOUSE, button);
-
-				}
-
-			}
-
-		};
-
-		this.lockRequest = finish;
-
-		// Some browsers report completion only through the document events.
-		document.addEventListener("pointerlockchange", finish);
-		document.addEventListener("pointerlockerror", finish);
-
-		try {
-
-			void element.requestPointerLock()?.then(finish, finish);
-
-		} catch{
-
-			finish();
 
 		}
 
@@ -628,7 +506,7 @@ export class InputManager extends EventTarget<InputManagerEventMap> implements D
 		const locked = this.pointerLocked;
 		const changed = this.inputState.pointerMovement.setLocked(locked);
 
-		if(this.ownsPointerLock && !locked) {
+		if(this.pointerLock.lost) {
 
 			this.resetInputState();
 			return;
@@ -650,24 +528,6 @@ export class InputManager extends EventTarget<InputManagerEventMap> implements D
 	}
 
 	/**
-	 * Releases pointer lock without treating the resulting change as an interruption.
-	 */
-
-	private unlockPointer(): void {
-
-		this.ownsPointerLock = false;
-
-		if(this.pointerLocked) {
-
-			this.domElement?.ownerDocument.exitPointerLock?.();
-
-		}
-
-	}
-
-	// #endregion
-
-	/**
 	 * Handles native mouse presses, including additional buttons on an active pointer.
 	 *
 	 * @param event - The native mouse press.
@@ -676,7 +536,6 @@ export class InputManager extends EventTarget<InputManagerEventMap> implements D
 	private onMouseDown(event: MouseEvent): void {
 
 		const button = event.button as PointerButton;
-		this.mouseButtons.add(button);
 
 		if(button === PointerButton.MAIN) {
 
@@ -684,15 +543,7 @@ export class InputManager extends EventTarget<InputManagerEventMap> implements D
 
 		}
 
-		const behavior = this.settings.pointer.getLockBehavior(button);
-
-		if(behavior !== "none" && this.domElement?.requestPointerLock !== undefined) {
-
-			this.lockButtons.set(button, behavior);
-			this.lockPointer();
-
-		}
-
+		this.pointerLock.press(button, this.settings.pointer.getLockBehavior(button));
 		this.onPress(InputDevice.MOUSE, button, event);
 
 	}
@@ -707,19 +558,11 @@ export class InputManager extends EventTarget<InputManagerEventMap> implements D
 
 		const button = event.button as PointerButton;
 
-		if(!this.mouseButtons.delete(button) || this.lockButtons.get(button) === "lock") {
+		if(this.pointerLock.release(button)) {
 
-			return;
-
-		}
-
-		if(this.lockButtons.delete(button) && this.lockButtons.size === 0 && this.ownsPointerLock) {
-
-			this.unlockPointer();
+			this.releasePointerButton(InputDevice.MOUSE, button);
 
 		}
-
-		this.releasePointerButton(InputDevice.MOUSE, button);
 
 	}
 
@@ -735,7 +578,7 @@ export class InputManager extends EventTarget<InputManagerEventMap> implements D
 
 		if(event.isTrusted && !this.pointerLocked && (device !== InputDevice.MOUSE ||
 			this.settings.pointer.getLockBehavior(button) === "none" ||
-			this.domElement?.requestPointerLock === undefined)) {
+			!this.pointerLock.supported)) {
 
 			this.domElement?.setPointerCapture?.(event.pointerId);
 
@@ -746,7 +589,7 @@ export class InputManager extends EventTarget<InputManagerEventMap> implements D
 
 			event.preventDefault();
 
-			const pointerCount = this.inputState.activePointerCount();
+			const pointerCount = this.inputState.activePointerCount;
 
 			if(pointerCount > 0) {
 

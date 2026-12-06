@@ -24,7 +24,7 @@ export class TapSeries implements ClientPosition {
 	 * The time of the latest tap's final release.
 	 */
 
-	readonly timestamp: number;
+	readonly timeStamp: number;
 
 	/**
 	 * The number of simultaneous contacts in each tap.
@@ -43,15 +43,15 @@ export class TapSeries implements ClientPosition {
 	 *
 	 * @param clientX - The horizontal release centroid in viewport CSS pixels.
 	 * @param clientY - The vertical release centroid in viewport CSS pixels.
-	 * @param timestamp - The time of the final release.
+	 * @param timeStamp - The time of the final release.
 	 * @param pointers - The number of simultaneous contacts in the tap.
 	 */
 
-	constructor(clientX: number, clientY: number, timestamp: number, pointers: number) {
+	constructor(clientX: number, clientY: number, timeStamp: number, pointers: number) {
 
 		this.clientX = clientX;
 		this.clientY = clientY;
-		this.timestamp = timestamp;
+		this.timeStamp = timeStamp;
 		this.pointers = pointers;
 		this.count = 1;
 

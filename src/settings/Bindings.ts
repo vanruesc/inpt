@@ -265,7 +265,7 @@ export class Bindings extends EventTarget<SettingsEventMap> {
 	matchHeld(state: ReadonlyInputState, matches: Map<BindingPrimary, RegisteredBinding>): void {
 
 		matches.clear();
-		const pointerCount = state.activePointerCount();
+		const pointerCount = state.activePointerCount;
 
 		for(const binding of this.current) {
 

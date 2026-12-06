@@ -19,3 +19,18 @@ export interface ClientPosition {
 	readonly clientY: number;
 
 }
+
+/**
+ * Returns the distance between two pointer positions in CSS pixels.
+ *
+ * @param a - The first position.
+ * @param b - The second position.
+ * @return The distance.
+ * @internal
+ */
+
+export function distance(a: ClientPosition, b: ClientPosition): number {
+
+	return Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
+
+}

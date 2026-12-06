@@ -1,25 +1,38 @@
-import { ClickTriggerEvent } from "../enums/ClickTriggerEvent.js";
 import { GestureChannel } from "../enums/GestureChannel.js";
 import { PointerButton } from "../enums/PointerButton.js";
 import { TapGroupType } from "../enums/TapGroupType.js";
-import { ClickMatch } from "../settings/ClickMatch.js";
-import { PointerSettings } from "../settings/PointerSettings.js";
-import { ClientPosition } from "./ClientPosition.js";
+import { InputSettings } from "../settings/InputSettings.js";
+import { distance } from "./ClientPosition.js";
 import { PendingGesture } from "./PendingGesture.js";
+import { ReadonlyInputState } from "./ReadonlyInputState.js";
 import { TapGroup } from "./TapGroup.js";
 import { TapSeries } from "./TapSeries.js";
 
 /**
- * Returns the distance between two pointer positions in CSS pixels.
- *
- * @param a - The first position.
- * @param b - The second position.
- * @return The distance.
+ * Provides the settings, input state and action dispatch for pointer gestures.
  */
 
-function distance(a: ClientPosition, b: ClientPosition): number {
+interface PointerGesturesContext {
 
-	return Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
+	/**
+	 * The settings used to recognize gestures and match bindings.
+	 */
+
+	readonly settings: InputSettings;
+
+	/**
+	 * The current input state used to match binding requirements.
+	 */
+
+	readonly inputState: ReadonlyInputState;
+
+	/**
+	 * Emits a one-shot action.
+	 *
+	 * @param action - The triggered action.
+	 */
+
+	trigger(action: string): void;
 
 }
 
@@ -32,22 +45,10 @@ function distance(a: ClientPosition, b: ClientPosition): number {
 export class PointerGestures {
 
 	/**
-	 * The settings used to recognize gestures.
+	 * The context used to match and emit actions.
 	 */
 
-	private readonly settings: PointerSettings;
-
-	/**
-	 * Finds a trigger for a completed gesture.
-	 */
-
-	private readonly match: (type: ClickTriggerEvent, count: number, pointers: number) => ClickMatch | undefined;
-
-	/**
-	 * Emits the action associated with a trigger.
-	 */
-
-	private readonly emit: (action: string) => void;
+	private readonly context: PointerGesturesContext;
 
 	/**
 	 * The contacts that can still complete as a tap.
@@ -94,12 +95,10 @@ export class PointerGestures {
 	/**
 	 * Constructs a pointer gesture recognizer.
 	 *
-	 * @param settings - The pointer settings.
-	 * @param match - Finds the best matching trigger.
-	 * @param emit - Emits a matched action.
+	 * @param context - The settings, input state and action dispatch.
 	 */
 
-	constructor(settings: PointerSettings, match: PointerGestures["match"], emit: PointerGestures["emit"]) {
+	constructor(context: PointerGesturesContext) {
 
 		this.group = undefined;
 		this.taps = new Map();
@@ -109,9 +108,7 @@ export class PointerGestures {
 		this.clickOffset = 0;
 		this.revision = 0;
 
-		this.settings = settings;
-		this.match = match;
-		this.emit = emit;
+		this.context = context;
 
 	}
 
@@ -247,8 +244,9 @@ export class PointerGestures {
 
 		const group = this.group;
 		const start = group?.starts.get(event.pointerId);
+		const { tapMaxDistance } = this.context.settings.pointer;
 
-		if(group !== undefined && start !== undefined && distance(start, event) > this.settings.tapMaxDistance) {
+		if(group !== undefined && start !== undefined && distance(start, event) > tapMaxDistance) {
 
 			this.discardTap(group.type);
 
@@ -273,8 +271,10 @@ export class PointerGestures {
 
 		}
 
-		if(event.timeStamp - group.timeStamp > this.settings.tapMaxDuration ||
-			distance(start, event) > this.settings.tapMaxDistance) {
+		const { pointer } = this.context.settings;
+
+		if((event.timeStamp - group.timeStamp > pointer.tapMaxDuration) ||
+			(distance(start, event) > pointer.tapMaxDistance)) {
 
 			this.discardTap(group.type);
 			return;
@@ -293,8 +293,8 @@ export class PointerGestures {
 		const previous = this.taps.get(group.type);
 
 		if(previous !== undefined && previous.pointers === tap.pointers &&
-			tap.timestamp - previous.timestamp <= this.settings.multiClickInterval &&
-			distance(previous, tap) <= this.settings.tapMaxDistance) {
+			tap.timeStamp - previous.timeStamp <= pointer.multiClickInterval &&
+			distance(previous, tap) <= pointer.tapMaxDistance) {
 
 			tap.count = previous.count + 1;
 
@@ -361,9 +361,9 @@ export class PointerGestures {
 
 			}
 
-			this.emit(action);
+			this.context.trigger(action);
 
-		}, this.settings.multiClickInterval);
+		}, this.context.settings.pointer.multiClickInterval);
 
 		this.pending.set(channel, { action, pointers, timer });
 
@@ -386,7 +386,7 @@ export class PointerGestures {
 
 			// A new series means the browser or tap recognizer ended the old one.
 			const revision = this.revision;
-			this.emit(pending.action);
+			this.context.trigger(pending.action);
 
 			if(revision !== this.revision) {
 
@@ -396,7 +396,9 @@ export class PointerGestures {
 
 		}
 
-		const match = this.match(channel === "click" ? "click" : "tap", count, pointers);
+		const { settings, inputState } = this.context;
+		const type = channel === "click" ? "click" : "tap";
+		const match = settings.bindings.matchClick(type, count, inputState, pointers);
 		if(match === undefined) {
 
 			// An unbound intermediate count can still lead to a higher-count match.
@@ -416,7 +418,7 @@ export class PointerGestures {
 
 		} else {
 
-			this.emit(match.action);
+			this.context.trigger(match.action);
 
 		}
 

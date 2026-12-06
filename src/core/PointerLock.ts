@@ -1,0 +1,267 @@
+import { InputDevice } from "../enums/InputDevice.js";
+import { PointerButton } from "../enums/PointerButton.js";
+import { PointerLockBehavior } from "../enums/PointerLockBehavior.js";
+
+/**
+ * Provides the current input target and releases mouse buttons after failed lock requests.
+ */
+
+interface PointerLockContext {
+
+	/**
+	 * The current input target, which can change during a request.
+	 */
+
+	readonly domElement: HTMLElement | null;
+
+	/**
+	 * Releases a mouse button that remained logically held while the request was pending.
+	 *
+	 * @param device - The mouse device.
+	 * @param button - The button to release.
+	 */
+
+	releasePointerButton(device: InputDevice.MOUSE, button: PointerButton): void;
+
+}
+
+/**
+ * Manages pointer lock requests and the mouse buttons that use them.
+ *
+ * @internal
+ */
+
+export class PointerLock {
+
+	/**
+	 * The input target and button release context.
+	 */
+
+	private readonly context: PointerLockContext;
+
+	/**
+	 * Physically held mouse buttons, including secondary presses without a pointer event.
+	 */
+
+	private readonly mouseButtons: Set<PointerButton>;
+
+	/**
+	 * Buttons using pointer lock, with the behavior they had when pressed.
+	 */
+
+	private readonly lockButtons: Map<PointerButton, PointerLockBehavior>;
+
+	/**
+	 * Whether a pointer lock request is pending.
+	 */
+
+	private requestPending: boolean;
+
+	/**
+	 * Whether this instance is using the current pointer lock.
+	 */
+
+	private ownsLock: boolean;
+
+	/**
+	 * Constructs a pointer lock handler.
+	 *
+	 * @param context - The input target and button release context.
+	 */
+
+	constructor(context: PointerLockContext) {
+
+		this.context = context;
+		this.mouseButtons = new Set();
+		this.lockButtons = new Map();
+		this.requestPending = false;
+		this.ownsLock = false;
+
+	}
+
+	/**
+	 * Indicates whether the current target supports requesting pointer lock.
+	 */
+
+	get supported(): boolean {
+
+		return this.context.domElement?.requestPointerLock !== undefined;
+
+	}
+
+	/**
+	 * Indicates whether the pointer is currently locked to the input target.
+	 */
+
+	get locked(): boolean {
+
+		const element = this.context.domElement;
+		return element !== null && element.ownerDocument.pointerLockElement === element;
+
+	}
+
+	/**
+	 * Indicates whether an owned lock ended unexpectedly.
+	 */
+
+	get lost(): boolean {
+
+		return this.ownsLock && !this.locked;
+
+	}
+
+	/**
+	 * Records a physical mouse press and requests pointer lock when configured.
+	 *
+	 * @param button - The pressed button.
+	 * @param behavior - The pointer lock behavior for this press.
+	 */
+
+	press(button: PointerButton, behavior: PointerLockBehavior): void {
+
+		this.mouseButtons.add(button);
+
+		const element = this.context.domElement;
+
+		if(behavior !== "none" && element?.requestPointerLock !== undefined) {
+
+			this.lockButtons.set(button, behavior);
+			void this.request(element);
+
+		}
+
+	}
+
+	/**
+	 * Records a physical mouse release and exits lock when the last lock-hold button is released.
+	 *
+	 * @param button - The released button.
+	 * @return Whether to release the logical button.
+	 */
+
+	release(button: PointerButton): boolean {
+
+		if(!this.mouseButtons.delete(button) || this.lockButtons.get(button) === "lock") {
+
+			return false;
+
+		}
+
+		if(this.lockButtons.delete(button) && this.lockButtons.size === 0 && this.ownsLock) {
+
+			this.exit();
+
+		}
+
+		return true;
+
+	}
+
+	/**
+	 * Clears mouse button state and releases the current lock. Pending requests settle normally.
+	 */
+
+	clear(): void {
+
+		this.mouseButtons.clear();
+		this.lockButtons.clear();
+		this.exit();
+
+	}
+
+	/**
+	 * Requests pointer lock and handles the result against the current target and button state.
+	 *
+	 * @param element - The target that initiated the request.
+	 * @return A promise that resolves after the request is handled.
+	 */
+
+	private async request(element: HTMLElement): Promise<void> {
+
+		if(this.requestPending) {
+
+			return;
+
+		}
+
+		const document = element.ownerDocument;
+
+		if(document.pointerLockElement === element) {
+
+			this.ownsLock = true;
+			return;
+
+		}
+
+		this.requestPending = true;
+
+		try {
+
+			await element.requestPointerLock();
+
+		} catch {
+
+			// Check the actual lock state below after a failed request.
+
+		}
+
+		this.requestPending = false;
+		const currentElement = this.context.domElement === element;
+
+		if(document.pointerLockElement === element) {
+
+			if(currentElement && this.lockButtons.size > 0) {
+
+				this.ownsLock = true;
+
+			} else {
+
+				document.exitPointerLock();
+
+			}
+
+			return;
+
+		}
+
+		if(!currentElement) {
+
+			return;
+
+		}
+
+		const buttons = Array.from(this.lockButtons.keys());
+		this.lockButtons.clear();
+
+		// A denied lock request leaves physically held buttons with ordinary hold behavior.
+		for(const button of buttons) {
+
+			if(!this.mouseButtons.has(button)) {
+
+				this.context.releasePointerButton(InputDevice.MOUSE, button);
+
+			}
+
+		}
+
+	}
+
+	/**
+	 * Releases the current target's lock and clears ownership before the change event.
+	 */
+
+	private exit(): void {
+
+		this.ownsLock = false;
+
+		const element = this.context.domElement;
+
+		if(element !== null && element.ownerDocument.pointerLockElement === element) {
+
+			element.ownerDocument.exitPointerLock?.();
+
+		}
+
+	}
+
+}

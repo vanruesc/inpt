@@ -7,6 +7,7 @@ export * from "./InputState.js";
 export * from "./ModifierInfo.js";
 export * from "./PendingGesture.js";
 export * from "./PointerGestures.js";
+export * from "./PointerLock.js";
 export * from "./PointerMovement.js";
 export * from "./PointerPosition.js";
 export * from "./ReadonlyInputState.js";
