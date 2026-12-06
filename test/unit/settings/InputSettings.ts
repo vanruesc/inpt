@@ -43,7 +43,7 @@ describe("InputSettings", () => {
 
 		loaded.fromJSON(json);
 		assert.deepEqual(loaded.toJSON(), settings.toJSON());
-		assert.equal(loaded.toJSON().version, 2);
+		assert.equal(loaded.toJSON().version, 1);
 		assert.equal(JSON.stringify(loaded.clone()), json);
 		const { current, defaults } = loaded.toJSON().bindings;
 		assert.deepEqual(current.find(({ action }) => action === "confirm"), {
@@ -155,7 +155,7 @@ describe("InputSettings", () => {
 		settings.bindings.bind({ action: "current", kind: "hold", input: "KeyA" });
 		const json = JSON.stringify(settings);
 
-		assert.throws(() => settings.fromJSON("{\"version\":1}"), RangeError);
+		assert.throws(() => settings.fromJSON("{\"version\":2}"), RangeError);
 		assert.equal(JSON.stringify(settings), json);
 
 	});
