@@ -1015,8 +1015,8 @@ packages:
     peerDependencies:
       eslint: '>=10 <11'
 
-  eslint-plugin-jsdoc@65.7.1:
-    resolution: {integrity: sha512-Def2VM1B+X7FEWosLiljsWRclbpgqlsTuFHUPxXm26ABcUJE/rLlqRmRdiDc02ujAWPzVx5drHrtHvGF3l3edQ==}
+  eslint-plugin-jsdoc@65.7.2:
+    resolution: {integrity: sha512-yFYPz2X3sn1ViQ9smdCrGA9V5By3mALcy1tMBlmK47pKMW7nwXKcbH7U+lFEz+RnfO4z7TqdXUomEO8KugTTJw==}
     engines: {node: ^22.22.2 || >=24.15.0}
     peerDependencies:
       eslint: ^7.0.0 || ^8.0.0 || ^9.0.0 || ^10.0.0
@@ -1530,8 +1530,8 @@ packages:
     resolution: {integrity: sha512-LaNjtRWUBY++zB5nE/NwcaoMylSPk+S+ZHNB1TzdbMJMny6dynpAGt7X/tl/QYq3TIeE6nxHppbo2LGymrG5Pw==}
     engines: {node: '>=10'}
 
-  p-map@7.1.1:
-    resolution: {integrity: sha512-6Lh3jQPLthYujSrlw6ccWXBGZTkoTCz27Hd92g79LH/kjAbgoEu0t442cCCNbegPSJsA0lwDX8z0bcKtkpA32g==}
+  p-map@7.1.2:
+    resolution: {integrity: sha512-pwkZBFsy3HUZPeQjWLqYeSxW7tZS+3sCitdRIaEgnib19IJOsZIlNfsKr7yHr9pYpJQTbTkzboRLvngjgjv7ag==}
     engines: {node: '>=18'}
 
   p-timeout@6.1.4:
@@ -2531,7 +2531,7 @@ snapshots:
       junk: 4.0.1
       micromatch: 4.0.8
       p-filter: 4.1.0
-      p-map: 7.1.1
+      p-map: 7.1.2
 
   cross-spawn@6.0.10:
     dependencies:
@@ -2605,7 +2605,7 @@ snapshots:
       is-glob: 4.0.3
       is-path-cwd: 4.0.1
       is-path-inside: 4.0.0
-      p-map: 7.1.1
+      p-map: 7.1.2
       presentable-error: 0.0.1
       slash: 5.1.0
 
@@ -2758,7 +2758,7 @@ snapshots:
       '@eslint/js': 10.0.1(eslint@10.16.0(supports-color@7.2.0))
       '@stylistic/eslint-plugin': 6.0.1(eslint@10.16.0(supports-color@7.2.0))
       eslint: 10.16.0(supports-color@7.2.0)
-      eslint-plugin-jsdoc: 65.7.1(eslint@10.16.0(supports-color@7.2.0))(supports-color@7.2.0)(typescript@6.0.3)
+      eslint-plugin-jsdoc: 65.7.2(eslint@10.16.0(supports-color@7.2.0))(supports-color@7.2.0)(typescript@6.0.3)
       globals: 17.15.0
       typescript-eslint: 8.74.0(eslint@10.16.0(supports-color@7.2.0))(supports-color@7.2.0)(typescript@6.0.3)
     transitivePeerDependencies:
@@ -2767,7 +2767,7 @@ snapshots:
       - supports-color
       - typescript
 
-  eslint-plugin-jsdoc@65.7.1(eslint@10.16.0(supports-color@7.2.0))(supports-color@7.2.0)(typescript@6.0.3):
+  eslint-plugin-jsdoc@65.7.2(eslint@10.16.0(supports-color@7.2.0))(supports-color@7.2.0)(typescript@6.0.3):
     dependencies:
       '@es-joy/escodegen': 5.0.1
       '@es-joy/jsdoccomment': 1.2.5
@@ -3309,7 +3309,7 @@ snapshots:
 
   p-filter@4.1.0:
     dependencies:
-      p-map: 7.1.1
+      p-map: 7.1.2
 
   p-limit@3.1.0:
     dependencies:
@@ -3319,7 +3319,7 @@ snapshots:
     dependencies:
       p-limit: 3.1.0
 
-  p-map@7.1.1: {}
+  p-map@7.1.2: {}
 
   p-timeout@6.1.4: {}
 
