@@ -43,6 +43,62 @@ export function point(pointerId: number, clientX: number, clientY: number, point
 }
 
 /**
+ * Sends a group tap at the given contact positions.
+ *
+ * @param manager - The manager under test.
+ * @param positions - Viewport coordinates, starting with the primary touch.
+ * @param timeStamp - The time of the first press.
+ */
+
+export function touchTap(manager: InputManager, positions: readonly (readonly [number, number])[],
+	timeStamp: number): void {
+
+	const contacts = positions.map(([x, y], i) => ({ ...point(i + 1, x, y), isPrimary: i === 0 }));
+
+	for(const [i, contact] of contacts.entries()) {
+
+		send(manager, "pointerdown", { ...contact, timeStamp: timeStamp + i });
+
+	}
+
+	for(const [i, contact] of contacts.entries()) {
+
+		send(manager, "pointerup", { ...contact, timeStamp: timeStamp + contacts.length + i });
+
+	}
+
+}
+
+/**
+ * Creates a pointer lock target with controllable request completion.
+ *
+ * @param requestPointerLock - The native request substitute.
+ * @return The target and its document.
+ */
+
+export function createPointerLockTarget(requestPointerLock: () => Promise<void>) {
+
+	const document = Object.assign(new EventTarget(), {
+		pointerLockElement: null as HTMLElement | null,
+		exitPointerLock() {
+
+			document.pointerLockElement = null;
+			document.dispatchEvent(new Event("pointerlockchange"));
+
+		}
+	});
+
+	const element = Object.assign(new EventTarget(), {
+		ownerDocument: document,
+		style: { touchAction: "" },
+		requestPointerLock
+	});
+
+	return { document, element: element as unknown as HTMLElement };
+
+}
+
+/**
  * Records the manager's action and reset events.
  *
  * @param manager - The manager under test.

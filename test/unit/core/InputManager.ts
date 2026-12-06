@@ -2,33 +2,7 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { InputManager, PointerButton } from "inpt";
 import { closeTo } from "../../support/assert.ts";
-import { point, record, send } from "../../support/inputEvents.ts";
-
-/**
- * Sends a group tap at the given contact positions.
- *
- * @param manager - The manager under test.
- * @param positions - Viewport coordinates, starting with the primary touch.
- * @param timeStamp - The time of the first press.
- */
-
-function touchTap(manager: InputManager, positions: readonly (readonly [number, number])[], timeStamp: number): void {
-
-	const contacts = positions.map(([x, y], i) => ({ ...point(i + 1, x, y), isPrimary: i === 0 }));
-
-	for(const [i, contact] of contacts.entries()) {
-
-		send(manager, "pointerdown", { ...contact, timeStamp: timeStamp + i });
-
-	}
-
-	for(const [i, contact] of contacts.entries()) {
-
-		send(manager, "pointerup", { ...contact, timeStamp: timeStamp + contacts.length + i });
-
-	}
-
-}
+import { createPointerLockTarget, point, record, send, touchTap } from "../../support/inputEvents.ts";
 
 describe("InputManager", () => {
 
@@ -627,6 +601,98 @@ describe("InputManager", () => {
 			"activate:exact-zoom", "deactivate:exact-zoom", "activate:zoom", "activate:rotate",
 			"deactivate:rotate", "activate:rotate", "deactivate:zoom", "deactivate:rotate", "activate:exact-zoom"
 		]);
+
+	});
+
+	it("exits a lock that resolves after the lock-hold button is released", async() => {
+
+		const request = Promise.withResolvers<void>();
+		const { document, element } = createPointerLockTarget(() => request.promise);
+		const manager = new InputManager({ domElement: element });
+		const button = PointerButton.MAIN;
+		manager.settings.pointer.setLockBehavior(button, "lock-hold");
+
+		send(manager, "mousedown", { button });
+		send(manager, "mouseup", { button });
+		document.pointerLockElement = element;
+		document.dispatchEvent(new Event("pointerlockchange"));
+		assert.equal(manager.pointerLocked, true);
+
+		request.resolve();
+		await request.promise;
+		assert.equal(manager.pointerLocked, false);
+
+	});
+
+	it("exits a late lock on the original document after the target is removed", async() => {
+
+		const request = Promise.withResolvers<void>();
+		const { document, element } = createPointerLockTarget(() => request.promise);
+		const manager = new InputManager({ domElement: element });
+		const button = PointerButton.MAIN;
+		manager.settings.pointer.setLockBehavior(button, "lock");
+
+		send(manager, "mousedown", { button });
+		manager.domElement = null;
+		document.pointerLockElement = element;
+		request.resolve();
+		await request.promise;
+
+		assert.equal(document.pointerLockElement, null);
+
+	});
+
+	it("restores ordinary button holds when the lock request rejects", async({ mock }) => {
+
+		const request = Promise.withResolvers<void>();
+		const requestPointerLock = mock.fn(() => request.promise);
+		const { document, element } = createPointerLockTarget(requestPointerLock);
+		const manager = new InputManager({ domElement: element });
+		const main = PointerButton.MAIN;
+		const secondary = PointerButton.SECONDARY;
+		manager.settings.pointer.setLockBehavior(main, "lock");
+		manager.settings.pointer.setLockBehavior(secondary, "lock");
+		manager.settings.bindings.bind({ action: "main", kind: "hold", input: main })
+			.bind({ action: "secondary", kind: "hold", input: secondary });
+		const events = record(manager);
+
+		send(manager, "mousedown", { button: main });
+		send(manager, "mousedown", { button: secondary });
+		send(manager, "mouseup", { button: main });
+		document.dispatchEvent(new Event("pointerlockerror"));
+		assert.equal(requestPointerLock.mock.callCount(), 1);
+		assert.deepEqual(events, ["activate:main", "activate:secondary"]);
+
+		request.reject(new Error("Pointer lock denied"));
+		await assert.rejects(request.promise, /Pointer lock denied/);
+		assert.deepEqual(events, ["activate:main", "activate:secondary", "deactivate:main"]);
+
+		send(manager, "mouseup", { button: secondary });
+		assert.equal(events.at(-1), "deactivate:secondary");
+
+	});
+
+	it("keeps a latched button active until the owned pointer lock ends", async() => {
+
+		const request = Promise.withResolvers<void>();
+		const { document, element } = createPointerLockTarget(() => request.promise);
+		const manager = new InputManager({ domElement: element });
+		const button = PointerButton.MAIN;
+		manager.settings.pointer.setLockBehavior(button, "lock");
+		manager.settings.bindings.bind({ action: "look", kind: "hold", input: button });
+		const events = record(manager);
+
+		send(manager, "mousedown", { button });
+		document.pointerLockElement = element;
+		document.dispatchEvent(new Event("pointerlockchange"));
+		request.resolve();
+		await request.promise;
+
+		send(manager, "mouseup", { button });
+		assert.deepEqual(events, ["activate:look"]);
+
+		document.exitPointerLock();
+		assert.deepEqual(events, ["activate:look", "deactivate:look", "reset"]);
 
 	});
 
