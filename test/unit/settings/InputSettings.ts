@@ -47,16 +47,36 @@ describe("InputSettings", () => {
 		assert.equal(JSON.stringify(loaded.clone()), json);
 		const { current, defaults } = loaded.toJSON().bindings;
 		assert.deepEqual(current.find(({ action }) => action === "confirm"), {
-			action: "confirm", kind: "release", input: "Enter", requires: [], priority: 0
+			action: "confirm",
+			kind: "release",
+			input: "Enter",
+			requires: [],
+			priority: 0
 		});
 		assert.deepEqual(current.find(({ action }) => action === "open"), {
-			action: "open", kind: "tap", pointers: 3, count: 2, exclusive: false, requires: [], priority: 0
+			action: "open",
+			kind: "tap",
+			pointers: 3,
+			count: 2,
+			exclusive: false,
+			requires: [],
+			priority: 0
 		});
 		assert.deepEqual(current.find(({ action }) => action === "pinch"), {
-			action: "pinch", kind: "pinch", minPointers: 2, maxPointers: 2, requires: ["Ctrl"], priority: 0
+			action: "pinch",
+			kind: "pinch",
+			minPointers: 2,
+			maxPointers: 2,
+			requires: ["Ctrl"],
+			priority: 0
 		});
 		assert.deepEqual(defaults.find(({ action }) => action === "rotate"), {
-			action: "rotate", kind: "rotate", minPointers: 4, maxPointers: 5, requires: ["Shift"], priority: 0
+			action: "rotate",
+			kind: "rotate",
+			minPointers: 4,
+			maxPointers: 5,
+			requires: ["Shift"],
+			priority: 0
 		});
 
 		manager.handleEvent(Object.assign(new Event("keydown"), { code: "KeyA" }));

@@ -45,7 +45,9 @@ test("switches drag actions with either Ctrl key and tracks movement outside the
 
 	expect(await page.evaluate(() => window.inputFixture.movement)).toEqual([200]);
 	expect(await page.evaluate(() => window.inputFixture.events)).toEqual([
-		"activate:move", "deactivate:move", "activate:resize"
+		"activate:move",
+		"deactivate:move",
+		"activate:resize"
 	]);
 
 	await page.keyboard.up("ControlRight");
@@ -58,8 +60,14 @@ test("switches drag actions with either Ctrl key and tracks movement outside the
 	await page.keyboard.up("ControlRight");
 
 	expect(await page.evaluate(() => window.inputFixture.events)).toEqual([
-		"activate:move", "deactivate:move", "activate:resize", "deactivate:resize",
-		"activate:move", "deactivate:move", "activate:resize", "deactivate:resize"
+		"activate:move",
+		"deactivate:move",
+		"activate:resize",
+		"deactivate:resize",
+		"activate:move",
+		"deactivate:move",
+		"activate:resize",
+		"deactivate:resize"
 	]);
 
 });

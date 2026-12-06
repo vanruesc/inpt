@@ -20,7 +20,8 @@ describe("Bindings", () => {
 		bindings.bind(first).bind(first);
 
 		assert.deepEqual(bindings.toJSON().current.map(({ action, priority }) => [action, priority]), [
-			["first", 2], ["second", 0]
+			["first", 2],
+			["second", 0]
 		]);
 
 		assert.equal(bindings.unbind({ action: "second", ...input, priority: 5 }), true);

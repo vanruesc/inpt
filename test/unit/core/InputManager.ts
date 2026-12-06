@@ -53,10 +53,15 @@ describe("InputManager", () => {
 		send(manager, "keyup", { code: "AltRight" });
 
 		assert.deepEqual(events, [
-			"activate:base", "deactivate:base",
-			"activate:modifier", "deactivate:modifier",
-			"activate:both-first", "deactivate:both-first",
-			"activate:priority", "activate:independent", "deactivate:priority",
+			"activate:base",
+			"deactivate:base",
+			"activate:modifier",
+			"deactivate:modifier",
+			"activate:both-first",
+			"deactivate:both-first",
+			"activate:priority",
+			"activate:independent",
+			"deactivate:priority",
 			"activate:both-first"
 		]);
 
@@ -103,8 +108,12 @@ describe("InputManager", () => {
 		send(manager, "keyup", { code: "KeyS" });
 
 		assert.deepEqual(events, [
-			"activate:held", "deactivate:held", "trigger:save",
-			"activate:held", "deactivate:held", "trigger:plain"
+			"activate:held",
+			"deactivate:held",
+			"trigger:save",
+			"activate:held",
+			"deactivate:held",
+			"trigger:plain"
 		]);
 
 	});
@@ -547,8 +556,13 @@ describe("InputManager", () => {
 		assert.deepEqual(moves[6], { deltaX: 3, deltaY: 4, scale: undefined, rotation: undefined });
 		assert.deepEqual(events, ["activate:zoom", "activate:rotate", "deactivate:rotate", "deactivate:zoom"]);
 		assert.deepEqual(centers, [
-			[10, 0, 2, 3], [20 / 3, 20 / 3, 3, 4], [20 / 3, -40 / 3, 3, 4], [20 / 3, 20 / 3, 3, 4],
-			[undefined, undefined, 3, 4], [10, 0, 2, 3], [3, 4, 1, 2]
+			[10, 0, 2, 3],
+			[20 / 3, 20 / 3, 3, 4],
+			[20 / 3, -40 / 3, 3, 4],
+			[20 / 3, 20 / 3, 3, 4],
+			[undefined, undefined, 3, 4],
+			[10, 0, 2, 3],
+			[3, 4, 1, 2]
 		]);
 
 	});
@@ -571,9 +585,12 @@ describe("InputManager", () => {
 		send(manager, "pointermove", point(1, 2, 2));
 
 		assert.deepEqual(events, [
-			"activate:plain", "deactivate:plain",
-			"activate:modified", "deactivate:modified",
-			"activate:plain", "deactivate:plain",
+			"activate:plain",
+			"deactivate:plain",
+			"activate:modified",
+			"deactivate:modified",
+			"activate:plain",
+			"deactivate:plain",
 			"reset"
 		]);
 
@@ -598,8 +615,15 @@ describe("InputManager", () => {
 		send(manager, "pointerup", third);
 
 		assert.deepEqual(events, [
-			"activate:exact-zoom", "deactivate:exact-zoom", "activate:zoom", "activate:rotate",
-			"deactivate:rotate", "activate:rotate", "deactivate:zoom", "deactivate:rotate", "activate:exact-zoom"
+			"activate:exact-zoom",
+			"deactivate:exact-zoom",
+			"activate:zoom",
+			"activate:rotate",
+			"deactivate:rotate",
+			"activate:rotate",
+			"deactivate:zoom",
+			"deactivate:rotate",
+			"activate:exact-zoom"
 		]);
 
 	});
