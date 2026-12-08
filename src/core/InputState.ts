@@ -1,10 +1,9 @@
 import { InputDevice, PointerDevice } from "../enums/InputDevice.js";
 import { KeyCode } from "../enums/KeyCode.js";
-import { Modifier } from "../enums/Modifier.js";
+import { getModifierKey, Modifier } from "../enums/Modifier.js";
 import { PointerButton } from "../enums/PointerButton.js";
 import { SequenceBinding } from "../settings/bindings/SequenceBinding.js";
 import { Input } from "./Input.js";
-import { ModifierInfo } from "./ModifierInfo.js";
 import { PointerMovement } from "./PointerMovement.js";
 import { ReadonlyInputState } from "./ReadonlyInputState.js";
 import { SequenceProgress } from "./SequenceProgress.js";
@@ -17,12 +16,6 @@ import { SequenceProgress } from "./SequenceProgress.js";
  */
 
 export class InputState implements ReadonlyInputState {
-
-	/**
-	 * Modifier key meta information.
-	 */
-
-	private readonly modifierInfo: ModifierInfo;
 
 	/**
 	 * The press index of each held input.
@@ -66,7 +59,6 @@ export class InputState implements ReadonlyInputState {
 
 	constructor() {
 
-		this.modifierInfo = new ModifierInfo();
 		this.indices = new Map();
 		this.pointers = new Map();
 		this.sequences = new Map();
@@ -107,7 +99,7 @@ export class InputState implements ReadonlyInputState {
 	matchesPress(primary: Input, input: KeyCode | PointerButton): boolean {
 
 		return primary === input || (
-			this.modifierInfo.modifiers.get(input) === primary &&
+			getModifierKey(input)?.modifier === primary &&
 			this.indices.get(primary) === this.pressIndex
 		);
 
@@ -116,7 +108,7 @@ export class InputState implements ReadonlyInputState {
 	matchesRelease(primary: KeyCode | Modifier, input: KeyCode): boolean {
 
 		return primary === input || (
-			this.modifierInfo.modifiers.get(input) === primary &&
+			getModifierKey(input)?.modifier === primary &&
 			!this.indices.has(primary)
 		);
 
@@ -164,12 +156,16 @@ export class InputState implements ReadonlyInputState {
 		const index = ++this.pressIndex;
 		this.indices.set(input, index);
 
-		const modifier = device === InputDevice.KEY ? this.modifierInfo.modifiers.get(input) : undefined;
+		if(device === InputDevice.KEY) {
 
-		if(modifier !== undefined && !this.indices.has(modifier)) {
+			const modifier = getModifierKey(input)?.modifier;
 
-			// Give the modifier one index for the entire time either side is held.
-			this.indices.set(modifier, index);
+			if(modifier !== undefined && !this.indices.has(modifier)) {
+
+				// Give the modifier one index for the entire time either side is held.
+				this.indices.set(modifier, index);
+
+			}
 
 		}
 
@@ -204,11 +200,16 @@ export class InputState implements ReadonlyInputState {
 		}
 
 		const released = this.indices.delete(input);
-		const modifier = device === InputDevice.KEY ? this.modifierInfo.modifiers.get(input) : undefined;
 
-		if(modifier !== undefined && this.modifierInfo.modifierKeys.get(modifier)!.every(key => !this.indices.has(key))) {
+		if(device === InputDevice.KEY) {
 
-			this.indices.delete(modifier);
+			const modifierKey = getModifierKey(input);
+
+			if(modifierKey !== undefined && !this.indices.has(modifierKey.otherKey)) {
+
+				this.indices.delete(modifierKey.modifier);
+
+			}
 
 		}
 
