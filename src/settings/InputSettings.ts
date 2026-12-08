@@ -1,6 +1,6 @@
 import { EventTarget } from "synthetic-event";
 import { Bindings } from "./Bindings.js";
-import { InputSettingsJSON } from "./InputSettingsJSON.js";
+import { InputSettingsJSON, inputSettingsVersion } from "./InputSettingsJSON.js";
 import { PointerSettings } from "./PointerSettings.js";
 import { SettingsEventMap } from "./SettingsEventMap.js";
 
@@ -116,17 +116,18 @@ export class InputSettings extends EventTarget<SettingsEventMap> {
 	}
 
 	/**
-	 * Loads version 1 input settings.
+	 * Loads input settings in the current serialized format.
 	 *
 	 * @param json - The serialized settings.
 	 * @return This instance.
+	 * @throws {RangeError} If the settings version is unsupported.
 	 */
 
 	fromJSON(json: string | InputSettingsJSON): this {
 
 		const data = typeof json === "string" ? JSON.parse(json) as InputSettingsJSON : json;
 
-		if(data?.version !== 1) {
+		if(data?.version !== inputSettingsVersion) {
 
 			throw new RangeError("Unsupported input settings version");
 
@@ -148,7 +149,7 @@ export class InputSettings extends EventTarget<SettingsEventMap> {
 	toJSON(): InputSettingsJSON {
 
 		return {
-			version: 1,
+			version: inputSettingsVersion,
 			bindings: this.bindings.toJSON(),
 			pointer: this.pointer.toJSON()
 		};

@@ -2,7 +2,19 @@ import { BindingsJSON } from "./BindingsJSON.js";
 import { PointerSettingsJSON } from "./PointerSettingsJSON.js";
 
 /**
- * Version 1 of the serialized input settings.
+ * The current format version for serialized input settings.
+ */
+
+const inputSettingsVersion = 1;
+
+/**
+ * @internal
+ */
+
+export { inputSettingsVersion };
+
+/**
+ * The current serialized input settings format.
  *
  * @group Settings
  */
@@ -13,7 +25,7 @@ export interface InputSettingsJSON {
 	 * The format version.
 	 */
 
-	readonly version: 1;
+	readonly version: typeof inputSettingsVersion;
 
 	/**
 	 * The current and default bindings.

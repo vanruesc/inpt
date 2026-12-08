@@ -16,8 +16,9 @@ export * from "./Binding.js";
 export * from "./Bindings.js";
 export * from "./BindingsJSON.js";
 export * from "./ClickMatch.js";
+export type { InputSettingsJSON } from "./InputSettingsJSON.js";
+
 export * from "./InputSettings.js";
-export * from "./InputSettingsJSON.js";
 export * from "./PointerSettings.js";
 export * from "./PointerSettingsJSON.js";
 export * from "./SettingsEventMap.js";
