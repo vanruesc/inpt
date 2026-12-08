@@ -23,14 +23,12 @@ npm install inpt
 
 ## Usage Examples
 
-### Drawing app
-
 ```js
 import { InputManager } from "inpt";
 
-const manager = new InputManager({ domElement: document.querySelector("#canvas") });
+const manager = new InputManager({ domElement: document.querySelector("#container") });
 
-// Bind the same undo action to Ctrl+Z, Cmd+Z, and a two-finger tap on the canvas.
+// Bind the same "undo" action to Ctrl+Z, Cmd+Z, and a two-finger tap.
 manager.settings.bindings.set([
 	{ action: "undo", kind: "press", input: "KeyZ", requires: ["Ctrl"] },
 	{ action: "undo", kind: "press", input: "KeyZ", requires: ["Meta"] },
@@ -46,20 +44,11 @@ manager.addEventListener("trigger", ({ action }) => {
 	}
 
 });
-```
 
-### Model viewer
-
-```js
-import { InputManager } from "inpt";
-
-const manager = new InputManager({ domElement: document.querySelector("#viewer") });
-
-// Bind scaling and rotating to pinch and rotate gestures.
-manager.settings.bindings.set([
-	{ action: "scale-model", kind: "pinch", maxPointers: 2 },
-	{ action: "rotate-model", kind: "rotate" }
-]);
+// Bind scaling and rotation actions to pinch and rotate gestures.
+manager.settings.bindings
+	.bind({ action: "scale-model", kind: "pinch", maxPointers: 2 })
+	.bind({ action: "rotate-model", kind: "rotate" });
 
 manager.addEventListener("scale", ({ scale }) => scaleModelBy(scale));
 manager.addEventListener("rotate", ({ rotation }) => rotateModelBy(rotation));
