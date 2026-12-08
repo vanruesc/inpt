@@ -274,7 +274,7 @@ export class Bindings extends EventTarget<SettingsEventMap> {
 
 			const { definition, primary } = binding;
 
-			if(primary === undefined || pointerCount < binding.pointerCount || pointerCount > binding.maxPointers) {
+			if(primary === null || pointerCount < binding.pointerCount || pointerCount > binding.maxPointers) {
 
 				continue;
 

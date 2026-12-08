@@ -18,13 +18,13 @@ interface GestureDelta {
 	 * The scale factor, when the pointer distances are usable.
 	 */
 
-	scale: number | undefined;
+	scale: number | null;
 
 	/**
 	 * The rotation delta in radians, when the pointer angles are usable.
 	 */
 
-	rotation: number | undefined;
+	rotation: number | null;
 
 }
 
@@ -79,10 +79,10 @@ export class PointerMovement {
 	private distance: number;
 
 	/**
-	 * The angle from the centroid to the lowest-ID pointer, when defined.
+	 * The angle from the centroid to the lowest-ID pointer, or `null` without a usable reference.
 	 */
 
-	private angle: number | undefined;
+	private angle: number | null;
 
 	/**
 	 * The last horizontal mouse position, including movement without a pressed button.
@@ -103,13 +103,13 @@ export class PointerMovement {
 	constructor() {
 
 		this.positions = new Map();
-		this.gestureDelta = { scale: undefined, rotation: undefined };
+		this.gestureDelta = { scale: null, rotation: null };
 		this.locked = false;
 		this.count = 0;
 		this.centerX = 0;
 		this.centerY = 0;
 		this.distance = 0;
-		this.angle = undefined;
+		this.angle = null;
 		this.mouseX = 0;
 		this.mouseY = 0;
 
@@ -329,10 +329,10 @@ export class PointerMovement {
 
 		const gesture = this.gestureDelta;
 		gesture.scale = previousDistance > minDistance && this.distance > minDistance ?
-			this.distance / previousDistance : undefined;
-		gesture.rotation = undefined;
+			this.distance / previousDistance : null;
+		gesture.rotation = null;
 
-		if(previousAngle !== undefined && this.angle !== undefined) {
+		if(previousAngle !== null && this.angle !== null) {
 
 			const delta = this.angle - previousAngle;
 
@@ -400,7 +400,7 @@ export class PointerMovement {
 		this.centerY = count > 0 ? y / count : 0;
 		// There are count * (count - 1) / 2 unordered pairs.
 		this.distance = count >= 2 ? (2 * pairDistanceSum) / (count * (count - 1)) : 0;
-		this.angle = undefined;
+		this.angle = null;
 
 		if(count >= 3 && anchor !== undefined) {
 

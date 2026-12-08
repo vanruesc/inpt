@@ -51,10 +51,10 @@ export class PointerGestures {
 	private readonly context: PointerGesturesContext;
 
 	/**
-	 * The contacts that can still complete as a tap.
+	 * The active tap group, or `null` when no tap is in progress.
 	 */
 
-	private group: TapGroup | undefined;
+	private group: TapGroup | null;
 
 	/**
 	 * The latest tap series for each pointer type.
@@ -100,7 +100,7 @@ export class PointerGestures {
 
 	constructor(context: PointerGesturesContext) {
 
-		this.group = undefined;
+		this.group = null;
 		this.taps = new Map();
 		this.pending = new Map();
 		this.mousePressed = false;
@@ -203,7 +203,7 @@ export class PointerGestures {
 
 	cancelTaps(): void {
 
-		this.group = undefined;
+		this.group = null;
 		this.taps.clear();
 		this.cancelPending("touch");
 		this.cancelPending("pen");
@@ -246,7 +246,7 @@ export class PointerGestures {
 		const start = group?.starts.get(event.pointerId);
 		const { tapMaxDistance } = this.context.settings.pointer;
 
-		if(group !== undefined && start !== undefined && distance(start, event) > tapMaxDistance) {
+		if(group !== null && start !== undefined && distance(start, event) > tapMaxDistance) {
 
 			this.discardTap(group.type);
 
@@ -265,7 +265,7 @@ export class PointerGestures {
 		const group = this.group;
 		const start = group?.starts.get(event.pointerId);
 
-		if(group === undefined || start === undefined) {
+		if(group === null || start === undefined) {
 
 			return;
 
@@ -289,7 +289,7 @@ export class PointerGestures {
 
 		}
 
-		this.group = undefined;
+		this.group = null;
 		const previous = this.taps.get(group.type);
 
 		if(previous !== undefined && previous.pointers === tap.pointers &&
@@ -313,7 +313,7 @@ export class PointerGestures {
 
 	private discardTap(type: TapGroupType): void {
 
-		this.group = undefined;
+		this.group = null;
 		this.taps.delete(type);
 
 	}
@@ -399,6 +399,7 @@ export class PointerGestures {
 		const { settings, inputState } = this.context;
 		const type = channel === "click" ? "click" : "tap";
 		const match = settings.bindings.matchClick(type, count, inputState, pointers);
+
 		if(match === undefined) {
 
 			// An unbound intermediate count can still lead to a higher-count match.

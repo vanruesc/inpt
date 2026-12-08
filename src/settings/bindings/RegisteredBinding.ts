@@ -30,10 +30,10 @@ export class RegisteredBinding {
 	readonly held: readonly Input[];
 
 	/**
-	 * The primary input of a held binding.
+	 * The primary input of a held binding, or `null` when it has no primary input.
 	 */
 
-	readonly primary?: BindingPrimary;
+	readonly primary: BindingPrimary | null;
 
 	/**
 	 * The minimum eligible pointer count, zero for non-gesture bindings.
@@ -65,7 +65,7 @@ export class RegisteredBinding {
 		this.definition = definition;
 		this.key = bindingKey(definition);
 		this.held = "requires" in definition ? definition.requires ?? [] : [];
-		this.primary = undefined;
+		this.primary = null;
 		this.pointerCount = 0;
 		this.maxPointers = Infinity;
 		this.specificity = this.held.length;
@@ -73,13 +73,13 @@ export class RegisteredBinding {
 		switch(definition.kind) {
 
 			case "hold":
-				this.primary = definition.input;
+				this.primary = definition.input ?? null;
 				this.held = [definition.input, ...this.held.filter(value => value !== definition.input)];
 				this.specificity = this.held.length - 1;
 				break;
 
 			case "orderedHold":
-				this.primary = definition.inputs.at(-1);
+				this.primary = definition.inputs.at(-1) ?? null;
 				this.held = definition.inputs;
 				this.specificity = this.held.length - 1;
 				break;

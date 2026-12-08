@@ -676,8 +676,8 @@ export class InputManager extends EventTarget<InputManagerEventMap> implements D
 
 		}
 
-		const scale = gesture?.scale;
-		const rotation = gesture?.rotation;
+		const scale = gesture?.scale ?? null;
+		const rotation = gesture?.rotation ?? null;
 		const reconciliation = this.reconciliation;
 		movement.deltaX *= this.settings.pointer.sensitivityX;
 		movement.deltaY *= this.settings.pointer.sensitivityY;
@@ -692,7 +692,7 @@ export class InputManager extends EventTarget<InputManagerEventMap> implements D
 
 		const pinchAction = this.heldMatches.get("pinch")?.definition.action;
 
-		if(scale !== undefined && pinchAction !== undefined) {
+		if(scale !== null && pinchAction !== undefined) {
 
 			const scaleEvent = this.scaleEvent;
 			scaleEvent.action = pinchAction;
@@ -703,7 +703,7 @@ export class InputManager extends EventTarget<InputManagerEventMap> implements D
 
 		const rotateAction = this.heldMatches.get("rotate")?.definition.action;
 
-		if(rotation !== undefined && rotateAction !== undefined && reconciliation === this.reconciliation) {
+		if(rotation !== null && rotateAction !== undefined && reconciliation === this.reconciliation) {
 
 			const rotateEvent = this.rotateEvent;
 			rotateEvent.action = rotateAction;
@@ -763,7 +763,14 @@ export class InputManager extends EventTarget<InputManagerEventMap> implements D
 	private onWheel(event: WheelEvent): void {
 
 		const rotation = getWheelRotation(event);
-		const action = rotation === undefined ? undefined : this.settings.bindings.matchWheel(rotation, this.inputState);
+
+		if(rotation === undefined) {
+
+			return;
+
+		}
+
+		const action = this.settings.bindings.matchWheel(rotation, this.inputState);
 
 		if(action !== undefined) {
 
