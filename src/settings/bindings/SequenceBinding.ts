@@ -1,26 +1,19 @@
-import { Input } from "../../core/Input.js";
-import { BindingBase } from "./BindingBase.js";
+import { OrderedInputsBindingBase } from "./OrderedInputsBindingBase.js";
 
 /**
  * Triggers on the final press of a sequence.
- * Unrelated presses and input resets clear sequence progress.
+ * Release each input before pressing the next one. Unrelated presses and input resets clear sequence progress.
  *
  * @group Settings
  */
 
-export interface SequenceBinding extends BindingBase {
+export interface SequenceBinding extends OrderedInputsBindingBase {
 
 	/**
 	 * The binding kind.
 	 */
 
 	readonly kind: "sequence";
-
-	/**
-	 * The inputs in press order. Release each input before pressing the next one.
-	 */
-
-	readonly inputs: readonly [Input, Input, ...Input[]];
 
 	/**
 	 * The maximum time between presses, in milliseconds.

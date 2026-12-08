@@ -1,30 +1,18 @@
-import { Input } from "../../core/Input.js";
-import { BindingBase } from "./BindingBase.js";
+import { SingleInputBindingBase } from "./SingleInputBindingBase.js";
 
 /**
  * Triggers on a fresh press of the primary input.
+ * Required inputs must already be held when the primary input goes down.
  *
  * @group Settings
  */
 
-export interface PressBinding extends BindingBase {
+export interface PressBinding extends SingleInputBindingBase {
 
 	/**
 	 * The binding kind.
 	 */
 
 	readonly kind: "press";
-
-	/**
-	 * The primary key or pointer button.
-	 */
-
-	readonly input: Input;
-
-	/**
-	 * Inputs that must already be held when the primary input goes down.
-	 */
-
-	readonly requires?: readonly Input[];
 
 }

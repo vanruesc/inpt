@@ -1,5 +1,4 @@
-import { Input } from "../../core/Input.js";
-import { BindingBase } from "./BindingBase.js";
+import { PointerGestureBindingBase } from "./PointerGestureBindingBase.js";
 
 /**
  * Activates when the pointer count is within the pinch bounds.
@@ -8,7 +7,7 @@ import { BindingBase } from "./BindingBase.js";
  * @group Settings
  */
 
-export interface PinchBinding extends BindingBase {
+export interface PinchBinding extends PointerGestureBindingBase {
 
 	/**
 	 * The binding kind.
@@ -23,17 +22,5 @@ export interface PinchBinding extends BindingBase {
 	 */
 
 	readonly minPointers?: number;
-
-	/**
-	 * The inclusive maximum, an integer at least as large as the minimum. Omit for no upper bound.
-	 */
-
-	readonly maxPointers?: number;
-
-	/**
-	 * Additional inputs that must be held.
-	 */
-
-	readonly requires?: readonly Input[];
 
 }
