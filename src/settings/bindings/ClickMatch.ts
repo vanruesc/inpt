@@ -1,5 +1,5 @@
 /**
- * A matching click or tap trigger.
+ * The result of matching a click or tap binding.
  *
  * @internal
  */

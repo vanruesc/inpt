@@ -1,4 +1,4 @@
-import { BindingsJSON } from "./BindingsJSON.js";
+import { BindingsJSON } from "./bindings/BindingsJSON.js";
 import { PointerSettingsJSON } from "./PointerSettingsJSON.js";
 
 /**

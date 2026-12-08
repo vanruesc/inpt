@@ -1,19 +1,19 @@
 import { EventTarget } from "synthetic-event";
-import { ReadonlyInputState } from "../core/ReadonlyInputState.js";
-import { ClickTriggerEvent } from "../enums/ClickTriggerEvent.js";
-import { KeyCode } from "../enums/KeyCode.js";
-import { PointerButton } from "../enums/PointerButton.js";
-import { WheelRotation } from "../enums/WheelRotation.js";
+import { ReadonlyInputState } from "../../core/ReadonlyInputState.js";
+import { ClickTriggerEvent } from "../../enums/ClickTriggerEvent.js";
+import { KeyCode } from "../../enums/KeyCode.js";
+import { PointerButton } from "../../enums/PointerButton.js";
+import { WheelRotation } from "../../enums/WheelRotation.js";
+import { SettingsEventMap } from "../SettingsEventMap.js";
 import { Binding } from "./Binding.js";
-import { BindingPrimary } from "./bindings/BindingPrimary.js";
-import { ClickBinding } from "./bindings/ClickBinding.js";
-import { RegisteredBinding } from "./bindings/RegisteredBinding.js";
-import { SequenceBinding } from "./bindings/SequenceBinding.js";
-import { TapBinding } from "./bindings/TapBinding.js";
-import { bindingKey, normalizeBinding } from "./bindings/normalizeBinding.js";
+import { BindingPrimary } from "./BindingPrimary.js";
 import { BindingsJSON } from "./BindingsJSON.js";
+import { ClickBinding } from "./ClickBinding.js";
 import { ClickMatch } from "./ClickMatch.js";
-import { SettingsEventMap } from "./SettingsEventMap.js";
+import { RegisteredBinding } from "./RegisteredBinding.js";
+import { SequenceBinding } from "./SequenceBinding.js";
+import { TapBinding } from "./TapBinding.js";
+import { bindingKey, normalizeBinding } from "./normalizeBinding.js";
 
 /**
  * The registry of held inputs and one-shot triggers.

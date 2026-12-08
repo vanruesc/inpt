@@ -1,5 +1,5 @@
 import { EventTarget } from "synthetic-event";
-import { Bindings } from "./Bindings.js";
+import { Bindings } from "./bindings/Bindings.js";
 import { InputSettingsJSON, inputSettingsVersion } from "./InputSettingsJSON.js";
 import { PointerSettings } from "./PointerSettings.js";
 import { SettingsEventMap } from "./SettingsEventMap.js";

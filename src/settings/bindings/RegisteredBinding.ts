@@ -1,5 +1,5 @@
 import { Input } from "../../core/Input.js";
-import { Binding } from "../Binding.js";
+import { Binding } from "./Binding.js";
 import { BindingPrimary } from "./BindingPrimary.js";
 import { bindingKey, normalizeBinding } from "./normalizeBinding.js";
 

@@ -1,5 +1,5 @@
 import { Input } from "../../core/Input.js";
-import { Binding } from "../Binding.js";
+import { Binding } from "./Binding.js";
 import { ClickBinding } from "./ClickBinding.js";
 import { PinchBinding } from "./PinchBinding.js";
 import { RotateBinding } from "./RotateBinding.js";

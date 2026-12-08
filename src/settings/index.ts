@@ -1,23 +1,6 @@
-export * from "./bindings/BindingBase.js";
-export * from "./bindings/BindingPrimary.js";
-export * from "./bindings/ClickBinding.js";
-export * from "./bindings/HoldBinding.js";
-export * from "./bindings/OrderedHoldBinding.js";
-export * from "./bindings/PinchBinding.js";
-export * from "./bindings/PressBinding.js";
-export * from "./bindings/RegisteredBinding.js";
-export * from "./bindings/ReleaseBinding.js";
-export * from "./bindings/RotateBinding.js";
-export * from "./bindings/SequenceBinding.js";
-export * from "./bindings/TapBinding.js";
-export * from "./bindings/WheelBinding.js";
-export * from "./bindings/normalizeBinding.js";
-export * from "./Binding.js";
-export * from "./Bindings.js";
-export * from "./BindingsJSON.js";
-export * from "./ClickMatch.js";
 export type { InputSettingsJSON } from "./InputSettingsJSON.js";
 
+export * from "./bindings/index.js";
 export * from "./InputSettings.js";
 export * from "./PointerSettings.js";
 export * from "./PointerSettingsJSON.js";
