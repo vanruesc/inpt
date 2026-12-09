@@ -1,24 +1,67 @@
 import { Input } from "../../core/Input.js";
 import { Binding } from "./Binding.js";
 import { BindingPrimary } from "./BindingPrimary.js";
-import { bindingKey, normalizeBinding } from "./normalizeBinding.js";
 
 /**
- * A registered binding and its matching information.
+ * Matching fields supplied by binding kinds with special requirements.
+ */
+
+interface BindingMatchOptions {
+
+	/**
+	 * Overrides which inputs must be held for the binding to match.
+	 *
+	 * Defaults to the binding's `requires` list, or an empty list if `requires` is absent. A `hold` binding uses this to
+	 * include its primary `input` as well.
+	 */
+
+	readonly held?: readonly Input[];
+
+	/**
+	 * The input or gesture on which this binding competes with other held bindings.
+	 */
+
+	readonly primary?: BindingPrimary | null;
+
+	/**
+	 * The minimum eligible pointer count.
+	 */
+
+	readonly pointerCount?: number;
+
+	/**
+	 * The maximum eligible pointer count.
+	 */
+
+	readonly maxPointers?: number;
+
+	/**
+	 * Overrides the input count used to rank matches of equal priority.
+	 *
+	 * Defaults to the length of the `held` list. Hold and ordered hold bindings exclude their primary input from the
+	 * count. Sequences count the steps before the final press.
+	 */
+
+	readonly specificity?: number;
+
+}
+
+/**
+ * The shared representation of a normalized binding stored by the registry.
  *
  * @internal
  */
 
-export class RegisteredBinding {
+export abstract class RegisteredBinding {
 
 	/**
-	 * The normalized binding declaration.
+	 * The normalized binding declaration, including its priority.
 	 */
 
-	readonly definition: Binding;
+	readonly definition: Binding & { readonly priority: number };
 
 	/**
-	 * The normalized binding's identity.
+	 * The normalized binding's identity, excluding priority.
 	 */
 
 	readonly key: string;
@@ -48,70 +91,41 @@ export class RegisteredBinding {
 	readonly maxPointers: number;
 
 	/**
-	 * The number of additional inputs needed to match.
+	 * The count of additional inputs required by the binding. Among matching bindings
+	 * with the same priority, the higher count wins.
 	 */
 
 	readonly specificity: number;
 
 	/**
-	 * Registers a binding declaration and prepares its matching information.
+	 * Records the normalized declaration and its matching information.
 	 *
-	 * @param binding - The binding to register.
+	 * @param definition - An owned declaration with the kind's defaults applied and fields in canonical order.
+	 * @param options - Matching information specific to the binding kind.
 	 */
 
-	constructor(binding: Binding) {
+	protected constructor(definition: Binding, options: BindingMatchOptions = {}) {
 
-		const definition = normalizeBinding(binding);
-		this.definition = definition;
-		this.key = bindingKey(definition);
-		this.held = "requires" in definition ? definition.requires ?? [] : [];
-		this.primary = null;
-		this.pointerCount = 0;
-		this.maxPointers = Infinity;
-		this.specificity = this.held.length;
-
-		switch(definition.kind) {
-
-			case "hold":
-				this.primary = definition.input ?? null;
-				this.held = [definition.input, ...this.held.filter(value => value !== definition.input)];
-				this.specificity = this.held.length - 1;
-				break;
-
-			case "orderedHold":
-				this.primary = definition.inputs.at(-1) ?? null;
-				this.held = definition.inputs;
-				this.specificity = this.held.length - 1;
-				break;
-
-			case "pinch":
-			case "rotate":
-				this.primary = definition.kind;
-				this.pointerCount = definition.minPointers!;
-				this.maxPointers = definition.maxPointers ?? Infinity;
-				break;
-
-			case "sequence":
-				this.specificity = definition.inputs.length - 1;
-				break;
-
-		}
+		this.definition = { ...definition, priority: definition.priority ?? 0 };
+		this.key = JSON.stringify({ ...definition, priority: undefined });
+		this.held = options.held ?? ("requires" in definition ? definition.requires ?? [] : []);
+		this.primary = options.primary ?? null;
+		this.pointerCount = options.pointerCount ?? 0;
+		this.maxPointers = options.maxPointers ?? Infinity;
+		this.specificity = options.specificity ?? this.held.length;
 
 	}
 
 	/**
-	 * Compares this binding with an earlier match.
+	 * Copies held requirements into a consistent order.
 	 *
-	 * @param match - The earlier match, if any.
-	 * @return Whether this binding takes precedence.
+	 * @param requires - The declared requirements.
+	 * @return The unique requirements in a consistent order.
 	 */
 
-	precedes(match: RegisteredBinding | undefined): boolean {
+	protected static normalizeRequirements(requires: readonly Input[] | undefined): Input[] {
 
-		const priority = this.definition.priority ?? 0;
-		const otherPriority = match?.definition.priority ?? 0;
-		return match === undefined || priority > otherPriority ||
-			(priority === otherPriority && this.specificity > match.specificity);
+		return [...new Set(requires)].sort();
 
 	}
 
@@ -123,7 +137,11 @@ export class RegisteredBinding {
 
 	toJSON(): Binding {
 
-		return normalizeBinding(this.definition);
+		const definition = this.definition;
+
+		return "inputs" in definition ?
+			{ ...definition, inputs: [...definition.inputs] } :
+			{ ...definition, requires: definition.requires?.slice() };
 
 	}
 

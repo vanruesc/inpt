@@ -10,12 +10,15 @@ describe("Bindings", () => {
 		const bindings = new Bindings();
 		const requires: Input[] = ["Ctrl", PointerButton.MAIN, "Shift"];
 		const input = { kind: "hold", input: "KeyA", requires } as const;
+
 		let changes = 0;
+
 		bindings.addEventListener("change", () => ++changes);
 
 		bindings.bind({ action: "first", ...input });
 		bindings.bind({ action: "second", ...input });
 		requires.reverse();
+
 		const first = { action: "first", ...input, priority: 2 };
 		bindings.bind(first).bind(first);
 
@@ -47,6 +50,40 @@ describe("Bindings", () => {
 
 		assert.deepEqual(bindings.toJSON(), clone.toJSON());
 		assert.deepEqual(bindings.toJSON().current.map(({ action }) => action), ["default"]);
+
+	});
+
+	it("exports independent copies of held requirements and ordered inputs", () => {
+
+		const bindings = new Bindings().set([
+			{ action: "hold", kind: "hold", input: "KeyA", requires: ["Ctrl"] },
+			{ action: "sequence", kind: "sequence", inputs: ["KeyG", "KeyG"] }
+		]);
+
+		const { current: [hold, sequence] } = bindings.toJSON();
+
+		assert.ok(hold.kind === "hold" && hold.requires !== undefined);
+		assert.ok(sequence.kind === "sequence");
+		Reflect.set(hold.requires, 0, "Shift");
+		Reflect.set(sequence.inputs, 0, "KeyZ");
+
+		assert.deepEqual(bindings.toJSON().current, [
+			{ action: "hold", kind: "hold", input: "KeyA", requires: ["Ctrl"], priority: 0 },
+			{ action: "sequence", kind: "sequence", inputs: ["KeyG", "KeyG"], maxGap: 1000, priority: 0 }
+		]);
+
+	});
+
+	it("rejects object prototype names as binding kinds", () => {
+
+		const bindings = new Bindings();
+
+		for(const kind of ["constructor", "toString", "__proto__"]) {
+
+			const json = JSON.stringify({ current: [{ action: "invalid", kind }], defaults: [] });
+			assert.throws(() => bindings.fromJSON(json), { name: "TypeError", message: "Invalid binding kind" });
+
+		}
 
 	});
 

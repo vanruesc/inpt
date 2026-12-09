@@ -2,7 +2,7 @@ import { InputDevice, PointerDevice } from "../enums/InputDevice.js";
 import { KeyCode } from "../enums/KeyCode.js";
 import { getModifierKey, Modifier } from "../enums/Modifier.js";
 import { PointerButton } from "../enums/PointerButton.js";
-import { SequenceBinding } from "../settings/bindings/SequenceBinding.js";
+import { defaultSequenceGap, SequenceBinding } from "../settings/bindings/SequenceBinding.js";
 import { Input } from "./Input.js";
 import { PointerMovement } from "./PointerMovement.js";
 import { ReadonlyInputState } from "./ReadonlyInputState.js";
@@ -254,7 +254,7 @@ export class InputState implements ReadonlyInputState {
 
 	private advanceSequence(sequence: SequenceBinding, input: KeyCode | PointerButton, time: number): boolean {
 
-		const { inputs, maxGap = 1000 } = sequence;
+		const { inputs, maxGap = defaultSequenceGap } = sequence;
 		const progress = this.sequences.get(sequence);
 		let step = 0;
 

@@ -4,10 +4,11 @@ import { BindingBase } from "./BindingBase.js";
 /**
  * Shared fields for hold and press bindings.
  *
+ * @typeParam TKind - The type of the binding's kind.
  * @group Settings
  */
 
-export interface SingleInputBindingBase extends BindingBase {
+export interface SingleInputBindingBase<TKind extends string = string> extends BindingBase<TKind> {
 
 	/**
 	 * The primary key, modifier, or pointer button.

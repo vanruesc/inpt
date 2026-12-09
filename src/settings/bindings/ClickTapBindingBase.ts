@@ -4,10 +4,11 @@ import { BindingBase } from "./BindingBase.js";
 /**
  * Shared fields for click and tap bindings.
  *
+ * @typeParam TKind - The type of the binding's kind.
  * @group Settings
  */
 
-export interface ClickTapBindingBase extends BindingBase {
+export interface ClickTapBindingBase<TKind extends string = string> extends BindingBase<TKind> {
 
 	/**
 	 * The number of consecutive clicks or taps required to match.
@@ -31,5 +32,19 @@ export interface ClickTapBindingBase extends BindingBase {
 	 */
 
 	readonly requires?: readonly Input[];
+
+}
+
+/**
+ * Applies the count and exclusivity defaults shared by click and tap bindings.
+ *
+ * @param binding - The click or tap declaration.
+ * @return The count and exclusivity to use for matching.
+ * @internal
+ */
+
+export function getClickTapOptions(binding: ClickTapBindingBase): { count: number; exclusive: boolean } {
+
+	return { count: binding.count ?? 1, exclusive: binding.exclusive ?? false };
 
 }

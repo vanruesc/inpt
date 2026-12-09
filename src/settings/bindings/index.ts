@@ -20,4 +20,4 @@ export * from "./SequenceBinding.js";
 export * from "./SingleInputBindingBase.js";
 export * from "./TapBinding.js";
 export * from "./WheelBinding.js";
-export * from "./normalizeBinding.js";
+export * from "./createRegisteredBinding.js";

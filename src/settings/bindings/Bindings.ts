@@ -10,10 +10,10 @@ import { BindingPrimary } from "./BindingPrimary.js";
 import { BindingsJSON } from "./BindingsJSON.js";
 import { ClickBinding } from "./ClickBinding.js";
 import { ClickMatch } from "./ClickMatch.js";
+import { createRegisteredBinding } from "./createRegisteredBinding.js";
 import { RegisteredBinding } from "./RegisteredBinding.js";
 import { SequenceBinding } from "./SequenceBinding.js";
 import { TapBinding } from "./TapBinding.js";
-import { bindingKey, normalizeBinding } from "./normalizeBinding.js";
 
 /**
  * The registry of held inputs and one-shot triggers.
@@ -67,7 +67,7 @@ export class Bindings extends EventTarget<SettingsEventMap> {
 
 	bind(binding: Binding): this {
 
-		const registered = new RegisteredBinding(binding);
+		const registered = createRegisteredBinding(binding);
 		const index = this.current.findIndex(entry => entry.key === registered.key);
 
 		if(index < 0) {
@@ -98,7 +98,7 @@ export class Bindings extends EventTarget<SettingsEventMap> {
 
 	unbind(binding: Binding): boolean {
 
-		const key = bindingKey(normalizeBinding(binding));
+		const { key } = createRegisteredBinding(binding);
 		const remaining = this.current.filter(entry => entry.key !== key);
 
 		if(remaining.length === this.current.length) {
@@ -122,7 +122,7 @@ export class Bindings extends EventTarget<SettingsEventMap> {
 
 	set(bindings: Iterable<Binding>): this {
 
-		this.current = Array.from(bindings, binding => new RegisteredBinding(binding));
+		this.current = Array.from(bindings, createRegisteredBinding);
 		this.onChange();
 		return this;
 
@@ -149,7 +149,7 @@ export class Bindings extends EventTarget<SettingsEventMap> {
 
 	setDefault(bindings: Iterable<Binding>): this {
 
-		this.defaults = Array.from(bindings, binding => new RegisteredBinding(binding));
+		this.defaults = Array.from(bindings, createRegisteredBinding);
 		return this;
 
 	}
@@ -280,7 +280,9 @@ export class Bindings extends EventTarget<SettingsEventMap> {
 
 			}
 
-			if(state.matches(binding.held, definition.kind === "orderedHold") && binding.precedes(matches.get(primary))) {
+			const ordered = definition.kind === "orderedHold";
+
+			if(state.matches(binding.held, ordered) && this.precedes(binding, matches.get(primary))) {
 
 				matches.set(primary, binding);
 
@@ -311,7 +313,11 @@ export class Bindings extends EventTarget<SettingsEventMap> {
 
 			}
 
-			return definition.kind === "press" && state.matchesPress(definition.input, input) && state.matches(binding.held);
+			return (
+				definition.kind === "press" &&
+				state.matchesPress(definition.input, input) &&
+				state.matches(binding.held)
+			);
 
 		})?.definition.action;
 
@@ -331,8 +337,12 @@ export class Bindings extends EventTarget<SettingsEventMap> {
 		return this.match(binding => {
 
 			const definition = binding.definition;
-			return definition.kind === "release" && state.matchesRelease(definition.input, input) &&
-				state.matches(binding.held);
+
+			return (
+				definition.kind === "release" &&
+				state.matchesRelease(definition.input, input) &&
+				state.matches(binding.held)
+			);
 
 		})?.definition.action;
 
@@ -352,7 +362,12 @@ export class Bindings extends EventTarget<SettingsEventMap> {
 		return this.match(binding => {
 
 			const definition = binding.definition;
-			return definition.kind === "wheel" && definition.rotation === rotation && state.matches(binding.held);
+
+			return (
+				definition.kind === "wheel" &&
+				definition.rotation === rotation &&
+				state.matches(binding.held)
+			);
 
 		})?.definition.action;
 
@@ -382,7 +397,9 @@ export class Bindings extends EventTarget<SettingsEventMap> {
 			definition.kind === event && (definition.kind === "tap" ? definition.pointers ?? 1 : 1) === pointers;
 
 		const binding = this.match(candidate =>
-			sameGesture(candidate.definition) && candidate.definition.count === count && state.matches(candidate.held)
+			sameGesture(candidate.definition) &&
+			candidate.definition.count === count &&
+			state.matches(candidate.held)
 		);
 
 		if(binding === undefined) {
@@ -393,8 +410,14 @@ export class Bindings extends EventTarget<SettingsEventMap> {
 
 		// A later gesture checks its own held requirements when it completes.
 		const definition = binding.definition;
-		const defer = "exclusive" in definition && definition.exclusive === true && this.current.some(candidate =>
-			sameGesture(candidate.definition) && (candidate.definition.count ?? 1) > count
+
+		const defer = (
+			"exclusive" in definition &&
+			definition.exclusive === true &&
+			this.current.some(candidate =>
+				sameGesture(candidate.definition) &&
+				(candidate.definition.count ?? 1) > count
+			)
 		);
 
 		return { action: definition.action, defer };
@@ -422,10 +445,34 @@ export class Bindings extends EventTarget<SettingsEventMap> {
 			}
 
 			// An ordered hold includes the secondary press as its final step.
-			return binding.primary === PointerButton.SECONDARY &&
-				(definition.kind === "orderedHold" ? state.matches(binding.held, true) : state.matches(binding.held.slice(1)));
+			return (
+				binding.primary === PointerButton.SECONDARY &&
+				(definition.kind === "orderedHold" ?
+					state.matches(binding.held, true) :
+					state.matches(binding.held.slice(1)))
+			);
 
 		});
+
+	}
+
+	/**
+	 * Compares a candidate with an earlier match.
+	 *
+	 * @param binding - The candidate binding.
+	 * @param match - The earlier match, if any.
+	 * @return Whether the candidate takes precedence.
+	 */
+
+	private precedes(binding: RegisteredBinding, match: RegisteredBinding | undefined): boolean {
+
+		const priority = binding.definition.priority;
+
+		return (
+			match === undefined ||
+			priority > match.definition.priority ||
+			(priority === match.definition.priority && binding.specificity > match.specificity)
+		);
 
 	}
 
@@ -442,7 +489,7 @@ export class Bindings extends EventTarget<SettingsEventMap> {
 
 		for(const binding of this.current) {
 
-			if(matches(binding) && binding.precedes(match)) {
+			if(matches(binding) && this.precedes(binding, match)) {
 
 				match = binding;
 
@@ -464,8 +511,8 @@ export class Bindings extends EventTarget<SettingsEventMap> {
 	fromJSON(json: string | BindingsJSON): this {
 
 		const data = typeof json === "string" ? JSON.parse(json) as BindingsJSON : json;
-		const current = data.current.map(binding => new RegisteredBinding(binding));
-		const defaults = data.defaults.map(binding => new RegisteredBinding(binding));
+		const current = data.current.map(createRegisteredBinding);
+		const defaults = data.defaults.map(createRegisteredBinding);
 
 		this.current = current;
 		this.defaults = defaults;

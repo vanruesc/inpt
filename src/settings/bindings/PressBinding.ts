@@ -1,3 +1,4 @@
+import { RegisteredBinding } from "./RegisteredBinding.js";
 import { SingleInputBindingBase } from "./SingleInputBindingBase.js";
 
 /**
@@ -7,12 +8,29 @@ import { SingleInputBindingBase } from "./SingleInputBindingBase.js";
  * @group Settings
  */
 
-export interface PressBinding extends SingleInputBindingBase {
+export type PressBinding = SingleInputBindingBase<"press">;
+
+/**
+ * A press binding with normalized held requirements.
+ *
+ * @internal
+ */
+
+export class RegisteredPressBinding extends RegisteredBinding {
 
 	/**
-	 * The binding kind.
+	 * Prepares a press declaration for matching.
+	 *
+	 * @param binding - The press declaration.
 	 */
 
-	readonly kind: "press";
+	constructor(binding: PressBinding) {
+
+		const { action, kind, input, priority } = binding;
+		const requires = RegisteredBinding.normalizeRequirements(binding.requires);
+
+		super({ action, kind, input, requires, priority });
+
+	}
 
 }

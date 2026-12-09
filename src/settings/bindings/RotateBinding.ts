@@ -1,4 +1,4 @@
-import { PointerGestureBindingBase } from "./PointerGestureBindingBase.js";
+import { PointerGestureBindingBase, RegisteredPointerGestureBinding } from "./PointerGestureBindingBase.js";
 
 /**
  * Activates when the pointer count is within the rotation bounds.
@@ -7,13 +7,7 @@ import { PointerGestureBindingBase } from "./PointerGestureBindingBase.js";
  * @group Settings
  */
 
-export interface RotateBinding extends PointerGestureBindingBase {
-
-	/**
-	 * The binding kind.
-	 */
-
-	readonly kind: "rotate";
+export interface RotateBinding extends PointerGestureBindingBase<"rotate"> {
 
 	/**
 	 * The inclusive minimum of non-mouse pointers, an integer of at least 3.
@@ -22,5 +16,27 @@ export interface RotateBinding extends PointerGestureBindingBase {
 	 */
 
 	readonly minPointers?: number;
+
+}
+
+/**
+ * A rotate binding with bounds that require at least three pointers.
+ *
+ * @internal
+ */
+
+export class RegisteredRotateBinding extends RegisteredPointerGestureBinding {
+
+	/**
+	 * Prepares a rotate declaration for matching.
+	 *
+	 * @param binding - The rotate declaration.
+	 */
+
+	constructor(binding: RotateBinding) {
+
+		super(binding, 3);
+
+	}
 
 }

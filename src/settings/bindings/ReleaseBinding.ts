@@ -2,6 +2,7 @@ import { Input } from "../../core/Input.js";
 import { KeyCode } from "../../enums/KeyCode.js";
 import { Modifier } from "../../enums/Modifier.js";
 import { BindingBase } from "./BindingBase.js";
+import { RegisteredBinding } from "./RegisteredBinding.js";
 
 /**
  * Triggers when a held keyboard input is released.
@@ -10,13 +11,7 @@ import { BindingBase } from "./BindingBase.js";
  * @group Settings
  */
 
-export interface ReleaseBinding extends BindingBase {
-
-	/**
-	 * The binding kind.
-	 */
-
-	readonly kind: "release";
+export interface ReleaseBinding extends BindingBase<"release"> {
 
 	/**
 	 * The key to release. Generic modifiers match when the last held side is released.
@@ -29,5 +24,30 @@ export interface ReleaseBinding extends BindingBase {
 	 */
 
 	readonly requires?: readonly Input[];
+
+}
+
+/**
+ * A release binding with normalized held requirements.
+ *
+ * @internal
+ */
+
+export class RegisteredReleaseBinding extends RegisteredBinding {
+
+	/**
+	 * Prepares a release declaration for matching.
+	 *
+	 * @param binding - The release declaration.
+	 */
+
+	constructor(binding: ReleaseBinding) {
+
+		const { action, kind, input, priority } = binding;
+		const requires = RegisteredBinding.normalizeRequirements(binding.requires);
+
+		super({ action, kind, input, requires, priority });
+
+	}
 
 }

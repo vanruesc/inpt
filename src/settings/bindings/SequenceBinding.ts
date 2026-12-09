@@ -1,4 +1,13 @@
 import { OrderedInputsBindingBase } from "./OrderedInputsBindingBase.js";
+import { RegisteredBinding } from "./RegisteredBinding.js";
+
+/**
+ * The default maximum time between sequence presses, in milliseconds.
+ *
+ * @internal
+ */
+
+export const defaultSequenceGap = 1000;
 
 /**
  * Triggers on the final press of a sequence.
@@ -7,13 +16,7 @@ import { OrderedInputsBindingBase } from "./OrderedInputsBindingBase.js";
  * @group Settings
  */
 
-export interface SequenceBinding extends OrderedInputsBindingBase {
-
-	/**
-	 * The binding kind.
-	 */
-
-	readonly kind: "sequence";
+export interface SequenceBinding extends OrderedInputsBindingBase<"sequence"> {
 
 	/**
 	 * The maximum time between presses, in milliseconds.
@@ -22,5 +25,32 @@ export interface SequenceBinding extends OrderedInputsBindingBase {
 	 */
 
 	readonly maxGap?: number;
+
+}
+
+/**
+ * A sequence binding with its press order and effective time limit.
+ *
+ * @internal
+ */
+
+export class RegisteredSequenceBinding extends RegisteredBinding {
+
+	/**
+	 * Prepares a sequence declaration, retaining its input order.
+	 *
+	 * @param binding - The sequence declaration.
+	 */
+
+	constructor(binding: SequenceBinding) {
+
+		const { action, kind, maxGap, priority } = binding;
+		const inputs = [...binding.inputs] as const;
+
+		super({ action, kind, inputs, maxGap: maxGap ?? defaultSequenceGap, priority }, {
+			specificity: inputs.length - 1
+		});
+
+	}
 
 }

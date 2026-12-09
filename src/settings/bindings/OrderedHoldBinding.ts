@@ -1,4 +1,5 @@
 import { OrderedInputsBindingBase } from "./OrderedInputsBindingBase.js";
+import { RegisteredBinding } from "./RegisteredBinding.js";
 
 /**
  * Activates after the inputs are pressed in order and while they all remain held.
@@ -7,12 +8,33 @@ import { OrderedInputsBindingBase } from "./OrderedInputsBindingBase.js";
  * @group Settings
  */
 
-export interface OrderedHoldBinding extends OrderedInputsBindingBase {
+export type OrderedHoldBinding = OrderedInputsBindingBase<"orderedHold">;
+
+/**
+ * An ordered hold binding whose final input is its primary input.
+ *
+ * @internal
+ */
+
+export class RegisteredOrderedHoldBinding extends RegisteredBinding {
 
 	/**
-	 * The binding kind.
+	 * Prepares an ordered hold declaration, retaining its input order.
+	 *
+	 * @param binding - The ordered hold declaration.
 	 */
 
-	readonly kind: "orderedHold";
+	constructor(binding: OrderedHoldBinding) {
+
+		const { action, kind, priority } = binding;
+		const inputs = [...binding.inputs] as const;
+
+		super({ action, kind, inputs, priority }, {
+			held: inputs,
+			primary: inputs.at(-1) ?? null,
+			specificity: inputs.length - 1
+		});
+
+	}
 
 }
