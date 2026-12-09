@@ -21,37 +21,53 @@ An advanced input manager for interactive applications that routes complex input
 npm install inpt
 ```
 
-## Usage Examples
+## Usage
 
 ```js
-import { InputManager } from "inpt";
+import { InputManager, WheelRotation } from "inpt";
 
 const manager = new InputManager({ domElement: document.querySelector("#container") });
+const bindings = manager.settings.bindings;
 
-// Bind the same "undo" action to Ctrl+Z, Cmd+Z, and a two-finger tap.
-manager.settings.bindings.set([
-	{ action: "undo", kind: "press", input: "KeyZ", requires: ["Ctrl"] },
-	{ action: "undo", kind: "press", input: "KeyZ", requires: ["Meta"] },
-	{ action: "undo", kind: "tap", pointers: 2 }
-]);
+// Press C while Shift is held.
+bindings.bind({ action: "myAction", kind: "press", input: "KeyC", requires: ["Shift"] });
 
-manager.addEventListener("trigger", ({ action }) => {
+// Release D.
+bindings.bind({ action: "myAction", kind: "release", input: "KeyD" });
 
-	if(action === "undo") {
+// Hold A.
+bindings.bind({ action: "myAction", kind: "hold", input: "KeyA" });
 
-		undoLastStroke();
+// Press Shift, then B, and keep both held.
+bindings.bind({ action: "myAction", kind: "orderedHold", inputs: ["Shift", "KeyB"] });
 
-	}
+// Press and release G, then press H.
+bindings.bind({ action: "myAction", kind: "sequence", inputs: ["KeyG", "KeyH"] });
 
-});
+// Scroll down.
+bindings.bind({ action: "myAction", kind: "wheel", rotation: WheelRotation.POSITIVE_Y });
 
-// Bind scaling and rotation actions to pinch and rotate gestures.
-manager.settings.bindings
-	.bind({ action: "scale-model", kind: "pinch", maxPointers: 2 })
-	.bind({ action: "rotate-model", kind: "rotate" });
+// Double-click the primary mouse button.
+bindings.bind({ action: "myAction", kind: "click", count: 2 });
 
-manager.addEventListener("scale", ({ scale }) => scaleModelBy(scale));
-manager.addEventListener("rotate", ({ rotation }) => rotateModelBy(rotation));
+// Tap once with two fingers.
+bindings.bind({ action: "myAction", kind: "tap", pointers: 2 });
+
+// Pinch with two fingers.
+bindings.bind({ action: "myAction", kind: "pinch", maxPointers: 2 });
+
+// Rotate with three fingers.
+bindings.bind({ action: "myAction", kind: "rotate", maxPointers: 3 });
+```
+
+### Listening for actions
+
+```js
+manager.addEventListener("trigger", ({ action }) => console.log("trigger", action));
+manager.addEventListener("activate", ({ action }) => console.log("activate", action));
+manager.addEventListener("deactivate", ({ action }) => console.log("deactivate", action));
+manager.addEventListener("scale", ({ action, scale }) => console.log(action, scale));
+manager.addEventListener("rotate", ({ action, rotation }) => console.log(action, rotation));
 ```
 
 ## Saving and loading
