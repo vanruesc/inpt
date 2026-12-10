@@ -70,6 +70,21 @@ manager.addEventListener("scale", ({ action, scale }) => console.log(action, sca
 manager.addEventListener("rotate", ({ action, rotation }) => console.log(action, rotation));
 ```
 
+### Gamepads and custom sources
+
+```js
+import { GamepadSource } from "inpt";
+
+const gamepad = new GamepadSource(manager);
+bindings.bind({ action: "jump", kind: "press", input: "gamepad:South" });
+
+// In your input update loop:
+gamepad.update();
+```
+
+For a custom device, call `manager.addInputSource("foo")` and report transitions with `source.press("Bar")` and
+`source.release("Bar")`. Use `foo:Bar` in bindings.
+
 ## Saving and loading
 
 ```js

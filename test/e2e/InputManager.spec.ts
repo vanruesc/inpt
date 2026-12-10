@@ -29,6 +29,84 @@ test.beforeEach(async({ page }) => {
 
 });
 
+test("polls one standard gamepad, rearms after reset, and clears disconnected buttons", async({ page }) => {
+
+	await setBindings(page, [
+		{ action: "held", kind: "hold", input: "gamepad:South" },
+		{ action: "down", kind: "press", input: "gamepad:South" },
+		{ action: "up", kind: "release", input: "gamepad:South" }
+	]);
+
+	const events = await page.evaluate(() => {
+
+		const { manager, gamepad, events } = window.inputFixture;
+
+		/**
+		 * Creates a snapshot with the standard mapping's south button at index zero.
+		 */
+
+		const pad = (index: number, mapping: string, pressed: boolean) => ({
+			index,
+			id: String(index),
+			mapping,
+			connected: true,
+			buttons: [{ pressed }]
+		});
+
+		const pads: (ReturnType<typeof pad> | null)[] = [
+			pad(0, "", true),
+			pad(1, "standard", false),
+			pad(2, "standard", true)
+		];
+
+		Object.defineProperty(navigator, "getGamepads", { value: () => pads });
+
+		gamepad.update(0);
+		pads[1] = pad(1, "standard", true);
+		gamepad.update(1);
+		gamepad.update(2);
+		manager.handleEvent(new Event("blur"));
+		gamepad.update(3);
+		pads[1] = pad(1, "standard", false);
+		gamepad.update(4);
+		pads[1] = pad(1, "standard", true);
+		gamepad.update(5);
+
+		pads[1] = null;
+		pads[2] = pad(2, "standard", false);
+		gamepad.update(6);
+		pads[2] = pad(2, "standard", true);
+		gamepad.update(7);
+		pads[2] = pad(2, "standard", false);
+		gamepad.update(8);
+		pads[2] = pad(2, "standard", true);
+		gamepad.update(9);
+		gamepad.dispose();
+		gamepad.update(10);
+
+		return events;
+
+	});
+
+	expect(events).toEqual([
+		"activate:held",
+		"trigger:down",
+		"deactivate:held",
+		"reset",
+		"activate:held",
+		"trigger:down",
+		"deactivate:held",
+		"activate:held",
+		"trigger:down",
+		"deactivate:held",
+		"trigger:up",
+		"activate:held",
+		"trigger:down",
+		"deactivate:held"
+	]);
+
+});
+
 test("switches drag actions with either Ctrl key and tracks movement outside the surface", async({ page }) => {
 
 	await setBindings(page, [

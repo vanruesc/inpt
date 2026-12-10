@@ -1,4 +1,4 @@
-import { InputManager } from "inpt";
+import { GamepadSource, InputManager } from "inpt";
 import { record } from "../../support/inputEvents.ts";
 
 const domElement = document.querySelector<HTMLElement>("#surface");
@@ -10,6 +10,7 @@ if(domElement === null) {
 }
 
 const manager = new InputManager({ domElement });
+const gamepad = new GamepadSource(manager);
 const events = record(manager);
 const movement: number[] = [];
 const keydownPrevented: boolean[] = [];
@@ -19,7 +20,7 @@ manager.addEventListener("move", ({ deltaX }) => movement.push(deltaX));
 document.addEventListener("keydown", event => keydownPrevented.push(event.defaultPrevented));
 domElement.addEventListener("wheel", event => wheelPrevented.push(event.defaultPrevented), { passive: true });
 
-const inputFixture = { manager, events, movement, keydownPrevented, wheelPrevented };
+const inputFixture = { manager, gamepad, events, movement, keydownPrevented, wheelPrevented };
 
 declare global {
 

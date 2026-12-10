@@ -1,5 +1,6 @@
 export * from "./ClientPosition.js";
 export * from "./Disposable.js";
+export * from "./GamepadSource.js";
 export * from "./Input.js";
 export * from "./InputManager.js";
 export * from "./InputManagerEventMap.js";
