@@ -1,4 +1,3 @@
-import { InputDevice } from "../enums/InputDevice.js";
 import { MovementEvent } from "../events/MovementEvent.js";
 import { PointerPosition } from "./PointerPosition.js";
 
@@ -162,7 +161,7 @@ export class PointerMovement {
 		const position = new PointerPosition(event);
 		this.positions.set(event.pointerId, position);
 
-		if(position.device === InputDevice.MOUSE) {
+		if(position.isMouse) {
 
 			this.mouseX = position.x;
 			this.mouseY = position.y;
@@ -189,7 +188,7 @@ export class PointerMovement {
 		const position = this.positions.get(id);
 		this.positions.delete(id);
 
-		if(position !== undefined && position.device !== InputDevice.MOUSE) {
+		if(position !== undefined && !position.isMouse) {
 
 			this.measure();
 
@@ -362,7 +361,7 @@ export class PointerMovement {
 
 			for(const [id, position] of this.positions) {
 
-				if(position.device === InputDevice.MOUSE) {
+				if(position.isMouse) {
 
 					continue;
 
@@ -383,7 +382,7 @@ export class PointerMovement {
 				// Count each pair once, regardless of insertion order.
 				for(const [otherId, other] of this.positions) {
 
-					if(otherId < id && other.device !== InputDevice.MOUSE) {
+					if(otherId < id && !other.isMouse) {
 
 						pairDistanceSum += Math.hypot(position.x - other.x, position.y - other.y);
 

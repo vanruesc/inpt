@@ -1,4 +1,3 @@
-import { getPointerDevice, InputDevice, PointerDevice } from "../enums/InputDevice.js";
 import { PointerButton } from "../enums/PointerButton.js";
 
 /**
@@ -16,10 +15,10 @@ export class PointerPosition {
 	readonly button: PointerButton;
 
 	/**
-	 * The device that pressed the pointer.
+	 * Whether the original press came from a mouse.
 	 */
 
-	readonly device: PointerDevice;
+	readonly isMouse: boolean;
 
 	/**
 	 * The last horizontal position.
@@ -35,7 +34,7 @@ export class PointerPosition {
 
 	/**
 	 * Records the initial position. Mouse positions use screen coordinates for movement fallback.
-	 * Touch and pen positions use viewport coordinates in CSS pixels.
+	 * Other pointers use viewport coordinates in CSS pixels.
 	 *
 	 * @param event - The pointer press.
 	 */
@@ -43,9 +42,9 @@ export class PointerPosition {
 	constructor(event: PointerEvent) {
 
 		this.button = event.button;
-		this.device = getPointerDevice(event.pointerType);
-		this.x = this.device === InputDevice.MOUSE ? event.screenX : event.clientX;
-		this.y = this.device === InputDevice.MOUSE ? event.screenY : event.clientY;
+		this.isMouse = event.pointerType === "mouse";
+		this.x = this.isMouse ? event.screenX : event.clientX;
+		this.y = this.isMouse ? event.screenY : event.clientY;
 
 	}
 

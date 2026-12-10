@@ -1,5 +1,4 @@
 import { Event, EventTarget } from "synthetic-event";
-import { InputDevice } from "../enums/InputDevice.js";
 import { KeyCode } from "../enums/KeyCode.js";
 import { PointerButton } from "../enums/PointerButton.js";
 import { getWheelRotation } from "../enums/WheelRotation.js";
@@ -678,9 +677,9 @@ export class InputManager extends EventTarget<InputManagerEventMap> implements D
 
 	private onPointerDown(event: PointerEvent): void {
 
-		const { button, device } = this.inputState.pointerMovement.press(event);
+		const { button, isMouse } = this.inputState.pointerMovement.press(event);
 
-		if(event.isTrusted && !this.pointerLocked && (device !== InputDevice.MOUSE ||
+		if(event.isTrusted && !this.pointerLocked && (!isMouse ||
 			this.settings.pointer.getLockBehavior(button) === "none" ||
 			!this.pointerLock.supported)) {
 
@@ -689,7 +688,7 @@ export class InputManager extends EventTarget<InputManagerEventMap> implements D
 		}
 
 		// Prevent compatibility mouse events for touch and pen. Their click events are filtered separately.
-		if(device !== InputDevice.MOUSE) {
+		if(!isMouse) {
 
 			event.preventDefault();
 
@@ -717,7 +716,7 @@ export class InputManager extends EventTarget<InputManagerEventMap> implements D
 
 		const press = this.inputState.pointerMovement.release(event.pointerId);
 
-		if(press !== undefined && press.device !== InputDevice.MOUSE) {
+		if(press !== undefined && !press.isMouse) {
 
 			const revision = this.revision;
 			this.releasePointerButton(press.button, event.pointerId);
