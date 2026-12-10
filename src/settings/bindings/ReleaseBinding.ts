@@ -1,11 +1,12 @@
 import { Input } from "../../core/Input.js";
+import { SourceInput } from "../../core/SourceInput.js";
 import { KeyCode } from "../../enums/KeyCode.js";
 import { Modifier } from "../../enums/Modifier.js";
 import { BindingBase } from "./BindingBase.js";
 import { RegisteredBinding } from "./RegisteredBinding.js";
 
 /**
- * Triggers when a held keyboard input is released.
+ * Triggers when a held keyboard or input source control is released.
  * The action fires after the manager updates held actions for that release.
  *
  * @group Settings
@@ -14,13 +15,13 @@ import { RegisteredBinding } from "./RegisteredBinding.js";
 export interface ReleaseBinding extends BindingBase<"release"> {
 
 	/**
-	 * The key to release. Generic modifiers match when the last held side is released.
+	 * The key or source control to release. Generic modifiers match when the last held side is released.
 	 */
 
-	readonly input: KeyCode | Modifier;
+	readonly input: KeyCode | Modifier | SourceInput;
 
 	/**
-	 * Other inputs that must remain held after the key is released.
+	 * Other inputs that must remain held after the input is released.
 	 */
 
 	readonly requires?: readonly Input[];

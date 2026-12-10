@@ -1,8 +1,9 @@
 import { KeyCode } from "../enums/KeyCode.js";
 import { Modifier } from "../enums/Modifier.js";
-import { PointerButton } from "../enums/PointerButton.js";
 import { SequenceBinding } from "../settings/bindings/SequenceBinding.js";
 import { Input } from "./Input.js";
+import { PhysicalInput } from "./PhysicalInput.js";
+import { SourceInput } from "./SourceInput.js";
 
 /**
  * Queries the current input state for binding matches.
@@ -36,17 +37,17 @@ export interface ReadonlyInputState {
 	 * @return Whether this press started a hold of the primary input.
 	 */
 
-	matchesPress(primary: Input, input: KeyCode | PointerButton): boolean;
+	matchesPress(primary: Input, input: PhysicalInput): boolean;
 
 	/**
-	 * Checks whether a recorded key release ended a hold of the primary key or modifier.
+	 * Checks whether a release ended a hold of the primary input.
 	 *
-	 * @param primary - The key or modifier in the binding.
-	 * @param input - The physical key that was just released.
+	 * @param primary - The key, modifier, or source control in the binding.
+	 * @param input - The key or source control that was just released.
 	 * @return Whether the primary input was released.
 	 */
 
-	matchesRelease(primary: KeyCode | Modifier, input: KeyCode): boolean;
+	matchesRelease(primary: KeyCode | Modifier | SourceInput, input: KeyCode | SourceInput): boolean;
 
 	/**
 	 * Checks whether a sequence completed on the most recent press.

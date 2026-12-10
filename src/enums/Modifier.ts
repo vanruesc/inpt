@@ -1,5 +1,4 @@
 import { KeyCode } from "./KeyCode.js";
-import { PointerButton } from "./PointerButton.js";
 
 /**
  * Generic modifier keys. A modifier stays held while either physical key is down.
@@ -47,7 +46,7 @@ const modifierPairs: readonly ModifierPair[] = [
  * Indexes both sides of each pair so a release can check the opposite key directly.
  */
 
-const modifiersByKey: ReadonlyMap<KeyCode | PointerButton, ModifierKey> = new Map(
+const modifiersByKey: ReadonlyMap<string | number, ModifierKey> = new Map(
 	modifierPairs.flatMap(([modifier, left, right]) => [
 		[left, { modifier, otherKey: right }],
 		[right, { modifier, otherKey: left }]
@@ -57,12 +56,12 @@ const modifiersByKey: ReadonlyMap<KeyCode | PointerButton, ModifierKey> = new Ma
 /**
  * Looks up the generic modifier and opposite key for a physical input.
  *
- * @param input - A physical key or pointer button.
+ * @param input - A physical input identifier.
  * @return The modifier key entry, or `undefined` for other inputs.
  * @internal
  */
 
-export function getModifierKey(input: KeyCode | PointerButton): ModifierKey | undefined {
+export function getModifierKey(input: string | number): ModifierKey | undefined {
 
 	return modifiersByKey.get(input);
 

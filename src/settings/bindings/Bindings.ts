@@ -1,5 +1,7 @@
 import { EventTarget } from "synthetic-event";
+import { PhysicalInput } from "../../core/PhysicalInput.js";
 import { ReadonlyInputState } from "../../core/ReadonlyInputState.js";
+import { SourceInput } from "../../core/SourceInput.js";
 import { ClickTriggerEvent } from "../../enums/ClickTriggerEvent.js";
 import { KeyCode } from "../../enums/KeyCode.js";
 import { PointerButton } from "../../enums/PointerButton.js";
@@ -301,7 +303,7 @@ export class Bindings extends EventTarget<SettingsEventMap> {
 	 * @internal
 	 */
 
-	matchPress(input: KeyCode | PointerButton, state: ReadonlyInputState): string | undefined {
+	matchPress(input: PhysicalInput, state: ReadonlyInputState): string | undefined {
 
 		return this.match(binding => {
 
@@ -324,15 +326,15 @@ export class Bindings extends EventTarget<SettingsEventMap> {
 	}
 
 	/**
-	 * Matches a key that has just been released against release bindings.
+	 * Matches a key or source control that has just been released against release bindings.
 	 *
-	 * @param input - The released physical key.
+	 * @param input - The released key or source control.
 	 * @param state - The input state after the release.
 	 * @return The matching action, if any.
 	 * @internal
 	 */
 
-	matchRelease(input: KeyCode, state: ReadonlyInputState): string | undefined {
+	matchRelease(input: KeyCode | SourceInput, state: ReadonlyInputState): string | undefined {
 
 		return this.match(binding => {
 

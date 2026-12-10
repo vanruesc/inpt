@@ -1,5 +1,5 @@
 import { Event, EventTarget } from "synthetic-event";
-import { InputDevice, PointerDevice } from "../enums/InputDevice.js";
+import { InputDevice } from "../enums/InputDevice.js";
 import { KeyCode } from "../enums/KeyCode.js";
 import { PointerButton } from "../enums/PointerButton.js";
 import { getWheelRotation } from "../enums/WheelRotation.js";
@@ -11,9 +11,18 @@ import { RegisteredBinding } from "../settings/bindings/RegisteredBinding.js";
 import { InputSettings } from "../settings/InputSettings.js";
 import { Disposable } from "./Disposable.js";
 import { InputManagerEventMap } from "./InputManagerEventMap.js";
+import { InputSource } from "./InputSource.js";
 import { InputState } from "./InputState.js";
+import { PhysicalInput } from "./PhysicalInput.js";
 import { PointerGestures } from "./PointerGestures.js";
 import { PointerLock } from "./PointerLock.js";
+import { SourceInput } from "./SourceInput.js";
+
+/**
+ * The source ID for mouse button events, which have no pointer ID.
+ */
+
+const mouseSource = -1;
 
 /**
  * InputManager options.
@@ -38,7 +47,7 @@ export interface InputManagerOptions {
 }
 
 /**
- * Matches keyboard and pointer inputs against configured bindings and emits action and movement events.
+ * Matches keyboard, pointer, and input source controls against bindings and emits action and movement events.
  *
  * @see {@link InputManagerEventMap}
  * @group Core
@@ -211,7 +220,7 @@ export class InputManager extends EventTarget<InputManagerEventMap> implements D
 	}
 
 	/**
-	 * Determines whether the input listeners are currently enabled.
+	 * Determines whether DOM and input source transitions can trigger actions.
 	 */
 
 	get enabled(): boolean {
@@ -253,6 +262,79 @@ export class InputManager extends EventTarget<InputManagerEventMap> implements D
 	get pointerLocked(): boolean {
 
 		return this.pointerLock.locked;
+
+	}
+
+	/**
+	 * Creates a handle for a digital input device. Sources with the same namespace can report the same controls.
+	 * Bindings refer to a control by combining the namespace and name with a colon.
+	 * A source can continue reporting its physical state while the manager is disabled.
+	 *
+	 * @param namespace - A nonempty name without colons.
+	 * @return The handle used to report the device's input and disconnection.
+	 * @throws {TypeError} If the namespace is empty or contains a colon.
+	 */
+
+	addInputSource(namespace: string): InputSource {
+
+		return InputSource.create(this, namespace);
+
+	}
+
+	/**
+	 * Handles a source control's physical press while the manager is enabled.
+	 *
+	 * @param input - The namespaced control.
+	 * @param timeStamp - The press time in milliseconds.
+	 * @param source - The source's runtime identity.
+	 * @internal
+	 */
+
+	pressSourceInput(input: SourceInput, timeStamp: number, source: symbol): void {
+
+		if(this.enabled) {
+
+			this.pressInput(input, timeStamp, source);
+
+		}
+
+	}
+
+	/**
+	 * Handles a source control's physical release while the manager is enabled.
+	 *
+	 * @param input - The namespaced control.
+	 * @param source - The source's runtime identity.
+	 * @internal
+	 */
+
+	releaseSourceInput(input: SourceInput, source: symbol): void {
+
+		if(this.enabled) {
+
+			this.releaseInput(input, source);
+
+		}
+
+	}
+
+	/**
+	 * Clears an input source and reconciles any remaining held actions.
+	 *
+	 * @param source - The source's runtime identity.
+	 * @param prefix - Its namespace with the separating colon.
+	 * @param held - The controls that were held when the source was cleared.
+	 * @internal
+	 */
+
+	resetSourceInputs(source: symbol, prefix: string, held: ReadonlySet<SourceInput>): void {
+
+		if(this.inputState.resetSource(source, prefix, held)) {
+
+			++this.revision;
+			this.reconcileActions();
+
+		}
 
 	}
 
@@ -388,7 +470,7 @@ export class InputManager extends EventTarget<InputManagerEventMap> implements D
 	 * @return Whether an action changed or the pressed input matched a binding.
 	 */
 
-	private reconcileActions(input?: KeyCode | PointerButton): boolean {
+	private reconcileActions(input?: PhysicalInput): boolean {
 
 		const reconciliation = ++this.reconciliation;
 		const matches = this.heldMatches;
@@ -454,19 +536,19 @@ export class InputManager extends EventTarget<InputManagerEventMap> implements D
 	/**
 	 * Reconciles held actions and evaluates one-shot triggers for a fresh press.
 	 *
-	 * @param device - The device that reported the press.
-	 * @param input - The pressed key or button.
-	 * @param event - The native press event.
-	 * @param pointerId - The source pointer for touch or pen presses.
+	 * @param input - The pressed control.
+	 * @param timeStamp - The press time in milliseconds.
+	 * @param source - The pointer ID or device token, if applicable.
+	 * @param preventDefault - Suppresses the native action when a DOM press matches.
 	 */
 
-	private onPress(device: InputDevice.KEY | PointerDevice, input: KeyCode | PointerButton,
-		event: KeyboardEvent | MouseEvent, pointerId?: number): void {
+	private pressInput(input: PhysicalInput, timeStamp: number, source?: number | symbol,
+		preventDefault?: () => void): void {
 
-		const pressed = this.inputState.press(device, input, pointerId);
+		const pressed = this.inputState.press(input, source);
 
 		// A second contact can change gesture matches while the logical button stays held.
-		if(!pressed && pointerId === undefined) {
+		if(!pressed && (typeof source !== "number" || source === mouseSource)) {
 
 			return;
 
@@ -478,14 +560,18 @@ export class InputManager extends EventTarget<InputManagerEventMap> implements D
 
 		if(pressed) {
 
-			this.inputState.advanceSequences(bindings.sequenceBindings, input, event.timeStamp);
+			this.inputState.advanceSequences(bindings.sequenceBindings, input, timeStamp);
 			trigger = bindings.matchPress(input, this.inputState);
 
 		}
 
 		if(this.reconcileActions(input) || trigger !== undefined) {
 
-			event.preventDefault();
+			if(preventDefault !== undefined) {
+
+				preventDefault();
+
+			}
 
 		}
 
@@ -500,15 +586,14 @@ export class InputManager extends EventTarget<InputManagerEventMap> implements D
 	/**
 	 * Releases a pointer button and reconciles the remaining held actions.
 	 *
-	 * @param device - The device that released the button.
 	 * @param button - The released pointer button.
 	 * @param pointerId - The source pointer for touch or pen releases.
 	 * @internal
 	 */
 
-	releasePointerButton(device: PointerDevice, button: PointerButton, pointerId?: number): void {
+	releasePointerButton(button: PointerButton, pointerId?: number): void {
 
-		if(this.inputState.release(device, button, pointerId) || pointerId !== undefined) {
+		if(this.inputState.release(button, pointerId ?? mouseSource) || pointerId !== undefined) {
 
 			this.reconcileActions();
 
@@ -563,7 +648,7 @@ export class InputManager extends EventTarget<InputManagerEventMap> implements D
 		}
 
 		this.pointerLock.press(button, this.settings.pointer.getLockBehavior(button));
-		this.onPress(InputDevice.MOUSE, button, event);
+		this.pressInput(button, event.timeStamp, mouseSource, () => event.preventDefault());
 
 	}
 
@@ -579,7 +664,7 @@ export class InputManager extends EventTarget<InputManagerEventMap> implements D
 
 		if(this.pointerLock.release(button)) {
 
-			this.releasePointerButton(InputDevice.MOUSE, button);
+			this.releasePointerButton(button);
 
 		}
 
@@ -616,7 +701,7 @@ export class InputManager extends EventTarget<InputManagerEventMap> implements D
 
 			}
 
-			this.onPress(device, button, event, event.pointerId);
+			this.pressInput(button, event.timeStamp, event.pointerId);
 
 		}
 
@@ -635,7 +720,7 @@ export class InputManager extends EventTarget<InputManagerEventMap> implements D
 		if(press !== undefined && press.device !== InputDevice.MOUSE) {
 
 			const revision = this.revision;
-			this.releasePointerButton(press.device, press.button, event.pointerId);
+			this.releasePointerButton(press.button, event.pointerId);
 
 			if(revision === this.revision) {
 
@@ -791,23 +876,35 @@ export class InputManager extends EventTarget<InputManagerEventMap> implements D
 
 		if(!event.repeat) {
 
-			this.onPress(InputDevice.KEY, event.code as KeyCode, event);
+			this.pressInput(event.code as KeyCode, event.timeStamp, undefined, () => event.preventDefault());
 
 		}
 
 	}
 
 	/**
-	 * Releases a held key, reconciles held actions, and fires any matching release binding.
+	 * Releases a held key and suppresses its native handling if a release binding fires.
 	 *
 	 * @param event - The native keyboard event.
 	 */
 
 	private onKeyUp(event: KeyboardEvent): void {
 
-		const input = event.code as KeyCode;
+		this.releaseInput(event.code as KeyCode, undefined, () => event.preventDefault());
 
-		if(!this.inputState.release(InputDevice.KEY, input)) {
+	}
+
+	/**
+	 * Releases a key or source control and evaluates one-shot release bindings.
+	 *
+	 * @param input - The released control.
+	 * @param source - The source token, if applicable.
+	 * @param preventDefault - Suppresses the native action when a DOM release triggers a binding.
+	 */
+
+	private releaseInput(input: KeyCode | SourceInput, source?: symbol, preventDefault?: () => void): void {
+
+		if(!this.inputState.release(input, source)) {
 
 			return;
 
@@ -819,7 +916,7 @@ export class InputManager extends EventTarget<InputManagerEventMap> implements D
 
 		if(action !== undefined && revision === this.revision) {
 
-			event.preventDefault();
+			preventDefault?.();
 			this.trigger(action);
 
 		}

@@ -1,15 +1,86 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { InputManager, PointerButton } from "inpt";
+import { InputManager, InputSource, PointerButton } from "inpt";
 import { closeTo } from "../../support/assert.ts";
 import { createPointerLockTarget, point, record, send, touchTap } from "../../support/inputEvents.ts";
 
 describe("InputManager", () => {
 
+	it("matches source controls with keyboard modifiers and keeps shared controls held until the last release", () => {
+
+		const manager = new InputManager();
+		manager.settings.bindings.set([
+			{ action: "pedal", kind: "hold", input: "midi:Pedal" },
+			{ action: "down", kind: "press", input: "midi:Pedal", requires: ["Ctrl"] },
+			{ action: "up", kind: "release", input: "midi:Pedal", requires: ["Ctrl"] }
+		]);
+
+		manager.settings.fromJSON(JSON.stringify(manager.settings));
+
+		const first = manager.addInputSource("midi");
+		const second = manager.addInputSource("midi");
+		const events = record(manager);
+		assert.ok(first instanceof InputSource);
+
+		send(manager, "keydown", { code: "ControlLeft" });
+		const { press } = first;
+		press("Pedal");
+		first.press("Pedal");
+		second.press("Pedal");
+		first.dispose();
+		first.press("Pedal");
+		assert.deepEqual(events, ["activate:pedal", "trigger:down"]);
+
+		second.release("Pedal");
+		assert.deepEqual(events, ["activate:pedal", "trigger:down", "deactivate:pedal", "trigger:up"]);
+
+	});
+
+	it("rearms source controls on physical release and clears their sequence progress on disconnection", () => {
+
+		const manager = new InputManager();
+		manager.settings.bindings.set([
+			{ action: "pedal", kind: "hold", input: "midi:Pedal" },
+			{ action: "up", kind: "release", input: "midi:Pedal" },
+			{ action: "combo", kind: "sequence", inputs: ["midi:Pedal", "KeyA"] }
+		]);
+
+		const source = manager.addInputSource("midi");
+		const events = record(manager);
+
+		source.press("Pedal", 0);
+		manager.enabled = false;
+		source.press("Pedal", 1);
+		manager.enabled = true;
+		source.press("Pedal", 2);
+		source.release("Pedal");
+		assert.deepEqual(events, ["activate:pedal", "deactivate:pedal", "reset"]);
+
+		source.press("Pedal", 3);
+		source.reset();
+		send(manager, "keydown", { code: "KeyA", timeStamp: 4 });
+		send(manager, "keyup", { code: "KeyA" });
+		assert.deepEqual(events.slice(3), ["activate:pedal", "deactivate:pedal"]);
+
+		source.press("Pedal", 5);
+		source.release("Pedal");
+		source.reset();
+		send(manager, "keydown", { code: "KeyA", timeStamp: 6 });
+		send(manager, "keyup", { code: "KeyA" });
+		assert.deepEqual(events.slice(5), ["activate:pedal", "deactivate:pedal", "trigger:up"]);
+
+		source.press("Pedal", 7);
+		source.release("Pedal");
+		send(manager, "keydown", { code: "KeyA", timeStamp: 8 });
+		assert.deepEqual(events.slice(8), ["activate:pedal", "deactivate:pedal", "trigger:up", "trigger:combo"]);
+
+	});
+
 	it("matches ordered holds across unrelated presses and preserves the generic modifier's press order", () => {
 
 		const manager = new InputManager();
 		manager.settings.bindings.bind({ action: "constrain", kind: "orderedHold", inputs: ["Ctrl", "KeyG", "KeyX"] });
+
 		const events = record(manager);
 
 		send(manager, "keydown", { code: "ControlLeft" });

@@ -1,12 +1,12 @@
-import { InputDevice, PointerDevice } from "../enums/InputDevice.js";
 import { KeyCode } from "../enums/KeyCode.js";
 import { getModifierKey, Modifier } from "../enums/Modifier.js";
-import { PointerButton } from "../enums/PointerButton.js";
 import { defaultSequenceGap, SequenceBinding } from "../settings/bindings/SequenceBinding.js";
 import { Input } from "./Input.js";
+import { PhysicalInput } from "./PhysicalInput.js";
 import { PointerMovement } from "./PointerMovement.js";
 import { ReadonlyInputState } from "./ReadonlyInputState.js";
 import { SequenceProgress } from "./SequenceProgress.js";
+import { SourceInput } from "./SourceInput.js";
 
 /**
  * Tracks held inputs and the progress of released-step sequences.
@@ -24,10 +24,10 @@ export class InputState implements ReadonlyInputState {
 	private readonly indices: Map<Input, number>;
 
 	/**
-	 * The pointers holding each button. Touch and pen can hold the same button concurrently.
+	 * The pointers or external sources holding each shared control.
 	 */
 
-	private readonly pointers: Map<PointerButton, Set<number>>;
+	private readonly sources: Map<PhysicalInput, Set<number | symbol>>;
 
 	/**
 	 * The progress of each sequence in the registry.
@@ -60,7 +60,7 @@ export class InputState implements ReadonlyInputState {
 	constructor() {
 
 		this.indices = new Map();
-		this.pointers = new Map();
+		this.sources = new Map();
 		this.sequences = new Map();
 		this.completedSequences = new Set();
 		this.pressIndex = 0;
@@ -96,7 +96,7 @@ export class InputState implements ReadonlyInputState {
 
 	}
 
-	matchesPress(primary: Input, input: KeyCode | PointerButton): boolean {
+	matchesPress(primary: Input, input: PhysicalInput): boolean {
 
 		return primary === input || (
 			getModifierKey(input)?.modifier === primary &&
@@ -105,7 +105,7 @@ export class InputState implements ReadonlyInputState {
 
 	}
 
-	matchesRelease(primary: KeyCode | Modifier, input: KeyCode): boolean {
+	matchesRelease(primary: KeyCode | Modifier | SourceInput, input: KeyCode | SourceInput): boolean {
 
 		return primary === input || (
 			getModifierKey(input)?.modifier === primary &&
@@ -123,27 +123,25 @@ export class InputState implements ReadonlyInputState {
 	/**
 	 * Records a press and returns whether the input was newly held.
 	 *
-	 * @param device - The originating keyboard or pointer device.
-	 * @param input - A physical key or pointer button.
-	 * @param pointerId - The source of a pointer button, when applicable.
+	 * @param input - The physical input.
+	 * @param source - The pointer ID or external source token. Keyboard input omits the source.
 	 * @return Whether the input transitioned to held.
 	 */
 
-	press(device: InputDevice.KEY | PointerDevice, input: KeyCode | PointerButton, pointerId = -1): boolean {
+	press(input: PhysicalInput, source?: number | symbol): boolean {
 
-		if(device !== InputDevice.KEY) {
+		if(source !== undefined) {
 
-			const button = input as PointerButton;
-			let pointers = this.pointers.get(button);
+			let sources = this.sources.get(input);
 
-			if(pointers === undefined) {
+			if(sources === undefined) {
 
-				pointers = new Set();
-				this.pointers.set(button, pointers);
+				sources = new Set();
+				this.sources.set(input, sources);
 
 			}
 
-			pointers.add(pointerId);
+			sources.add(source);
 
 		}
 
@@ -156,7 +154,7 @@ export class InputState implements ReadonlyInputState {
 		const index = ++this.pressIndex;
 		this.indices.set(input, index);
 
-		if(device === InputDevice.KEY) {
+		if(source === undefined) {
 
 			const modifier = getModifierKey(input)?.modifier;
 
@@ -176,38 +174,69 @@ export class InputState implements ReadonlyInputState {
 	/**
 	 * Records a release and returns whether the input is no longer held.
 	 *
-	 * @param device - The originating keyboard or pointer device.
-	 * @param input - A physical key or pointer button.
-	 * @param pointerId - The source of a pointer button, when applicable.
+	 * @param input - The physical input.
+	 * @param source - The pointer ID or external source token. Keyboard input omits the source.
 	 * @return Whether the input transitioned to released.
 	 */
 
-	release(device: InputDevice.KEY | PointerDevice, input: KeyCode | PointerButton, pointerId = -1): boolean {
+	release(input: PhysicalInput, source?: number | symbol): boolean {
 
-		if(device !== InputDevice.KEY) {
+		if(source !== undefined) {
 
-			const button = input as PointerButton;
-			const pointers = this.pointers.get(button);
+			const sources = this.sources.get(input);
 
-			if(pointers === undefined || !pointers.delete(pointerId) || pointers.size > 0) {
+			if(sources === undefined || !sources.delete(source) || sources.size > 0) {
 
 				return false;
 
 			}
 
-			this.pointers.delete(button);
+			this.sources.delete(input);
 
 		}
 
 		const released = this.indices.delete(input);
 
-		if(device === InputDevice.KEY) {
+		if(source === undefined) {
 
 			const modifierKey = getModifierKey(input);
 
 			if(modifierKey !== undefined && !this.indices.has(modifierKey.otherKey)) {
 
 				this.indices.delete(modifierKey.modifier);
+
+			}
+
+		}
+
+		return released;
+
+	}
+
+	/**
+	 * Releases a disconnected source's controls and discards sequences using its namespace.
+	 *
+	 * @param source - The source's runtime identity.
+	 * @param prefix - Its namespace with the separating colon.
+	 * @param held - Controls the source last reported as pressed.
+	 * @return Whether any logical controls were released.
+	 */
+
+	resetSource(source: symbol, prefix: string, held: ReadonlySet<SourceInput>): boolean {
+
+		let released = false;
+
+		for(const input of held) {
+
+			released = this.release(input, source) || released;
+
+		}
+
+		for(const sequence of this.sequences.keys()) {
+
+			if(sequence.inputs.some(input => typeof input === "string" && input.startsWith(prefix))) {
+
+				this.sequences.delete(sequence);
 
 			}
 
@@ -225,7 +254,7 @@ export class InputState implements ReadonlyInputState {
 	 * @param time - The time of the press, in milliseconds.
 	 */
 
-	advanceSequences(sequences: readonly SequenceBinding[], input: KeyCode | PointerButton, time: number): void {
+	advanceSequences(sequences: readonly SequenceBinding[], input: PhysicalInput, time: number): void {
 
 		this.completedSequences.clear();
 
@@ -252,7 +281,7 @@ export class InputState implements ReadonlyInputState {
 	 * @return Whether the sequence just completed.
 	 */
 
-	private advanceSequence(sequence: SequenceBinding, input: KeyCode | PointerButton, time: number): boolean {
+	private advanceSequence(sequence: SequenceBinding, input: PhysicalInput, time: number): boolean {
 
 		const { inputs, maxGap = defaultSequenceGap } = sequence;
 		const progress = this.sequences.get(sequence);
@@ -291,7 +320,7 @@ export class InputState implements ReadonlyInputState {
 	clear(): void {
 
 		this.indices.clear();
-		this.pointers.clear();
+		this.sources.clear();
 		this.sequences.clear();
 		this.completedSequences.clear();
 		this.pressIndex = 0;

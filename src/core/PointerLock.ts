@@ -1,4 +1,3 @@
-import { InputDevice } from "../enums/InputDevice.js";
 import { PointerButton } from "../enums/PointerButton.js";
 import { PointerLockBehavior } from "../enums/PointerLockBehavior.js";
 
@@ -17,11 +16,10 @@ interface PointerLockContext {
 	/**
 	 * Releases a mouse button that remained logically held while the request was pending.
 	 *
-	 * @param device - The mouse device.
 	 * @param button - The button to release.
 	 */
 
-	releasePointerButton(device: InputDevice.MOUSE, button: PointerButton): void;
+	releasePointerButton(button: PointerButton): void;
 
 }
 
@@ -286,7 +284,7 @@ export class PointerLock {
 
 			if(!this.mouseButtons.has(button)) {
 
-				this.context.releasePointerButton(InputDevice.MOUSE, button);
+				this.context.releasePointerButton(button);
 
 			}
 
