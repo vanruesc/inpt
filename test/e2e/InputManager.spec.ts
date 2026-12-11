@@ -1,7 +1,7 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "@playwright/test";
 import type { Binding } from "inpt";
-import { PointerButton, WheelRotation } from "inpt";
+import { PointerButton } from "inpt";
 
 /**
  * Configures the fixture and clears the reset emitted by the binding change.
@@ -106,6 +106,116 @@ test("polls one standard gamepad, rearms after reset, and clears disconnected bu
 
 });
 
+test("shares one gamepad snapshot per tick and keeps players independent", async({ page }) => {
+
+	await setBindings(page, [
+		{ action: "p1-jump", kind: "hold", input: "p1:South" },
+		{ action: "p2-jump", kind: "hold", input: "p2:South" },
+		{ action: "p1-jump-up", kind: "release", input: "p1:South" },
+		{ action: "p2-jump-up", kind: "release", input: "p2:South" }
+	]);
+
+	const result = await page.evaluate(() => {
+
+		const { manager, GamepadSource, events } = window.inputFixture;
+		const p1 = new GamepadSource(manager, { index: 2, namespace: "p1" });
+		const p2 = new GamepadSource(manager, { index: 0, namespace: "p2" });
+		const players = [p1, p2];
+
+		/**
+		 * Creates a standard gamepad sample. Both controllers report the same model ID.
+		 */
+
+		const pad = (index: number, pressed: boolean) => ({
+			index,
+			id: "Test controller",
+			mapping: "standard",
+			connected: true,
+			buttons: [{ pressed }]
+		});
+
+		const pads: (ReturnType<typeof pad> | null)[] = [pad(0, true), null, pad(2, true)];
+		let reads = 0;
+		Object.defineProperty(navigator, "getGamepads", { value: () => {
+
+			++reads;
+			return pads;
+
+		} });
+
+		const eventsByTick: string[][] = [];
+		const readsByTick: number[] = [];
+
+		/**
+		 * Runs one input tick and captures its action transitions and browser reads.
+		 */
+
+		const tick = () => {
+
+			const previousReads = reads;
+			GamepadSource.updateAll(players, eventsByTick.length);
+			eventsByTick.push(events.splice(0));
+			readsByTick.push(reads - previousReads);
+
+		};
+
+		tick();
+		pads[2] = pad(2, false);
+		tick();
+		pads[0] = pad(0, false);
+		tick();
+
+		pads[0] = pad(0, true);
+		pads[2] = pad(2, true);
+		tick();
+		pads[2] = null;
+		tick();
+		pads[2] = pad(2, true);
+		tick();
+		const indicesBeforeReassignment = [p1.index, p2.index];
+		p1.assign(2);
+		tick();
+		const indicesAfterReassignment = [p1.index, p2.index];
+
+		// Reuse the slot between ticks with a replacement that reports the same ID.
+		window.dispatchEvent(Object.assign(new Event("gamepaddisconnected"), { gamepad: pads[2] }));
+		const disconnectEvents = events.splice(0);
+		pads[2] = pad(2, true);
+		tick();
+		pads[0] = pad(0, false);
+		tick();
+		const finalIndices = [p1.index, p2.index];
+
+		return {
+			eventsByTick,
+			readsByTick,
+			indicesBeforeReassignment,
+			indicesAfterReassignment,
+			disconnectEvents,
+			finalIndices
+		};
+
+	});
+
+	expect(result.readsByTick).toEqual(Array<number>(9).fill(1));
+	expect(result.eventsByTick).toEqual([
+		["activate:p1-jump", "activate:p2-jump"],
+		["deactivate:p1-jump", "trigger:p1-jump-up"],
+		["deactivate:p2-jump", "trigger:p2-jump-up"],
+		["activate:p1-jump", "activate:p2-jump"],
+		["deactivate:p1-jump"],
+		[],
+		["activate:p1-jump"],
+		[],
+		["deactivate:p2-jump", "trigger:p2-jump-up"]
+	]);
+	expect(result.indicesBeforeReassignment).toEqual([null, 0]);
+	expect(result.indicesAfterReassignment).toEqual([2, 0]);
+	expect(result.disconnectEvents).toEqual(["deactivate:p1-jump"]);
+	expect(result.finalIndices).toEqual([null, 0]);
+
+});
+
 test("switches drag actions with either Ctrl key and tracks movement outside the surface", async({ page }) => {
 
 	await setBindings(page, [
@@ -167,11 +277,11 @@ test("consumes only a fresh shortcut press with its modifier held", async({ page
 
 });
 
-test("consumes matching wheel input and gives vertical deltas precedence", async({ page }) => {
+test("matches both wheel axes and consumes the event when either matches", async({ page }) => {
 
 	await setBindings(page, [
-		{ action: "zoom", kind: "wheel", rotation: WheelRotation.NEGATIVE_Y },
-		{ action: "horizontal", kind: "wheel", rotation: WheelRotation.POSITIVE_X }
+		{ action: "zoom", kind: "wheel", rotation: "up" },
+		{ action: "horizontal", kind: "wheel", rotation: "right" }
 	]);
 
 	await page.mouse.move(40, 40);
@@ -179,8 +289,19 @@ test("consumes matching wheel input and gives vertical deltas precedence", async
 	await expect.poll(() => page.evaluate(() => window.inputFixture.wheelPrevented)).toEqual([true]);
 
 	await page.mouse.wheel(20, 10);
-	await expect.poll(() => page.evaluate(() => window.inputFixture.wheelPrevented)).toEqual([true, false]);
-	expect(await page.evaluate(() => window.inputFixture.events)).toEqual(["trigger:zoom"]);
+	await expect.poll(() => page.evaluate(() => window.inputFixture.wheelPrevented)).toEqual([true, true]);
+
+	await page.mouse.wheel(20, -10);
+	await expect.poll(() => page.evaluate(() => window.inputFixture.wheelPrevented)).toEqual([true, true, true]);
+
+	await page.mouse.wheel(-20, 10);
+	await expect.poll(() => page.evaluate(() => window.inputFixture.wheelPrevented)).toEqual([true, true, true, false]);
+	expect(await page.evaluate(() => window.inputFixture.events)).toEqual([
+		"trigger:zoom",
+		"trigger:horizontal",
+		"trigger:zoom",
+		"trigger:horizontal"
+	]);
 
 });
 

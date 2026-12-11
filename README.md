@@ -82,6 +82,23 @@ bindings.bind({ action: "jump", kind: "press", input: "gamepad:South" });
 gamepad.update();
 ```
 
+For two players sharing a manager, give each controller a player namespace and each held action a distinct name.
+
+```js
+// Assign indices for two connected controllers.
+const p1 = new GamepadSource(manager, { index: 0, namespace: "p1" });
+const p2 = new GamepadSource(manager, { index: 1, namespace: "p2" });
+bindings.bind({ action: "p1-jump", kind: "hold", input: "p1:South" });
+bindings.bind({ action: "p2-jump", kind: "hold", input: "p2:South" });
+
+// Run once per input tick.
+GamepadSource.updateAll([p1, p2]);
+```
+
+Use `index: null` if a player starts without a controller. After a disconnect, that player stays unassigned until the app
+calls `p1.assign(index)` with a connected controller's current browser index. Save the player namespaces and bindings
+separately from those runtime indices.
+
 For a custom device, call `manager.addInputSource("foo")` and report transitions with `source.press("Bar")` and
 `source.release("Bar")`. Use `foo:Bar` in bindings.
 
