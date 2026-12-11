@@ -1,11 +1,12 @@
-import { Input } from "../../core/Input.js";
 import { WheelRotation } from "../../core/enums/WheelRotation.js";
+import { Input } from "../../core/Input.js";
 import { BindingBase } from "./BindingBase.js";
 import { RegisteredBinding } from "./RegisteredBinding.js";
 
 /**
  * Triggers when the wheel scrolls in the configured direction.
- * On diagonal scrolls, a nonzero vertical delta takes precedence.
+ * Diagonal scrolls match the vertical and horizontal directions independently, in that order.
+ * If both directions match the same action, it fires once. A match consumes the entire wheel event.
  *
  * @group Settings
  */
@@ -13,7 +14,7 @@ import { RegisteredBinding } from "./RegisteredBinding.js";
 export interface WheelBinding extends BindingBase<"wheel"> {
 
 	/**
-	 * The direction of the wheel rotation.
+	 * The scroll direction. Registration and JSON loading reject values outside these four directions.
 	 */
 
 	readonly rotation: WheelRotation;
@@ -38,13 +39,20 @@ export class RegisteredWheelBinding extends RegisteredBinding {
 	 * Prepares a wheel declaration for matching.
 	 *
 	 * @param binding - The wheel declaration.
+	 * @throws {TypeError} If the scroll direction is invalid.
 	 */
 
 	constructor(binding: WheelBinding) {
 
 		const { action, kind, rotation, priority } = binding;
-		const requires = RegisteredBinding.normalizeRequirements(binding.requires);
 
+		if(rotation !== "up" && rotation !== "down" && rotation !== "left" && rotation !== "right") {
+
+			throw new TypeError("Invalid wheel rotation");
+
+		}
+
+		const requires = RegisteredBinding.normalizeRequirements(binding.requires);
 		super({ action, kind, rotation, requires, priority });
 
 	}

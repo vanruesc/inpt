@@ -6,6 +6,38 @@ import { createPointerLockTarget, point, record, send, touchTap } from "../../su
 
 describe("InputManager", () => {
 
+	it("fires a shared wheel action once when both axes match", () => {
+
+		const manager = new InputManager();
+		manager.settings.bindings.set([
+			{ action: "pan", kind: "wheel", rotation: "down" },
+			{ action: "pan", kind: "wheel", rotation: "left" }
+		]);
+
+		const events = record(manager);
+
+		assert.equal(send(manager, "wheel", { deltaX: 0, deltaY: 0 }).defaultPrevented, false);
+		assert.equal(send(manager, "wheel", { deltaX: -10, deltaY: 20 }).defaultPrevented, true);
+		assert.deepEqual(events, ["trigger:pan"]);
+
+	});
+
+	it("discards a pending horizontal wheel action if the vertical action changes bindings", () => {
+
+		const manager = new InputManager();
+		manager.settings.bindings.set([
+			{ action: "zoom", kind: "wheel", rotation: "up" },
+			{ action: "pan", kind: "wheel", rotation: "right" }
+		]);
+
+		const events = record(manager);
+		manager.addEventListener("trigger", () => manager.settings.bindings.clear());
+
+		assert.equal(send(manager, "wheel", { deltaX: 10, deltaY: -10 }).defaultPrevented, true);
+		assert.deepEqual(events, ["trigger:zoom", "reset"]);
+
+	});
+
 	it("matches source controls with keyboard modifiers and keeps shared controls held until the last release", () => {
 
 		const manager = new InputManager();

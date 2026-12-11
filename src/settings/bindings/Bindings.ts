@@ -351,7 +351,7 @@ export class Bindings extends EventTarget<SettingsEventMap> {
 	}
 
 	/**
-	 * Matches a wheel trigger.
+	 * Matches a wheel trigger for one scroll direction.
 	 *
 	 * @param rotation - The direction of the wheel rotation.
 	 * @param state - The current input state.
@@ -508,6 +508,7 @@ export class Bindings extends EventTarget<SettingsEventMap> {
 	 *
 	 * @param json - The serialized bindings.
 	 * @return This instance.
+	 * @throws {TypeError} If a binding kind or wheel rotation is invalid.
 	 */
 
 	fromJSON(json: string | BindingsJSON): this {

@@ -121,6 +121,7 @@ export class InputSettings extends EventTarget<SettingsEventMap> {
 	 * @param json - The serialized settings.
 	 * @return This instance.
 	 * @throws {RangeError} If the settings version is unsupported.
+	 * @throws {TypeError} If a binding kind or wheel rotation is invalid.
 	 */
 
 	fromJSON(json: string | InputSettingsJSON): this {

@@ -87,4 +87,20 @@ describe("Bindings", () => {
 
 	});
 
+	it("rejects legacy wheel rotations without replacing current bindings or defaults", () => {
+
+		const bindings = new Bindings().bind({ action: "pan", kind: "wheel", rotation: "left" });
+		bindings.useCurrentBindingsAsDefault();
+
+		const before = bindings.toJSON();
+		const json = JSON.stringify({
+			current: [],
+			defaults: [{ action: "old", kind: "wheel", rotation: "-x" }]
+		});
+
+		assert.throws(() => bindings.fromJSON(json), { name: "TypeError", message: "Invalid wheel rotation" });
+		assert.deepEqual(bindings.toJSON(), before);
+
+	});
+
 });

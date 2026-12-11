@@ -8,7 +8,6 @@ import { InputSettings } from "../settings/InputSettings.js";
 import { Disposable } from "./Disposable.js";
 import { KeyCode } from "./enums/KeyCode.js";
 import { PointerButton } from "./enums/PointerButton.js";
-import { getWheelRotation } from "./enums/WheelRotation.js";
 import { InputManagerEventMap } from "./InputManagerEventMap.js";
 import { InputSource } from "./InputSource.js";
 import { InputState } from "./InputState.js";
@@ -839,27 +838,37 @@ export class InputManager extends EventTarget<InputManagerEventMap> implements D
 	}
 
 	/**
-	 * Fires a one-shot wheel action if the rotation is bound.
+	 * Fires the distinct actions matched by both axes of a wheel event.
 	 *
 	 * @param event - The native wheel event.
 	 */
 
 	private onWheel(event: WheelEvent): void {
 
-		const rotation = getWheelRotation(event);
+		const { deltaX, deltaY } = event;
+		const bindings = this.settings.bindings;
+		const vertical = deltaY === 0 ? undefined : bindings.matchWheel(deltaY < 0 ? "up" : "down", this.inputState);
+		const horizontal = deltaX === 0 ? undefined : bindings.matchWheel(deltaX < 0 ? "left" : "right", this.inputState);
 
-		if(rotation === undefined) {
+		if(vertical === undefined && horizontal === undefined) {
 
 			return;
 
 		}
 
-		const action = this.settings.bindings.matchWheel(rotation, this.inputState);
+		event.preventDefault();
+		const revision = this.revision;
 
-		if(action !== undefined) {
+		if(vertical !== undefined) {
 
-			event.preventDefault();
-			this.trigger(action);
+			this.trigger(vertical);
+
+		}
+
+		// A trigger listener can reset the manager or replace its bindings during dispatch.
+		if(horizontal !== undefined && horizontal !== vertical && revision === this.revision) {
+
+			this.trigger(horizontal);
 
 		}
 

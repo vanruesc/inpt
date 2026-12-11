@@ -1,5 +1,5 @@
 import { PointerButton } from "../core/enums/PointerButton.js";
-import { PointerLockBehavior } from "../settings/PointerLockBehavior.js";
+import { PointerLockBehavior } from "./PointerLockBehavior.js";
 
 /**
  * Serialized pointer settings.

@@ -1,6 +1,6 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { InputManager, InputSettings, PointerButton, WheelRotation } from "inpt";
+import { InputManager, InputSettings, PointerButton } from "inpt";
 
 describe("InputSettings", () => {
 
@@ -23,7 +23,7 @@ describe("InputSettings", () => {
 			{ action: "save", kind: "press", input: "KeyS", requires: ["Ctrl"] },
 			{ action: "confirm", kind: "release", input: "Enter" },
 			{ action: "repeat", kind: "sequence", inputs: ["KeyG", "KeyG"], maxGap: 800 },
-			{ action: "zoom", kind: "wheel", rotation: WheelRotation.NEGATIVE_Y },
+			{ action: "zoom", kind: "wheel", rotation: "up" },
 			{ action: "select", kind: "click", exclusive: true },
 			{ action: "open", kind: "tap", pointers: 3, count: 2 }
 		]);
