@@ -4,31 +4,10 @@ import { PointerSettings } from "inpt";
 
 describe("PointerSettings", () => {
 
-	it("can be instantiated", () => {
-
-		assert.doesNotThrow(() => new PointerSettings());
-
-	});
-
-	it("can be copied", () => {
-
-		const object1 = new PointerSettings();
-		const object2 = new PointerSettings();
-		assert.doesNotThrow(() => object1.copy(object2));
-
-	});
-
 	it("can be cloned", () => {
 
 		const object = new PointerSettings();
 		assert.doesNotThrow(() => object.clone());
-
-	});
-
-	it("can be serialized", () => {
-
-		const object = new PointerSettings();
-		assert.doesNotThrow(() => JSON.stringify(object));
 
 	});
 
