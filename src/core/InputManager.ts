@@ -1,7 +1,4 @@
 import { Event, EventTarget } from "synthetic-event";
-import { KeyCode } from "../enums/KeyCode.js";
-import { PointerButton } from "../enums/PointerButton.js";
-import { getWheelRotation } from "../enums/WheelRotation.js";
 import { MovementEvent } from "../events/MovementEvent.js";
 import { RotateEvent } from "../events/RotateEvent.js";
 import { ScaleEvent } from "../events/ScaleEvent.js";
@@ -9,6 +6,9 @@ import { BindingPrimary } from "../settings/bindings/BindingPrimary.js";
 import { RegisteredBinding } from "../settings/bindings/RegisteredBinding.js";
 import { InputSettings } from "../settings/InputSettings.js";
 import { Disposable } from "./Disposable.js";
+import { KeyCode } from "./enums/KeyCode.js";
+import { PointerButton } from "./enums/PointerButton.js";
+import { getWheelRotation } from "./enums/WheelRotation.js";
 import { InputManagerEventMap } from "./InputManagerEventMap.js";
 import { InputSource } from "./InputSource.js";
 import { InputState } from "./InputState.js";

@@ -1,11 +1,11 @@
-import { GestureChannel } from "../enums/GestureChannel.js";
-import { PointerButton } from "../enums/PointerButton.js";
-import { TapGroupType } from "../enums/TapGroupType.js";
 import { InputSettings } from "../settings/InputSettings.js";
 import { distance } from "./ClientPosition.js";
+import { PointerButton } from "./enums/PointerButton.js";
+import { GestureChannel } from "./GestureChannel.js";
 import { PendingGesture } from "./PendingGesture.js";
 import { ReadonlyInputState } from "./ReadonlyInputState.js";
 import { TapGroup } from "./TapGroup.js";
+import { TapGroupType } from "./TapGroupType.js";
 import { TapSeries } from "./TapSeries.js";
 
 /**

@@ -1,4 +1,4 @@
-import { TapGroupType } from "../enums/TapGroupType.js";
+import { TapGroupType } from "./TapGroupType.js";
 import { TapSeries } from "./TapSeries.js";
 
 /**

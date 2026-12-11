@@ -1,7 +1,7 @@
 import { Input } from "../../core/Input.js";
 import { SourceInput } from "../../core/SourceInput.js";
-import { KeyCode } from "../../enums/KeyCode.js";
-import { Modifier } from "../../enums/Modifier.js";
+import { KeyCode } from "../../core/enums/KeyCode.js";
+import { Modifier } from "../../core/enums/Modifier.js";
 import { BindingBase } from "./BindingBase.js";
 import { RegisteredBinding } from "./RegisteredBinding.js";
 

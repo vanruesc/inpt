@@ -1,6 +1,6 @@
-import { KeyCode } from "../enums/KeyCode.js";
-import { Modifier } from "../enums/Modifier.js";
 import { SequenceBinding } from "../settings/bindings/SequenceBinding.js";
+import { KeyCode } from "./enums/KeyCode.js";
+import { Modifier } from "./enums/Modifier.js";
 import { Input } from "./Input.js";
 import { PhysicalInput } from "./PhysicalInput.js";
 import { SourceInput } from "./SourceInput.js";

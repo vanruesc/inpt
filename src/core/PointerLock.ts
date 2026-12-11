@@ -1,5 +1,5 @@
-import { PointerButton } from "../enums/PointerButton.js";
-import { PointerLockBehavior } from "../enums/PointerLockBehavior.js";
+import { PointerButton } from "./enums/PointerButton.js";
+import { PointerLockBehavior } from "../settings/PointerLockBehavior.js";
 
 /**
  * Provides the current input target and releases mouse buttons after failed lock requests.

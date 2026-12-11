@@ -1,6 +1,6 @@
-import { KeyCode } from "../enums/KeyCode.js";
-import { Modifier } from "../enums/Modifier.js";
-import { PointerButton } from "../enums/PointerButton.js";
+import { KeyCode } from "./enums/KeyCode.js";
+import { Modifier } from "./enums/Modifier.js";
+import { PointerButton } from "./enums/PointerButton.js";
 import { SourceInput } from "./SourceInput.js";
 
 /**

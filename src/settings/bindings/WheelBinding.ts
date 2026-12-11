@@ -1,5 +1,5 @@
 import { Input } from "../../core/Input.js";
-import { WheelRotation } from "../../enums/WheelRotation.js";
+import { WheelRotation } from "../../core/enums/WheelRotation.js";
 import { BindingBase } from "./BindingBase.js";
 import { RegisteredBinding } from "./RegisteredBinding.js";
 

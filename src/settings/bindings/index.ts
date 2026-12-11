@@ -7,6 +7,7 @@ export * from "./BindingPrimary.js";
 export * from "./ClickBinding.js";
 export * from "./ClickMatch.js";
 export * from "./ClickTapBindingBase.js";
+export * from "./ClickTriggerEvent.js";
 export * from "./HoldBinding.js";
 export * from "./OrderedHoldBinding.js";
 export * from "./OrderedInputsBindingBase.js";

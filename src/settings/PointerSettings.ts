@@ -1,6 +1,6 @@
 import { EventTarget } from "synthetic-event";
-import { PointerButton } from "../enums/PointerButton.js";
-import { PointerLockBehavior } from "../enums/PointerLockBehavior.js";
+import { PointerButton } from "../core/enums/PointerButton.js";
+import { PointerLockBehavior } from "../settings/PointerLockBehavior.js";
 import { PointerSettingsJSON } from "./PointerSettingsJSON.js";
 import { SettingsEventMap } from "./SettingsEventMap.js";
 

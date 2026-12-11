@@ -9,7 +9,7 @@
  * If multiple buttons use the same lock, movement is emitted whenever any of those buttons allows it.
  * Both lock modes require the promise-based `requestPointerLock()` API.
  *
- * @group Core
+ * @group Settings
  */
 
 export type PointerLockBehavior = "none" | "lock" | "lock-hold";
