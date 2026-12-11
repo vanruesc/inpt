@@ -24,7 +24,7 @@ npm install inpt
 ## Usage
 
 ```js
-import { InputManager, WheelRotation } from "inpt";
+import { InputManager } from "inpt";
 
 const manager = new InputManager({ domElement: document.querySelector("#container") });
 const bindings = manager.settings.bindings;
@@ -45,7 +45,7 @@ bindings.bind({ action: "myAction", kind: "orderedHold", inputs: ["Shift", "KeyB
 bindings.bind({ action: "myAction", kind: "sequence", inputs: ["KeyG", "KeyH"] });
 
 // Scroll down.
-bindings.bind({ action: "myAction", kind: "wheel", rotation: WheelRotation.POSITIVE_Y });
+bindings.bind({ action: "myAction", kind: "wheel", rotation: "down" });
 
 // Double-click the primary mouse button.
 bindings.bind({ action: "myAction", kind: "click", count: 2 });
