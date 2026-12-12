@@ -44,11 +44,13 @@ describe("InputManager", () => {
 		const button = "gamepad:South";
 		const first = Symbol();
 		const second = Symbol();
+
 		manager.settings.bindings.set([
 			{ action: "jump", kind: "hold", input: button },
 			{ action: "down", kind: "press", input: button, requires: ["Ctrl"] },
 			{ action: "up", kind: "release", input: button, requires: ["Ctrl"] }
 		]);
+
 		manager.settings.fromJSON(JSON.stringify(manager.settings));
 
 		const events = record(manager);
