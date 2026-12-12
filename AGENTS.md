@@ -4,15 +4,26 @@
 
 - Inspect the relevant source code, tests, and documentation before making changes. Follow nearby conventions.
   Keep changes focused and avoid unrelated refactoring.
-- Add JSDoc to new classes, class members, and functions, including private members and file-local helpers. Match the
-  surrounding style and explain parameters, return values, and assumptions where they need clarification.
 - Do not edit `package.json` unless the user explicitly asks for it.
+
+## Code style
+
+- Favor simple APIs and readable types. Use named interfaces for contracts and simple unions or generics where they
+  clarify the API. Avoid `Pick` for collaborator contracts and complex mapped or conditional types.
+- Use classes for stateful behavior and plain objects for data such as options and event payloads. Reuse existing
+  classes and hierarchies where they fit. Add a layer only when it has a distinct responsibility.
+- Use `null` for intentionally empty or cleared state. Avoid assigning `undefined` explicitly.
+- Use enums for fixed sets of values, such as gamepad buttons.
+- Prefer direct method calls. When callbacks would only bind methods to an object, pass the object using a named
+  interface. Avoid unnecessary callback allocation in hot paths.
 
 ## Documentation
 
 - Keep `README.md` short and aimed at first-time users.
+- Add concise JSDoc to new classes, class members, and functions, including private members and file-local helpers.
+  Explain parameters, return values, and assumptions where they need clarification.
 - Document public API behavior, defaults, and edge cases in JSDoc on the relevant exported type or member. Explain
-  implementation decisions and invariants in source comments near the code they describe.
+  implementation decisions and invariants in nearby source comments. Refer to enums for member lists.
 
 ## Exports and internal APIs
 
@@ -23,6 +34,7 @@
 
 ## Verification
 
+- Reuse existing tests where they cover the change. Add focused cases for affected behavior that lacks coverage.
 - Prefer using the project's `pnpm` scripts.
   `pnpm run lint` checks the workspace without modifying files. Use `pnpm run format` when ESLint fixes are needed.
 - Run `pnpm test` for full verification. For a localized change, a focused run such as
