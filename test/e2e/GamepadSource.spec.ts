@@ -1,0 +1,287 @@
+import { expect, test } from "./inputManagerFixture.ts";
+
+test("polls one standard gamepad, rearms after reset, and clears disconnected buttons", async({ page }) => {
+
+	const events = await page.evaluate(() => {
+
+		const { GamepadSource, InputManager, record } = window.inputFixture;
+		const gamepad = new GamepadSource();
+
+		const manager = new InputManager({ sources: [gamepad] });
+		manager.settings.bindings.set([
+			{ action: "held", kind: "hold", input: "gamepad:South" },
+			{ action: "down", kind: "press", input: "gamepad:South" },
+			{ action: "up", kind: "release", input: "gamepad:South" }
+		]);
+
+		const events = record(manager);
+
+		/**
+		 * Creates a snapshot with the standard mapping's south button at index zero.
+		 */
+
+		const pad = (index: number, mapping: string, pressed: boolean) => ({
+			index,
+			id: String(index),
+			mapping,
+			connected: true,
+			buttons: [{ pressed }]
+		});
+
+		const pads: (ReturnType<typeof pad> | null)[] = [
+			pad(0, "", true),
+			pad(1, "standard", false),
+			pad(2, "standard", true)
+		];
+
+		Object.defineProperty(navigator, "getGamepads", { value: () => pads });
+
+		gamepad.update(0);
+		pads[1] = pad(1, "standard", true);
+		gamepad.update(1);
+		gamepad.update(2);
+		manager.enabled = false;
+		manager.enabled = true;
+		gamepad.update(3);
+		pads[1] = pad(1, "standard", false);
+		gamepad.update(4);
+		pads[1] = pad(1, "standard", true);
+		gamepad.update(5);
+
+		pads[1] = null;
+		pads[2] = pad(2, "standard", false);
+		gamepad.update(6);
+		pads[2] = pad(2, "standard", true);
+		gamepad.update(7);
+		pads[2] = pad(2, "standard", false);
+		gamepad.update(8);
+		pads[2] = pad(2, "standard", true);
+		gamepad.update(9);
+		gamepad.dispose();
+		gamepad.update(10);
+
+		return events;
+
+	});
+
+	expect(events).toEqual([
+		"activate:held",
+		"trigger:down",
+		"deactivate:held",
+		"reset",
+		"activate:held",
+		"trigger:down",
+		"deactivate:held",
+		"activate:held",
+		"trigger:down",
+		"deactivate:held",
+		"trigger:up",
+		"activate:held",
+		"trigger:down",
+		"deactivate:held"
+	]);
+
+});
+
+test("pauses gamepad input while hidden and requires fresh presses on return", async({ page }) => {
+
+	const result = await page.evaluate(() => {
+
+		const { GamepadSource, InputManager, record } = window.inputFixture;
+		const gamepad = new GamepadSource({ index: 0 });
+		const manager = new InputManager({ sources: [gamepad] });
+		manager.settings.bindings.set([
+			{ action: "move", kind: "hold", input: "gamepad:South" },
+			{ action: "stop", kind: "release", input: "gamepad:South" },
+			{ action: "jump", kind: "press", input: "gamepad:East" }
+		]);
+
+		const events = record(manager);
+		const buttons = [{ pressed: true }, { pressed: false }];
+		const pad = { index: 0, id: "Test", mapping: "standard", connected: true, buttons };
+		let reads = 0;
+		Object.defineProperty(navigator, "getGamepads", { value: () => {
+
+			++reads;
+			return [pad];
+
+		} });
+
+		/**
+		 * Simulates the page visibility transition in the test document.
+		 *
+		 * @param hidden - Whether the page is hidden.
+		 */
+
+		function setHidden(hidden: boolean): void {
+
+			Object.defineProperty(document, "hidden", { configurable: true, value: hidden });
+			document.dispatchEvent(new Event("visibilitychange"));
+
+		}
+
+		gamepad.update(0);
+		setHidden(true);
+		const onHide = events.splice(0);
+
+		// The app skips all hidden ticks. East is already down when it resumes polling.
+		buttons[1].pressed = true;
+		setHidden(false);
+		GamepadSource.updateAll([gamepad], 1);
+		gamepad.update(2);
+		buttons[0].pressed = false;
+		buttons[1].pressed = false;
+		gamepad.update(3);
+		const onResume = events.splice(0);
+
+		buttons[0].pressed = true;
+		buttons[1].pressed = true;
+		gamepad.update(4);
+		const onPress = events.splice(0);
+
+		setHidden(true);
+		const readsBefore = reads;
+		gamepad.update(5);
+		GamepadSource.updateAll([gamepad], 6);
+		window.dispatchEvent(Object.assign(new Event("gamepaddisconnected"), { gamepad: pad }));
+
+		return { onHide, onResume, onPress, hiddenReads: reads - readsBefore, index: gamepad.index };
+
+	});
+
+	expect(result).toEqual({
+		onHide: ["activate:move", "deactivate:move", "reset"],
+		onResume: [],
+		onPress: ["activate:move", "trigger:jump"],
+		hiddenReads: 0,
+		index: null
+	});
+
+});
+
+test("shares one gamepad snapshot per tick and keeps players independent", async({ page }) => {
+
+	const result = await page.evaluate(() => {
+
+		const { GamepadSource, InputManager, record } = window.inputFixture;
+		const p1 = new GamepadSource({ index: 2, namespace: "p1" });
+		const p2 = new GamepadSource({ index: 0, namespace: "p2" });
+		const players = [p1, p2];
+
+		const manager = new InputManager({ sources: players });
+		manager.settings.bindings.set([
+			{ action: "p1-jump", kind: "hold", input: "p1:South" },
+			{ action: "p2-jump", kind: "hold", input: "p2:South" },
+			{ action: "p1-jump-up", kind: "release", input: "p1:South" },
+			{ action: "p2-jump-up", kind: "release", input: "p2:South" }
+		]);
+
+		const events = record(manager);
+
+		/**
+		 * Creates a standard gamepad sample. Both controllers report the same model ID.
+		 */
+
+		const pad = (index: number, pressed: boolean) => ({
+			index,
+			id: "Test controller",
+			mapping: "standard",
+			connected: true,
+			buttons: [{ pressed }]
+		});
+
+		const pads: (ReturnType<typeof pad> | null)[] = [pad(0, true), null, pad(2, true)];
+		let reads = 0;
+		Object.defineProperty(navigator, "getGamepads", { value: () => {
+
+			++reads;
+			return pads;
+
+		} });
+
+		const eventsByTick: string[][] = [];
+		const readsByTick: number[] = [];
+
+		/**
+		 * Runs one input tick and captures its action transitions and browser reads.
+		 */
+
+		const tick = () => {
+
+			const previousReads = reads;
+			GamepadSource.updateAll(players, eventsByTick.length);
+			eventsByTick.push(events.splice(0));
+			readsByTick.push(reads - previousReads);
+
+		};
+
+		tick();
+		pads[2] = pad(2, false);
+		tick();
+		pads[0] = pad(0, false);
+		tick();
+
+		pads[0] = pad(0, true);
+		pads[2] = pad(2, true);
+		tick();
+		pads[2] = null;
+		tick();
+		pads[2] = pad(2, true);
+		tick();
+		const indicesBeforeReassignment = [p1.index, p2.index];
+		p1.assign(2);
+		tick();
+		const indicesAfterReassignment = [p1.index, p2.index];
+
+		// Reuse the slot between ticks with a replacement that reports the same ID.
+		window.dispatchEvent(Object.assign(new Event("gamepaddisconnected"), { gamepad: pads[2] }));
+		const disconnectEvents = events.splice(0);
+		pads[2] = pad(2, true);
+		tick();
+		pads[0] = pad(0, false);
+		tick();
+		const finalIndices = [p1.index, p2.index];
+
+		pads[0] = pad(0, true);
+		tick();
+		manager.dispose();
+		const readsBeforeDisposeCheck = reads;
+		p2.update();
+		window.dispatchEvent(Object.assign(new Event("gamepaddisconnected"), { gamepad: pads[0] }));
+
+		return {
+			eventsByTick,
+			readsByTick,
+			indicesBeforeReassignment,
+			indicesAfterReassignment,
+			disconnectEvents,
+			finalIndices,
+			disposeEvents: events,
+			readsAfterDispose: reads - readsBeforeDisposeCheck,
+			indexAfterDispose: p2.index
+		};
+
+	});
+
+	expect(result.readsByTick).toEqual(Array<number>(10).fill(1));
+	expect(result.eventsByTick).toEqual([
+		["activate:p1-jump", "activate:p2-jump"],
+		["deactivate:p1-jump", "trigger:p1-jump-up"],
+		["deactivate:p2-jump", "trigger:p2-jump-up"],
+		["activate:p1-jump", "activate:p2-jump"],
+		["deactivate:p1-jump"],
+		[],
+		["activate:p1-jump"],
+		[],
+		["deactivate:p2-jump", "trigger:p2-jump-up"],
+		["activate:p2-jump"]
+	]);
+	expect(result.indicesBeforeReassignment).toEqual([null, 0]);
+	expect(result.indicesAfterReassignment).toEqual([2, 0]);
+	expect(result.disconnectEvents).toEqual(["deactivate:p1-jump"]);
+	expect(result.finalIndices).toEqual([null, 0]);
+	expect(result.disposeEvents).toEqual(["deactivate:p2-jump", "reset"]);
+	expect(result.readsAfterDispose).toBe(0);
+	expect(result.indexAfterDispose).toBe(0);
+
+});

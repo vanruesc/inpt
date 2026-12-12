@@ -1,4 +1,4 @@
-import { GamepadSource, InputManager } from "inpt";
+import { GamepadSource, InputManager, InputSource } from "inpt";
 import { record } from "../../support/inputEvents.ts";
 
 const domElement = document.querySelector<HTMLElement>("#surface");
@@ -27,6 +27,7 @@ const inputFixture = {
 	wheelPrevented,
 	GamepadSource,
 	InputManager,
+	InputSource,
 	record
 };
 
