@@ -1,24 +1,33 @@
 import { Input } from "../../core/Input.js";
-import { SourceInput } from "../../core/SourceInput.js";
+import { GamepadInput } from "../../core/GamepadInput.js";
 import { KeyCode } from "../../core/enums/KeyCode.js";
 import { Modifier } from "../../core/enums/Modifier.js";
 import { BindingBase } from "./BindingBase.js";
 import { RegisteredBinding } from "./RegisteredBinding.js";
 
 /**
- * Triggers when a held keyboard or input source control is released.
- * The action fires after the manager updates held actions for that release.
+ * Controls that support a release trigger.
  *
  * @group Settings
  */
 
-export interface ReleaseBinding extends BindingBase<"release"> {
+export type ReleaseInput = KeyCode | Modifier | GamepadInput;
+
+/**
+ * Triggers when a held key, modifier, or gamepad button is released.
+ * The action fires after the manager updates held actions for that release.
+ *
+ * @typeParam TInput - The control that can trigger the binding.
+ * @group Settings
+ */
+
+export interface ReleaseBinding<TInput extends ReleaseInput = ReleaseInput> extends BindingBase<"release"> {
 
 	/**
-	 * The key or source control to release. Generic modifiers match when the last held side is released.
+	 * The control to release. Generic modifiers match when the last held side is released.
 	 */
 
-	readonly input: KeyCode | Modifier | SourceInput;
+	readonly input: TInput;
 
 	/**
 	 * Other inputs that must remain held after the input is released.

@@ -1,3 +1,4 @@
+export * from "./GamepadButton.js";
 export * from "./KeyCode.js";
 export * from "./Modifier.js";
 export * from "./PointerButton.js";

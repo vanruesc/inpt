@@ -6,7 +6,7 @@ import { PhysicalInput } from "./PhysicalInput.js";
 import { PointerMovement } from "./PointerMovement.js";
 import { ReadonlyInputState } from "./ReadonlyInputState.js";
 import { SequenceProgress } from "./SequenceProgress.js";
-import { SourceInput } from "./SourceInput.js";
+import { GamepadInput } from "./GamepadInput.js";
 
 /**
  * Tracks held inputs and the progress of released-step sequences.
@@ -104,7 +104,7 @@ export class InputState implements ReadonlyInputState {
 
 	}
 
-	matchesRelease(primary: KeyCode | Modifier | SourceInput, input: KeyCode | SourceInput): boolean {
+	matchesRelease(primary: KeyCode | Modifier | GamepadInput, input: KeyCode | GamepadInput): boolean {
 
 		return primary === input || (
 			getModifierKey(input)?.modifier === primary &&
@@ -127,9 +127,9 @@ export class InputState implements ReadonlyInputState {
 	 * @return Whether the input transitioned to held.
 	 */
 
-	press(input: PhysicalInput, source?: number | symbol): boolean {
+	press(input: PhysicalInput, source: number | symbol | null = null): boolean {
 
-		if(source !== undefined) {
+		if(source !== null) {
 
 			let sources = this.sources.get(input);
 
@@ -153,7 +153,7 @@ export class InputState implements ReadonlyInputState {
 		const index = ++this.pressIndex;
 		this.indices.set(input, index);
 
-		if(source === undefined) {
+		if(source === null) {
 
 			const modifier = getModifierKey(input)?.modifier;
 
@@ -178,9 +178,9 @@ export class InputState implements ReadonlyInputState {
 	 * @return Whether the input transitioned to released.
 	 */
 
-	release(input: PhysicalInput, source?: number | symbol): boolean {
+	release(input: PhysicalInput, source: number | symbol | null = null): boolean {
 
-		if(source !== undefined) {
+		if(source !== null) {
 
 			const sources = this.sources.get(input);
 
@@ -196,7 +196,7 @@ export class InputState implements ReadonlyInputState {
 
 		const released = this.indices.delete(input);
 
-		if(source === undefined) {
+		if(source === null) {
 
 			const modifierKey = getModifierKey(input);
 
@@ -217,15 +217,15 @@ export class InputState implements ReadonlyInputState {
 	 *
 	 * @param source - The source's runtime identity.
 	 * @param prefix - Its namespace with the separating colon.
-	 * @param held - Controls the source last reported as pressed.
+	 * @param buttons - The source's namespaced buttons.
 	 * @return Whether any logical controls were released.
 	 */
 
-	resetSource(source: symbol, prefix: string, held: ReadonlySet<SourceInput>): boolean {
+	resetSource(source: symbol, prefix: string, buttons: readonly GamepadInput[]): boolean {
 
 		let released = false;
 
-		for(const input of held) {
+		for(const input of buttons) {
 
 			released = this.release(input, source) || released;
 

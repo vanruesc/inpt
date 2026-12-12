@@ -3,7 +3,7 @@ import { KeyCode } from "./enums/KeyCode.js";
 import { Modifier } from "./enums/Modifier.js";
 import { Input } from "./Input.js";
 import { PhysicalInput } from "./PhysicalInput.js";
-import { SourceInput } from "./SourceInput.js";
+import { GamepadInput } from "./GamepadInput.js";
 
 /**
  * Queries the current input state for binding matches.
@@ -47,7 +47,7 @@ export interface ReadonlyInputState {
 	 * @return Whether the primary input was released.
 	 */
 
-	matchesRelease(primary: KeyCode | Modifier | SourceInput, input: KeyCode | SourceInput): boolean;
+	matchesRelease(primary: KeyCode | Modifier | GamepadInput, input: KeyCode | GamepadInput): boolean;
 
 	/**
 	 * Checks whether a sequence completed on the most recent press.

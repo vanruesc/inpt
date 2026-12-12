@@ -203,14 +203,16 @@ export class PointerLock {
 
 	/**
 	 * Clears mouse button state and releases the current lock. Pending requests settle normally.
+	 *
+	 * @param element - The target that held input before the reset.
 	 */
 
-	clear(): void {
+	clear(element = this.context.domElement): void {
 
 		this.mouseButtons.clear();
 		this.lockButtons.clear();
 		this._movementAllowed = true;
-		this.exit();
+		this.exit(element);
 
 	}
 
@@ -293,14 +295,14 @@ export class PointerLock {
 	}
 
 	/**
-	 * Releases the current target's lock and clears ownership before the change event.
+	 * Releases the target's lock and clears ownership before the change event.
+	 *
+	 * @param element - The target to unlock.
 	 */
 
-	private exit(): void {
+	private exit(element: HTMLElement | null): void {
 
 		this.ownsLock = false;
-
-		const element = this.context.domElement;
 
 		if(element !== null && element.ownerDocument.pointerLockElement === element) {
 

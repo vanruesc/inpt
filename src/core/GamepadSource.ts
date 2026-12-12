@@ -1,30 +1,14 @@
 import { Disposable } from "./Disposable.js";
-import { InputManager } from "./InputManager.js";
+import { GamepadButton } from "./enums/GamepadButton.js";
+import { GamepadInput } from "./GamepadInput.js";
+import type { InputManager } from "./InputManager.js";
 import { InputSource } from "./InputSource.js";
 
 /**
- * Control names in the order defined by the Gamepad API's standard mapping.
+ * Standard button names indexed by their browser button index.
  */
 
-const standardButtons = [
-	"South",
-	"East",
-	"West",
-	"North",
-	"LeftShoulder",
-	"RightShoulder",
-	"LeftTrigger",
-	"RightTrigger",
-	"Select",
-	"Start",
-	"LeftStick",
-	"RightStick",
-	"DPadUp",
-	"DPadDown",
-	"DPadLeft",
-	"DPadRight",
-	"Home"
-];
+const standardButtons = Object.values(GamepadButton);
 
 /**
  * Reads the current gamepads, treating an unavailable API or blocked permissions policy as no input.
@@ -33,7 +17,7 @@ const standardButtons = [
  * @return The current gamepads.
  */
 
-function readGamepads(navigator: Navigator | undefined): readonly (Gamepad | null)[] {
+function readGamepads(navigator?: Navigator): readonly (Gamepad | null)[] {
 
 	try {
 
@@ -92,33 +76,36 @@ export interface GamepadSourceOptions {
 }
 
 /**
- * Reports digital buttons from one gamepad with the standard mapping. Call {@link update} for one source or
- * {@link GamepadSource.updateAll} to share a browser snapshot across sources on each input tick.
- *
- * Bind buttons using names like `gamepad:South`. The available controls are `South`, `East`, `West`, `North`,
- * `LeftShoulder`, `RightShoulder`, `LeftTrigger`, `RightTrigger`, `Select`, `Start`, `LeftStick`,
- * `RightStick`, `DPadUp`, `DPadDown`, `DPadLeft`, `DPadRight`, and `Home`. Triggers use their digital
- * pressed state and stick names refer to the stick buttons.
- *
- * For multiple players on one manager, give each source a unique namespace and bind to distinct action names.
- * Keep those names in saved bindings and assign browser indices at runtime with {@link assign}.
+ * Reports {@link GamepadButton | standard gamepad buttons}. Poll it with {@link update} or {@link updateAll}.
  *
  * @group Core
  */
 
-export class GamepadSource implements Disposable {
+export class GamepadSource extends InputSource implements Disposable {
 
 	/**
-	 * The manager whose window supplies the gamepad snapshots.
+	 * Distinguishes sources that share a binding namespace.
 	 */
 
-	private readonly manager: InputManager;
+	private readonly id: symbol;
 
 	/**
-	 * The input source used to report gamepad buttons.
+	 * The source namespace with its separator.
 	 */
 
-	private readonly source: InputSource;
+	private readonly prefix: `${string}:`;
+
+	/**
+	 * Namespaced controls in standard button index order.
+	 */
+
+	private readonly buttons: readonly GamepadInput[];
+
+	/**
+	 * The manager receiving this source's input.
+	 */
+
+	private manager: InputManager | null;
 
 	/**
 	 * Button indices that were pressed in the last sample.
@@ -127,22 +114,28 @@ export class GamepadSource implements Disposable {
 	private readonly pressed: Set<number>;
 
 	/**
-	 * The explicit browser index, `null` while unassigned, or `undefined` in automatic mode.
+	 * The explicit browser index, `null` while unassigned, or `"auto"` in automatic mode.
 	 */
 
-	private assignment: number | null | undefined;
+	private assignment: number | "auto" | null;
 
 	/**
 	 * The most recently sampled gamepad.
 	 */
 
-	private gamepad: Gamepad | undefined;
+	private gamepad: Gamepad | null;
+
+	/**
+	 * The window that supplied the most recently sampled gamepad.
+	 */
+
+	private sampleView: Window | null;
 
 	/**
 	 * The window that can report disconnection of the explicitly assigned controller.
 	 */
 
-	private disconnectView: Window | undefined;
+	private disconnectView: Window | null;
 
 	/**
 	 * Whether polling has been permanently stopped.
@@ -151,22 +144,32 @@ export class GamepadSource implements Disposable {
 	private disposed: boolean;
 
 	/**
-	 * Attaches a gamepad source to a manager.
+	 * Creates a gamepad source to include in a manager's source list.
 	 *
-	 * @param manager - The manager that receives gamepad button transitions.
 	 * @param options - The browser index and binding namespace.
 	 * @throws {RangeError} If a supplied index is neither `null` nor a nonnegative safe integer.
 	 * @throws {TypeError} If the namespace is empty or contains a colon.
 	 */
 
-	constructor(manager: InputManager, { index, namespace = "gamepad" }: GamepadSourceOptions = {}) {
+	constructor({ index, namespace = "gamepad" }: GamepadSourceOptions = {}) {
 
-		this.manager = manager;
-		this.source = manager.addInputSource(namespace);
+		super();
+
+		if(namespace.length === 0 || namespace.includes(":")) {
+
+			throw new TypeError("An input source namespace must be nonempty and contain no colons");
+
+		}
+
+		this.id = Symbol(namespace);
+		this.prefix = `${namespace}:`;
+		this.buttons = standardButtons.map<GamepadInput>(button => `${this.prefix}${button}`);
+		this.manager = null;
 		this.pressed = new Set();
-		this.assignment = undefined;
-		this.gamepad = undefined;
-		this.disconnectView = undefined;
+		this.assignment = "auto";
+		this.gamepad = null;
+		this.sampleView = null;
+		this.disconnectView = null;
 		this.disposed = false;
 
 		if(index !== undefined) {
@@ -178,13 +181,46 @@ export class GamepadSource implements Disposable {
 	}
 
 	/**
+	 * Attaches the source and listens for an assigned gamepad's disconnection.
+	 *
+	 * @param manager - The manager receiving input.
+	 */
+
+	override attach(manager: InputManager): void {
+
+		if(!this.disposed) {
+
+			this.manager = manager;
+
+			if(typeof this.assignment === "number") {
+
+				this.observeDisconnect(this.view);
+
+			}
+
+		}
+
+	}
+
+	/**
+	 * Stops polling and removes the disconnect listener.
+	 */
+
+	override detach(): void {
+
+		this.manager = null;
+		this.observeDisconnect(null);
+
+	}
+
+	/**
 	 * The explicitly assigned index or the index most recently selected in automatic mode.
 	 * `null` indicates that the source has no controller.
 	 */
 
 	get index(): number | null {
 
-		return this.assignment === undefined ? this.gamepad?.index ?? null : this.assignment;
+		return this.assignment === "auto" ? this.gamepad?.index ?? null : this.assignment;
 
 	}
 
@@ -192,9 +228,9 @@ export class GamepadSource implements Disposable {
 	 * The window that supplies the manager's DOM input and gamepad events.
 	 */
 
-	private get view(): Window | undefined {
+	private get view(): Window | null {
 
-		return this.manager.domElement?.ownerDocument.defaultView ?? globalThis.window;
+		return this.manager?.domElement?.ownerDocument.defaultView ?? globalThis.window ?? null;
 
 	}
 
@@ -224,29 +260,40 @@ export class GamepadSource implements Disposable {
 
 		const previous = this.gamepad;
 		this.assignment = index;
-		this.gamepad = undefined;
-		this.pressed.clear();
-		this.observeDisconnect(index === null ? undefined : this.view);
+		this.gamepad = null;
+		this.observeDisconnect(index === null || this.manager === null ? null : this.view);
 
-		if(previous !== undefined) {
+		if(previous !== null) {
 
-			this.source.reset();
+			this.clearInputs();
 
 		}
 
 	}
 
 	/**
-	 * Samples the current gamepad and reports button transitions. Releases are processed before presses in the same
-	 * sample. Presses observed together are processed in standard button index order.
+	 * Polls the attached source. Reports releases before presses, in standard button order.
+	 *
+	 * Gamepad input should be polled independently of the rendering framerate.
+	 * - 60 Hz is a reasonable baseline.
+	 * - 120 Hz improves responsiveness for fast-paced inputs.
+	 * - 250 Hz is a practical upper target for most applications.
+	 *
+	 * @example
+	 * ```ts
+	 * const pollingRateHz = 60;
+	 * const timer = setInterval(() => gamepad.update(), 1000 / pollingRateHz);
+	 *
+	 * // Stop polling when no longer needed.
+	 * // clearInterval(timer);
+	 * ```
 	 *
 	 * @param timeStamp - The sample time in milliseconds on the same clock as DOM events.
-	 * @defaultValue `performance.now()`
 	 */
 
 	update(timeStamp = performance.now()): void {
 
-		if(this.disposed) {
+		if(this.manager === null) {
 
 			return;
 
@@ -258,19 +305,28 @@ export class GamepadSource implements Disposable {
 	}
 
 	/**
-	 * Reads one browser snapshot and updates every supplied source in order, using the same sample time for each.
-	 * Empty lists and lists containing only disposed sources skip polling.
+	 * Polls the browser once and updates the attached sources in order.
 	 *
 	 * @param sources - The sources to update. Their managers must use the same window.
 	 * @param timeStamp - The sample time in milliseconds on the same clock as DOM events.
-	 * @defaultValue `performance.now()`
 	 */
 
 	static updateAll(sources: readonly GamepadSource[], timeStamp = performance.now()): void {
 
-		const first = sources.find(source => !source.disposed);
+		let first: GamepadSource | null = null;
 
-		if(first === undefined) {
+		for(const source of sources) {
+
+			if(source.manager !== null) {
+
+				first = source;
+				break;
+
+			}
+
+		}
+
+		if(first === null) {
 
 			return;
 
@@ -295,9 +351,9 @@ export class GamepadSource implements Disposable {
 	 * @param timeStamp - The time of the sample.
 	 */
 
-	private sample(gamepads: readonly (Gamepad | null)[], view: Window | undefined, timeStamp: number): void {
+	private sample(gamepads: readonly (Gamepad | null)[], view: Window | null, timeStamp: number): void {
 
-		if(this.disposed || this.assignment === null) {
+		if(this.manager === null || this.assignment === null) {
 
 			return;
 
@@ -305,9 +361,9 @@ export class GamepadSource implements Disposable {
 
 		const previous = this.gamepad;
 		const candidate = gamepads[this.index ?? -1];
-		const automatic = this.assignment === undefined;
-		const matches = isStandardGamepad(candidate) && (previous === undefined || (
-			previous.connected && previous.id === candidate.id && (automatic || view === this.disconnectView)
+		const automatic = this.assignment === "auto";
+		const matches = isStandardGamepad(candidate) && (previous === null || (
+			previous.connected && previous.id === candidate.id && (automatic || view === this.sampleView)
 		));
 
 		if(!matches && !automatic) {
@@ -317,8 +373,9 @@ export class GamepadSource implements Disposable {
 
 		}
 
-		const gamepad = matches ? candidate : gamepads.find(isStandardGamepad);
+		const gamepad = matches ? candidate : gamepads.find(isStandardGamepad) ?? null;
 		this.gamepad = gamepad;
+		this.sampleView = view;
 
 		if(!automatic) {
 
@@ -326,14 +383,13 @@ export class GamepadSource implements Disposable {
 
 		}
 
-		if(!matches && previous !== undefined) {
+		if(!matches && previous !== null) {
 
-			this.pressed.clear();
-			this.source.reset();
+			this.clearInputs();
 
 		}
 
-		if(gamepad !== undefined && this.gamepad === gamepad) {
+		if(gamepad !== null && this.gamepad === gamepad) {
 
 			this.updateButtons(gamepad, timeStamp);
 
@@ -344,16 +400,16 @@ export class GamepadSource implements Disposable {
 	/**
 	 * Moves the disconnect listener to the window supplying the assignment.
 	 *
-	 * @param view - The window to listen on, or `undefined` to stop listening.
+	 * @param view - The window to listen on, or `null` to stop listening.
 	 */
 
-	private observeDisconnect(view: Window | undefined): void {
+	private observeDisconnect(view: Window | null): void {
 
 		if(view !== this.disconnectView) {
 
-			this.disconnectView?.removeEventListener("gamepaddisconnected", this.handleDisconnect);
+			this.disconnectView?.removeEventListener("gamepaddisconnected", this);
 			this.disconnectView = view;
-			view?.addEventListener("gamepaddisconnected", this.handleDisconnect);
+			view?.addEventListener("gamepaddisconnected", this);
 
 		}
 
@@ -363,9 +419,10 @@ export class GamepadSource implements Disposable {
 	 * Drops an explicit assignment even if an identical controller reuses the slot between ticks.
 	 *
 	 * @param event - The browser's notification for the disconnected controller.
+	 * @internal
 	 */
 
-	private readonly handleDisconnect = (event: GamepadEvent): void => {
+	handleEvent(event: GamepadEvent): void {
 
 		if(this.assignment === event.gamepad.index) {
 
@@ -373,7 +430,7 @@ export class GamepadSource implements Disposable {
 
 		}
 
-	};
+	}
 
 	/**
 	 * Compares a gamepad sample with the previously pressed buttons.
@@ -384,15 +441,23 @@ export class GamepadSource implements Disposable {
 
 	private updateButtons(gamepad: Gamepad, timeStamp: number): void {
 
+		const manager = this.manager;
+
+		if(manager === null) {
+
+			return;
+
+		}
+
 		for(const index of this.pressed) {
 
 			if(gamepad.buttons[index]?.pressed !== true) {
 
 				this.pressed.delete(index);
-				this.source.release(standardButtons[index]);
+				manager.releaseGamepadInput(this.buttons[index], this.id);
 
 				// Action listeners can synchronously reassign or dispose the source.
-				if(this.gamepad !== gamepad) {
+				if(this.gamepad !== gamepad || this.manager !== manager) {
 
 					return;
 
@@ -402,14 +467,14 @@ export class GamepadSource implements Disposable {
 
 		}
 
-		for(const [index, button] of standardButtons.entries()) {
+		for(let index = 0; index < this.buttons.length; ++index) {
 
 			if(gamepad.buttons[index]?.pressed === true && !this.pressed.has(index)) {
 
 				this.pressed.add(index);
-				this.source.press(button, timeStamp);
+				manager.pressGamepadInput(this.buttons[index], timeStamp, this.id);
 
-				if(this.gamepad !== gamepad) {
+				if(this.gamepad !== gamepad || this.manager !== manager) {
 
 					return;
 
@@ -422,17 +487,30 @@ export class GamepadSource implements Disposable {
 	}
 
 	/**
-	 * Stops polling and clears held gamepad buttons without firing release bindings.
+	 * Clears pressed buttons without firing release bindings.
+	 *
+	 * @param manager - The manager whose input state held the buttons.
+	 */
+
+	private clearInputs(manager = this.manager): void {
+
+		this.pressed.clear();
+		manager?.resetGamepadInputs(this.id, this.prefix, this.buttons);
+
+	}
+
+	/**
+	 * Permanently stops polling and clears held gamepad buttons.
 	 */
 
 	dispose(): void {
 
+		const manager = this.manager;
 		this.disposed = true;
 		this.assignment = null;
-		this.gamepad = undefined;
-		this.pressed.clear();
-		this.observeDisconnect(undefined);
-		this.source.dispose();
+		this.gamepad = null;
+		this.detach();
+		this.clearInputs(manager);
 
 	}
 

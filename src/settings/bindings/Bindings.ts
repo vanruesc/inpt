@@ -4,7 +4,7 @@ import { PointerButton } from "../../core/enums/PointerButton.js";
 import { WheelRotation } from "../../core/enums/WheelRotation.js";
 import { PhysicalInput } from "../../core/PhysicalInput.js";
 import { ReadonlyInputState } from "../../core/ReadonlyInputState.js";
-import { SourceInput } from "../../core/SourceInput.js";
+import { GamepadInput } from "../../core/GamepadInput.js";
 import { SettingsEventMap } from "../SettingsEventMap.js";
 import { Binding } from "./Binding.js";
 import { BindingPrimary } from "./BindingPrimary.js";
@@ -334,7 +334,7 @@ export class Bindings extends EventTarget<SettingsEventMap> {
 	 * @internal
 	 */
 
-	matchRelease(input: KeyCode | SourceInput, state: ReadonlyInputState): string | undefined {
+	matchRelease(input: KeyCode | GamepadInput, state: ReadonlyInputState): string | undefined {
 
 		return this.match(binding => {
 

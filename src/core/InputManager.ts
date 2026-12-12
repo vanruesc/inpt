@@ -8,13 +8,15 @@ import { InputSettings } from "../settings/InputSettings.js";
 import { Disposable } from "./Disposable.js";
 import { KeyCode } from "./enums/KeyCode.js";
 import { PointerButton } from "./enums/PointerButton.js";
+import { GamepadInput } from "./GamepadInput.js";
 import { InputManagerEventMap } from "./InputManagerEventMap.js";
 import { InputSource } from "./InputSource.js";
 import { InputState } from "./InputState.js";
+import { KeyboardSource } from "./KeyboardSource.js";
 import { PhysicalInput } from "./PhysicalInput.js";
 import { PointerGestures } from "./PointerGestures.js";
 import { PointerLock } from "./PointerLock.js";
-import { SourceInput } from "./SourceInput.js";
+import { PointerSource } from "./PointerSource.js";
 
 /**
  * The source ID for mouse button events, which have no pointer ID.
@@ -23,7 +25,7 @@ import { SourceInput } from "./SourceInput.js";
 const mouseSource = -1;
 
 /**
- * InputManager options.
+ * Input manager options.
  *
  * @group Core
  */
@@ -37,21 +39,29 @@ export interface InputManagerOptions {
 	settings?: InputSettings;
 
 	/**
-	 * The DOM element that acts as the primary event target.
+	 * The primary DOM event target.
 	 */
 
 	domElement?: HTMLElement | null;
 
+	/**
+	 * The sources to attach. Pass an empty list to attach none.
+	 *
+	 * @defaultValue A new keyboard source and a new pointer source.
+	 */
+
+	sources?: readonly InputSource[];
+
 }
 
 /**
- * Matches keyboard, pointer, and input source controls against bindings and emits action and movement events.
+ * Matches keyboard, pointer and gamepad controls against bindings and emits action and movement events.
  *
  * @see {@link InputManagerEventMap}
  * @group Core
  */
 
-export class InputManager extends EventTarget<InputManagerEventMap> implements Disposable, EventListenerObject {
+export class InputManager extends EventTarget<InputManagerEventMap> implements Disposable {
 
 	/**
 	 * @see {@link domElement}
@@ -64,6 +74,30 @@ export class InputManager extends EventTarget<InputManagerEventMap> implements D
 	 */
 
 	private _enabled: boolean;
+
+	/**
+	 * The sources configured on this manager.
+	 */
+
+	private readonly sources: readonly InputSource[];
+
+	/**
+	 * Whether pointer-specific state and DOM side effects are enabled.
+	 */
+
+	private readonly hasPointerSource: boolean;
+
+	/**
+	 * Whether keyboard or pointer input needs focus-loss handling.
+	 */
+
+	private readonly hasDOMSource: boolean;
+
+	/**
+	 * Whether sources are attached to the current target.
+	 */
+
+	private sourcesAttached: boolean;
 
 	/**
 	 * The held inputs and sequence progress.
@@ -142,15 +176,23 @@ export class InputManager extends EventTarget<InputManagerEventMap> implements D
 	/**
 	 * Constructs a new input manager.
 	 *
-	 * @param options - The options.
+	 * @param options - The manager options.
 	 */
 
-	constructor({ settings = new InputSettings(), domElement = null }: InputManagerOptions = {}) {
+	constructor({
+		settings = new InputSettings(),
+		domElement = null,
+		sources = [new KeyboardSource(), new PointerSource()]
+	}: InputManagerOptions = {}) {
 
 		super();
 
-		this._domElement = null;
+		this._domElement = domElement;
 		this._enabled = false;
+		this.sources = Array.from(new Set(sources));
+		this.hasPointerSource = this.sources.some(source => source instanceof PointerSource);
+		this.hasDOMSource = this.hasPointerSource || this.sources.some(source => source instanceof KeyboardSource);
+		this.sourcesAttached = false;
 
 		this.settings = settings;
 		this.inputState = new InputState();
@@ -176,7 +218,6 @@ export class InputManager extends EventTarget<InputManagerEventMap> implements D
 		this.gestures = new PointerGestures(this);
 		this.pointerLock = new PointerLock(this);
 
-		this.domElement = domElement;
 		this.enabled = true;
 
 	}
@@ -193,32 +234,29 @@ export class InputManager extends EventTarget<InputManagerEventMap> implements D
 
 	set domElement(value: HTMLElement | null) {
 
-		if(value === this._domElement) {
+		const previous = this._domElement;
+
+		if(value === previous) {
 
 			return;
 
 		}
 
-		this.removeEventListeners();
-
-		if(this.enabled && this._domElement !== null) {
-
-			this.resetInputState();
-
-		}
-
+		this.detachSources();
 		this._domElement = value;
 
-		if(this.enabled) {
+		if(this.enabled && previous !== null) {
 
-			this.addEventListeners();
+			this.resetInputState(previous);
 
 		}
+
+		this.attachSources();
 
 	}
 
 	/**
-	 * Determines whether DOM and input source transitions can trigger actions.
+	 * Determines whether sources are attached and receive input.
 	 */
 
 	get enabled(): boolean {
@@ -240,12 +278,12 @@ export class InputManager extends EventTarget<InputManagerEventMap> implements D
 		if(value) {
 
 			this.settings.bindings.addEventListener("change", this);
-			this.addEventListeners();
+			this.attachSources();
 
 		} else {
 
 			this.settings.bindings.removeEventListener("change", this);
-			this.removeEventListeners();
+			this.detachSources();
 			this.resetInputState();
 
 		}
@@ -259,36 +297,20 @@ export class InputManager extends EventTarget<InputManagerEventMap> implements D
 
 	get pointerLocked(): boolean {
 
-		return this.pointerLock.locked;
+		return this.hasPointerSource && this.pointerLock.locked;
 
 	}
 
 	/**
-	 * Creates a handle for a digital input device. Sources with the same namespace can report the same controls.
-	 * Bindings refer to a control by combining the namespace and name with a colon.
-	 * A source can continue reporting its physical state while the manager is disabled.
+	 * Handles a physical gamepad press.
 	 *
-	 * @param namespace - A nonempty name without colons.
-	 * @return The handle used to report the device's input and disconnection.
-	 * @throws {TypeError} If the namespace is empty or contains a colon.
-	 */
-
-	addInputSource(namespace: string): InputSource {
-
-		return InputSource.create(this, namespace);
-
-	}
-
-	/**
-	 * Handles a source control's physical press while the manager is enabled.
-	 *
-	 * @param input - The namespaced control.
+	 * @param input - The namespaced button.
 	 * @param timeStamp - The press time in milliseconds.
-	 * @param source - The source's runtime identity.
+	 * @param source - The gamepad source's runtime identity.
 	 * @internal
 	 */
 
-	pressSourceInput(input: SourceInput, timeStamp: number, source: symbol): void {
+	pressGamepadInput(input: GamepadInput, timeStamp: number, source: symbol): void {
 
 		if(this.enabled) {
 
@@ -299,14 +321,14 @@ export class InputManager extends EventTarget<InputManagerEventMap> implements D
 	}
 
 	/**
-	 * Handles a source control's physical release while the manager is enabled.
+	 * Handles a physical gamepad release.
 	 *
-	 * @param input - The namespaced control.
-	 * @param source - The source's runtime identity.
+	 * @param input - The namespaced button.
+	 * @param source - The gamepad source's runtime identity.
 	 * @internal
 	 */
 
-	releaseSourceInput(input: SourceInput, source: symbol): void {
+	releaseGamepadInput(input: GamepadInput, source: symbol): void {
 
 		if(this.enabled) {
 
@@ -317,17 +339,17 @@ export class InputManager extends EventTarget<InputManagerEventMap> implements D
 	}
 
 	/**
-	 * Clears an input source and reconciles any remaining held actions.
+	 * Clears a gamepad's held buttons and pending sequences without firing release bindings.
 	 *
-	 * @param source - The source's runtime identity.
+	 * @param source - The gamepad source's runtime identity.
 	 * @param prefix - Its namespace with the separating colon.
-	 * @param held - The controls that were held when the source was cleared.
+	 * @param buttons - The source's namespaced buttons.
 	 * @internal
 	 */
 
-	resetSourceInputs(source: symbol, prefix: string, held: ReadonlySet<SourceInput>): void {
+	resetGamepadInputs(source: symbol, prefix: string, buttons: readonly GamepadInput[]): void {
 
-		if(this.inputState.resetSource(source, prefix, held)) {
+		if(this.inputState.resetSource(source, prefix, buttons)) {
 
 			++this.revision;
 			this.reconcileActions();
@@ -337,83 +359,74 @@ export class InputManager extends EventTarget<InputManagerEventMap> implements D
 	}
 
 	/**
-	 * Registers the DOM event listeners for the current element.
+	 * Attaches the sources and registers shared focus listeners.
 	 */
 
-	private addEventListeners(): void {
+	private attachSources(): void {
 
-		const element = this.domElement;
-
-		if(element === null) {
+		if(!this.enabled || this.sourcesAttached) {
 
 			return;
 
 		}
 
-		const document = element.ownerDocument;
+		this.sourcesAttached = true;
 		this.inputState.pointerMovement.setLocked(this.pointerLocked);
-		element.style.touchAction = "none";
 
-		element.addEventListener("pointerdown", this);
-		element.addEventListener("pointercancel", this);
-		element.addEventListener("lostpointercapture", this);
-		element.addEventListener("mousedown", this);
-		element.addEventListener("click", this);
-		element.addEventListener("contextmenu", this);
-		element.addEventListener("pointermove", this, { passive: true });
-		element.addEventListener("wheel", this, { passive: false });
+		if(this.hasDOMSource) {
 
-		document.addEventListener("keydown", this);
-		document.addEventListener("keyup", this);
-		document.addEventListener("pointerup", this);
-		document.addEventListener("mouseup", this);
-		document.addEventListener("visibilitychange", this);
-		document.addEventListener("pointerlockchange", this);
-		document.defaultView?.addEventListener("blur", this);
+			const document = this.domElement?.ownerDocument;
+			document?.addEventListener("visibilitychange", this);
+			document?.defaultView?.addEventListener("blur", this);
+
+		}
+
+		for(const source of this.sources) {
+
+			source.attach(this);
+
+		}
 
 	}
 
 	/**
-	 * Unregisters the DOM event listeners from the current element.
+	 * Removes the source and focus listeners for the current target.
 	 */
 
-	private removeEventListeners(): void {
+	private detachSources(): void {
 
-		const element = this.domElement;
-
-		if(element === null) {
+		if(!this.sourcesAttached) {
 
 			return;
 
 		}
 
-		const document = element.ownerDocument;
-		element.style.touchAction = "";
+		this.sourcesAttached = false;
 
-		element.removeEventListener("pointerdown", this);
-		element.removeEventListener("pointercancel", this);
-		element.removeEventListener("lostpointercapture", this);
-		element.removeEventListener("mousedown", this);
-		element.removeEventListener("click", this);
-		element.removeEventListener("contextmenu", this);
-		element.removeEventListener("pointermove", this);
-		element.removeEventListener("wheel", this);
+		if(this.hasDOMSource) {
 
-		document.removeEventListener("keydown", this);
-		document.removeEventListener("keyup", this);
-		document.removeEventListener("pointerup", this);
-		document.removeEventListener("mouseup", this);
-		document.removeEventListener("visibilitychange", this);
-		document.removeEventListener("pointerlockchange", this);
-		document.defaultView?.removeEventListener("blur", this);
+			const document = this.domElement?.ownerDocument;
+			document?.removeEventListener("visibilitychange", this);
+			document?.defaultView?.removeEventListener("blur", this);
+
+		}
+
+		// Restore source-owned DOM state in reverse attachment order.
+		for(let i = this.sources.length - 1; i >= 0; --i) {
+
+			this.sources[i].detach();
+
+		}
 
 	}
 
 	/**
 	 * Clears input and capture state, ends active actions, then emits one reset.
+	 *
+	 * @param element - The target that held input before the reset.
 	 */
 
-	private resetInputState(): void {
+	private resetInputState(element = this.domElement): void {
 
 		++this.revision;
 		++this.reconciliation;
@@ -426,13 +439,18 @@ export class InputManager extends EventTarget<InputManagerEventMap> implements D
 		this.activeActions.clear();
 		this.heldMatches.clear();
 		this.matchedActions.clear();
-		this.pointerLock.clear();
 
-		for(const id of pointerIds) {
+		if(this.hasPointerSource) {
 
-			if(this.domElement?.hasPointerCapture(id) === true) {
+			this.pointerLock.clear(element);
 
-				this.domElement.releasePointerCapture(id);
+			for(const id of pointerIds) {
+
+				if(element?.hasPointerCapture(id) === true) {
+
+					element.releasePointerCapture(id);
+
+				}
 
 			}
 
@@ -537,11 +555,11 @@ export class InputManager extends EventTarget<InputManagerEventMap> implements D
 	 * @param input - The pressed control.
 	 * @param timeStamp - The press time in milliseconds.
 	 * @param source - The pointer ID or device token, if applicable.
-	 * @param preventDefault - Suppresses the native action when a DOM press matches.
+	 * @param event - The native event to consume when a binding matches.
 	 */
 
-	private pressInput(input: PhysicalInput, timeStamp: number, source?: number | symbol,
-		preventDefault?: () => void): void {
+	private pressInput(input: PhysicalInput, timeStamp: number, source: number | symbol | null = null,
+		event: globalThis.Event | null = null): void {
 
 		const pressed = this.inputState.press(input, source);
 
@@ -554,26 +572,22 @@ export class InputManager extends EventTarget<InputManagerEventMap> implements D
 
 		const revision = this.revision;
 		const bindings = this.settings.bindings;
-		let trigger: string | undefined;
+		let trigger: string | null = null;
 
 		if(pressed) {
 
 			this.inputState.advanceSequences(bindings.sequenceBindings, input, timeStamp);
-			trigger = bindings.matchPress(input, this.inputState);
+			trigger = bindings.matchPress(input, this.inputState) ?? null;
 
 		}
 
-		if(this.reconcileActions(input) || trigger !== undefined) {
+		if(this.reconcileActions(input) || trigger !== null) {
 
-			if(preventDefault !== undefined) {
-
-				preventDefault();
-
-			}
+			event?.preventDefault();
 
 		}
 
-		if(trigger !== undefined && revision === this.revision) {
+		if(trigger !== null && revision === this.revision) {
 
 			this.trigger(trigger);
 
@@ -646,7 +660,7 @@ export class InputManager extends EventTarget<InputManagerEventMap> implements D
 		}
 
 		this.pointerLock.press(button, this.settings.pointer.getLockBehavior(button));
-		this.pressInput(button, event.timeStamp, mouseSource, () => event.preventDefault());
+		this.pressInput(button, event.timeStamp, mouseSource, event);
 
 	}
 
@@ -884,7 +898,7 @@ export class InputManager extends EventTarget<InputManagerEventMap> implements D
 
 		if(!event.repeat) {
 
-			this.pressInput(event.code as KeyCode, event.timeStamp, undefined, () => event.preventDefault());
+			this.pressInput(event.code as KeyCode, event.timeStamp, null, event);
 
 		}
 
@@ -898,7 +912,7 @@ export class InputManager extends EventTarget<InputManagerEventMap> implements D
 
 	private onKeyUp(event: KeyboardEvent): void {
 
-		this.releaseInput(event.code as KeyCode, undefined, () => event.preventDefault());
+		this.releaseInput(event.code as KeyCode, null, event);
 
 	}
 
@@ -907,10 +921,11 @@ export class InputManager extends EventTarget<InputManagerEventMap> implements D
 	 *
 	 * @param input - The released control.
 	 * @param source - The source token, if applicable.
-	 * @param preventDefault - Suppresses the native action when a DOM release triggers a binding.
+	 * @param event - The native event to consume when a binding matches.
 	 */
 
-	private releaseInput(input: KeyCode | SourceInput, source?: symbol, preventDefault?: () => void): void {
+	private releaseInput(input: KeyCode | GamepadInput, source: symbol | null = null,
+		event: globalThis.Event | null = null): void {
 
 		if(!this.inputState.release(input, source)) {
 
@@ -924,7 +939,7 @@ export class InputManager extends EventTarget<InputManagerEventMap> implements D
 
 		if(action !== undefined && revision === this.revision) {
 
-			preventDefault?.();
+			event?.preventDefault();
 			this.trigger(action);
 
 		}
@@ -946,9 +961,10 @@ export class InputManager extends EventTarget<InputManagerEventMap> implements D
 	}
 
 	/**
-	 * Routes DOM and binding change events.
+	 * Routes events subscribed to by the DOM sources and handles binding changes.
 	 *
 	 * @param event - The event.
+	 * @internal
 	 */
 
 	handleEvent(event: Event): void {

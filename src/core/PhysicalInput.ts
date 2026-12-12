@@ -1,11 +1,11 @@
 import { KeyCode } from "./enums/KeyCode.js";
 import { PointerButton } from "./enums/PointerButton.js";
-import { SourceInput } from "./SourceInput.js";
+import { GamepadInput } from "./GamepadInput.js";
 
 /**
- * A keyboard key, pointer button, or input source control that can change state directly.
+ * A keyboard key, pointer button, or gamepad button that can change state directly.
  *
  * @internal
  */
 
-export type PhysicalInput = KeyCode | PointerButton | SourceInput;
+export type PhysicalInput = KeyCode | PointerButton | GamepadInput;
