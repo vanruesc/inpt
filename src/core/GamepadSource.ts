@@ -77,6 +77,7 @@ export interface GamepadSourceOptions {
 
 /**
  * Reports {@link GamepadButton | standard gamepad buttons}. Poll it with {@link update} or {@link updateAll}.
+ * Polling skips hidden documents. Buttons held on return need a release and fresh press to trigger actions.
  *
  * @group Core
  */
@@ -112,6 +113,12 @@ export class GamepadSource extends InputSource implements Disposable {
 	 */
 
 	private readonly pressed: Set<number>;
+
+	/**
+	 * Whether buttons already down in the next sample need a fresh press.
+	 */
+
+	private ignoreHeldOnNextSample: boolean;
 
 	/**
 	 * The explicit browser index, `null` while unassigned, or `"auto"` in automatic mode.
@@ -166,6 +173,7 @@ export class GamepadSource extends InputSource implements Disposable {
 		this.buttons = standardButtons.map<GamepadInput>(button => `${this.prefix}${button}`);
 		this.manager = null;
 		this.pressed = new Set();
+		this.ignoreHeldOnNextSample = false;
 		this.assignment = "auto";
 		this.gamepad = null;
 		this.sampleView = null;
@@ -208,8 +216,22 @@ export class GamepadSource extends InputSource implements Disposable {
 
 	override detach(): void {
 
+		// A caller can disable the manager before its visibility listener runs.
+		this.ignoreHeldOnNextSample ||= this.view?.document.hidden === true;
 		this.manager = null;
 		this.observeDisconnect(null);
+
+	}
+
+	/**
+	 * Requires a fresh press for buttons already down when polling resumes.
+	 *
+	 * @param hidden - Whether the page is hidden.
+	 */
+
+	override setPageHidden(hidden: boolean): void {
+
+		this.ignoreHeldOnNextSample ||= hidden;
 
 	}
 
@@ -288,6 +310,7 @@ export class GamepadSource extends InputSource implements Disposable {
 	 * // clearInterval(timer);
 	 * ```
 	 *
+	 * @remarks Returns immediately when the associated document is hidden.
 	 * @param timeStamp - The sample time in milliseconds on the same clock as DOM events.
 	 */
 
@@ -300,7 +323,12 @@ export class GamepadSource extends InputSource implements Disposable {
 		}
 
 		const view = this.view;
-		this.sample(readGamepads(view?.navigator ?? globalThis.navigator), view, timeStamp);
+
+		if(view?.document.hidden !== true) {
+
+			this.sample(readGamepads(view?.navigator ?? globalThis.navigator), view, timeStamp);
+
+		}
 
 	}
 
@@ -333,6 +361,13 @@ export class GamepadSource extends InputSource implements Disposable {
 		}
 
 		const view = first.view;
+
+		if(view?.document.hidden === true) {
+
+			return;
+
+		}
+
 		const gamepads = readGamepads(view?.navigator ?? globalThis.navigator);
 
 		for(const source of sources) {
@@ -353,7 +388,16 @@ export class GamepadSource extends InputSource implements Disposable {
 
 	private sample(gamepads: readonly (Gamepad | null)[], view: Window | null, timeStamp: number): void {
 
-		if(this.manager === null || this.assignment === null) {
+		if(this.manager === null) {
+
+			return;
+
+		}
+
+		const ignoreHeldButtons = this.ignoreHeldOnNextSample;
+		this.ignoreHeldOnNextSample = false;
+
+		if(this.assignment === null) {
 
 			return;
 
@@ -391,7 +435,7 @@ export class GamepadSource extends InputSource implements Disposable {
 
 		if(gamepad !== null && this.gamepad === gamepad) {
 
-			this.updateButtons(gamepad, timeStamp);
+			this.updateButtons(gamepad, timeStamp, ignoreHeldButtons);
 
 		}
 
@@ -437,15 +481,22 @@ export class GamepadSource extends InputSource implements Disposable {
 	 *
 	 * @param gamepad - The gamepad snapshot.
 	 * @param timeStamp - The time of the sample.
+	 * @param ignoreHeldButtons - Whether buttons already down must be released and pressed again to trigger actions.
 	 */
 
-	private updateButtons(gamepad: Gamepad, timeStamp: number): void {
+	private updateButtons(gamepad: Gamepad, timeStamp: number, ignoreHeldButtons: boolean): void {
 
 		const manager = this.manager;
 
 		if(manager === null) {
 
 			return;
+
+		}
+
+		if(ignoreHeldButtons) {
+
+			this.pressed.clear();
 
 		}
 
@@ -472,6 +523,13 @@ export class GamepadSource extends InputSource implements Disposable {
 			if(gamepad.buttons[index]?.pressed === true && !this.pressed.has(index)) {
 
 				this.pressed.add(index);
+
+				if(ignoreHeldButtons) {
+
+					continue;
+
+				}
+
 				manager.pressGamepadInput(this.buttons[index], timeStamp, this.id);
 
 				if(this.gamepad !== gamepad || this.manager !== manager) {

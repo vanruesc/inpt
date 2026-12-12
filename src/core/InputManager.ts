@@ -359,7 +359,25 @@ export class InputManager extends EventTarget<InputManagerEventMap> implements D
 	}
 
 	/**
-	 * Attaches the sources and registers shared focus listeners.
+	 * The document whose visibility controls the configured inputs.
+	 */
+
+	private get visibilityDocument(): Document | null {
+
+		if(this.sources.length === 0) {
+
+			return null;
+
+		}
+
+		const document = this.domElement?.ownerDocument ?? null;
+		const view = document?.defaultView ?? null;
+		return view !== null ? document : globalThis.document ?? document;
+
+	}
+
+	/**
+	 * Attaches sources and registers shared focus and visibility listeners.
 	 */
 
 	private attachSources(): void {
@@ -370,19 +388,21 @@ export class InputManager extends EventTarget<InputManagerEventMap> implements D
 
 		}
 
+		const visibilityDocument = this.visibilityDocument;
+		const hidden = visibilityDocument?.hidden === true;
 		this.sourcesAttached = true;
 		this.inputState.pointerMovement.setLocked(this.pointerLocked);
+		visibilityDocument?.addEventListener("visibilitychange", this);
 
 		if(this.hasDOMSource) {
 
-			const document = this.domElement?.ownerDocument;
-			document?.addEventListener("visibilitychange", this);
-			document?.defaultView?.addEventListener("blur", this);
+			this.domElement?.ownerDocument.defaultView?.addEventListener("blur", this);
 
 		}
 
 		for(const source of this.sources) {
 
+			source.setPageHidden(hidden);
 			source.attach(this);
 
 		}
@@ -390,7 +410,7 @@ export class InputManager extends EventTarget<InputManagerEventMap> implements D
 	}
 
 	/**
-	 * Removes the source and focus listeners for the current target.
+	 * Removes source, focus and visibility listeners for the current target.
 	 */
 
 	private detachSources(): void {
@@ -402,12 +422,11 @@ export class InputManager extends EventTarget<InputManagerEventMap> implements D
 		}
 
 		this.sourcesAttached = false;
+		this.visibilityDocument?.removeEventListener("visibilitychange", this);
 
 		if(this.hasDOMSource) {
 
-			const document = this.domElement?.ownerDocument;
-			document?.removeEventListener("visibilitychange", this);
-			document?.defaultView?.removeEventListener("blur", this);
+			this.domElement?.ownerDocument.defaultView?.removeEventListener("blur", this);
 
 		}
 
@@ -947,12 +966,20 @@ export class InputManager extends EventTarget<InputManagerEventMap> implements D
 	}
 
 	/**
-	 * Clears held input when the document becomes hidden.
+	 * Updates source visibility and clears held input when the document becomes hidden.
 	 */
 
 	private onVisibilityChange(): void {
 
-		if(this.domElement?.ownerDocument.hidden === true) {
+		const hidden = this.visibilityDocument?.hidden === true;
+
+		for(const source of this.sources) {
+
+			source.setPageHidden(hidden);
+
+		}
+
+		if(hidden) {
 
 			this.resetInputState();
 
