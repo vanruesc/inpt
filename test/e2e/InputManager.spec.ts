@@ -30,15 +30,19 @@ test.beforeEach(async({ page }) => {
 
 test("polls one standard gamepad, rearms after reset, and clears disconnected buttons", async({ page }) => {
 
-	await setBindings(page, [
-		{ action: "held", kind: "hold", input: "gamepad:South" },
-		{ action: "down", kind: "press", input: "gamepad:South" },
-		{ action: "up", kind: "release", input: "gamepad:South" }
-	]);
-
 	const events = await page.evaluate(() => {
 
-		const { manager, gamepad, events } = window.inputFixture;
+		const { GamepadSource, InputManager, record } = window.inputFixture;
+		const gamepad = new GamepadSource();
+
+		const manager = new InputManager({ sources: [gamepad] });
+		manager.settings.bindings.set([
+			{ action: "held", kind: "hold", input: "gamepad:South" },
+			{ action: "down", kind: "press", input: "gamepad:South" },
+			{ action: "up", kind: "release", input: "gamepad:South" }
+		]);
+
+		const events = record(manager);
 
 		/**
 		 * Creates a snapshot with the standard mapping's south button at index zero.
@@ -64,7 +68,8 @@ test("polls one standard gamepad, rearms after reset, and clears disconnected bu
 		pads[1] = pad(1, "standard", true);
 		gamepad.update(1);
 		gamepad.update(2);
-		manager.handleEvent(new Event("blur"));
+		manager.enabled = false;
+		manager.enabled = true;
 		gamepad.update(3);
 		pads[1] = pad(1, "standard", false);
 		gamepad.update(4);
@@ -108,19 +113,22 @@ test("polls one standard gamepad, rearms after reset, and clears disconnected bu
 
 test("shares one gamepad snapshot per tick and keeps players independent", async({ page }) => {
 
-	await setBindings(page, [
-		{ action: "p1-jump", kind: "hold", input: "p1:South" },
-		{ action: "p2-jump", kind: "hold", input: "p2:South" },
-		{ action: "p1-jump-up", kind: "release", input: "p1:South" },
-		{ action: "p2-jump-up", kind: "release", input: "p2:South" }
-	]);
-
 	const result = await page.evaluate(() => {
 
-		const { manager, GamepadSource, events } = window.inputFixture;
-		const p1 = new GamepadSource(manager, { index: 2, namespace: "p1" });
-		const p2 = new GamepadSource(manager, { index: 0, namespace: "p2" });
+		const { GamepadSource, InputManager, record } = window.inputFixture;
+		const p1 = new GamepadSource({ index: 2, namespace: "p1" });
+		const p2 = new GamepadSource({ index: 0, namespace: "p2" });
 		const players = [p1, p2];
+
+		const manager = new InputManager({ sources: players });
+		manager.settings.bindings.set([
+			{ action: "p1-jump", kind: "hold", input: "p1:South" },
+			{ action: "p2-jump", kind: "hold", input: "p2:South" },
+			{ action: "p1-jump-up", kind: "release", input: "p1:South" },
+			{ action: "p2-jump-up", kind: "release", input: "p2:South" }
+		]);
+
+		const events = record(manager);
 
 		/**
 		 * Creates a standard gamepad sample. Both controllers report the same model ID.

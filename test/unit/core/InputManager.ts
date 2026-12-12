@@ -1,6 +1,6 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { InputManager, InputSource, PointerButton } from "inpt";
+import { InputManager, PointerButton } from "inpt";
 import { closeTo } from "../../support/assert.ts";
 import { createPointerLockTarget, point, record, send, touchTap } from "../../support/inputEvents.ts";
 
@@ -38,73 +38,50 @@ describe("InputManager", () => {
 
 	});
 
-	it("matches source controls with keyboard modifiers and keeps shared controls held until the last release", () => {
+	it("matches gamepad buttons with keyboard modifiers and shares holds across sources", () => {
 
 		const manager = new InputManager();
+		const button = "gamepad:South";
+		const first = Symbol();
+		const second = Symbol();
 		manager.settings.bindings.set([
-			{ action: "pedal", kind: "hold", input: "midi:Pedal" },
-			{ action: "down", kind: "press", input: "midi:Pedal", requires: ["Ctrl"] },
-			{ action: "up", kind: "release", input: "midi:Pedal", requires: ["Ctrl"] }
+			{ action: "jump", kind: "hold", input: button },
+			{ action: "down", kind: "press", input: button, requires: ["Ctrl"] },
+			{ action: "up", kind: "release", input: button, requires: ["Ctrl"] }
 		]);
-
 		manager.settings.fromJSON(JSON.stringify(manager.settings));
 
-		const first = manager.addInputSource("midi");
-		const second = manager.addInputSource("midi");
 		const events = record(manager);
-		assert.ok(first instanceof InputSource);
-
 		send(manager, "keydown", { code: "ControlLeft" });
-		const { press } = first;
-		press("Pedal");
-		first.press("Pedal");
-		second.press("Pedal");
-		first.dispose();
-		first.press("Pedal");
-		assert.deepEqual(events, ["activate:pedal", "trigger:down"]);
+		manager.pressGamepadInput(button, 0, first);
+		manager.pressGamepadInput(button, 1, second);
+		manager.resetGamepadInputs(first, "gamepad:", [button]);
+		assert.deepEqual(events, ["activate:jump", "trigger:down"]);
 
-		second.release("Pedal");
-		assert.deepEqual(events, ["activate:pedal", "trigger:down", "deactivate:pedal", "trigger:up"]);
+		manager.releaseGamepadInput(button, second);
+		assert.deepEqual(events, ["activate:jump", "trigger:down", "deactivate:jump", "trigger:up"]);
 
 	});
 
-	it("rearms source controls on physical release and clears their sequence progress on disconnection", () => {
+	it("clears gamepad sequence progress on disconnection", () => {
 
 		const manager = new InputManager();
-		manager.settings.bindings.set([
-			{ action: "pedal", kind: "hold", input: "midi:Pedal" },
-			{ action: "up", kind: "release", input: "midi:Pedal" },
-			{ action: "combo", kind: "sequence", inputs: ["midi:Pedal", "KeyA"] }
-		]);
+		const button = "gamepad:South";
+		const source = Symbol();
+		manager.settings.bindings.bind({ action: "combo", kind: "sequence", inputs: [button, "KeyA"] });
 
-		const source = manager.addInputSource("midi");
 		const events = record(manager);
-
-		source.press("Pedal", 0);
-		manager.enabled = false;
-		source.press("Pedal", 1);
-		manager.enabled = true;
-		source.press("Pedal", 2);
-		source.release("Pedal");
-		assert.deepEqual(events, ["activate:pedal", "deactivate:pedal", "reset"]);
-
-		source.press("Pedal", 3);
-		source.reset();
-		send(manager, "keydown", { code: "KeyA", timeStamp: 4 });
+		manager.pressGamepadInput(button, 0, source);
+		manager.releaseGamepadInput(button, source);
+		manager.resetGamepadInputs(source, "gamepad:", [button]);
+		send(manager, "keydown", { code: "KeyA", timeStamp: 1 });
 		send(manager, "keyup", { code: "KeyA" });
-		assert.deepEqual(events.slice(3), ["activate:pedal", "deactivate:pedal"]);
+		assert.deepEqual(events, []);
 
-		source.press("Pedal", 5);
-		source.release("Pedal");
-		source.reset();
-		send(manager, "keydown", { code: "KeyA", timeStamp: 6 });
-		send(manager, "keyup", { code: "KeyA" });
-		assert.deepEqual(events.slice(5), ["activate:pedal", "deactivate:pedal", "trigger:up"]);
-
-		source.press("Pedal", 7);
-		source.release("Pedal");
-		send(manager, "keydown", { code: "KeyA", timeStamp: 8 });
-		assert.deepEqual(events.slice(8), ["activate:pedal", "deactivate:pedal", "trigger:up", "trigger:combo"]);
+		manager.pressGamepadInput(button, 2, source);
+		manager.releaseGamepadInput(button, source);
+		send(manager, "keydown", { code: "KeyA", timeStamp: 3 });
+		assert.deepEqual(events, ["trigger:combo"]);
 
 	});
 
