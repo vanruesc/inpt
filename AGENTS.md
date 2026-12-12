@@ -14,6 +14,7 @@
   classes and hierarchies where they fit. Add a layer only when it has a distinct responsibility.
 - Use `null` for intentionally empty or cleared state. Avoid assigning `undefined` explicitly.
 - Use enums for fixed sets of values, such as gamepad buttons.
+- Always use a `constructor` for non-static class member field initializations.
 - Prefer direct method calls. When callbacks would only bind methods to an object, pass the object using a named
   interface. Avoid unnecessary callback allocation in hot paths.
 
