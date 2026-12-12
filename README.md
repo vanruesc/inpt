@@ -26,7 +26,8 @@ npm install inpt
 ```js
 import { InputManager } from "inpt";
 
-const manager = new InputManager({ domElement: document.querySelector("#container") });
+const domElement = document.querySelector("#container");
+const manager = new InputManager({ domElement });
 const bindings = manager.settings.bindings;
 
 // Press C while Shift is held.
@@ -64,43 +65,48 @@ bindings.bind({ action: "myAction", kind: "rotate", maxPointers: 3 });
 
 ```js
 manager.addEventListener("trigger", ({ action }) => console.log("trigger", action));
+manager.addEventListener("release", ({ action }) => console.log("release", action));
 manager.addEventListener("activate", ({ action }) => console.log("activate", action));
 manager.addEventListener("deactivate", ({ action }) => console.log("deactivate", action));
 manager.addEventListener("scale", ({ action, scale }) => console.log(action, scale));
 manager.addEventListener("rotate", ({ action, rotation }) => console.log(action, rotation));
 ```
 
-### Gamepads and custom sources
+### Gamepads
 
 ```js
-import { GamepadSource } from "inpt";
+import { GamepadSource, InputManager } from "inpt";
 
-const gamepad = new GamepadSource(manager);
-bindings.bind({ action: "jump", kind: "press", input: "gamepad:South" });
+const gamepad = new GamepadSource();
+const manager = new InputManager({ sources: [gamepad] });
+manager.settings.bindings.bind({ action: "jump", kind: "press", input: "gamepad:South" });
 
-// In your input update loop:
-gamepad.update();
+// Poll gamepad input independently of the rendering framerate.
+const pollingRateHz = 60;
+const timer = setInterval(() => gamepad.update(), 1000 / pollingRateHz);
 ```
 
-For two players sharing a manager, give each controller a player namespace and each held action a distinct name.
+Use `visibilitychange` to stop the polling timer when the page is hidden and restart it when visible.
+
+#### Multiple gamepads
 
 ```js
-// Assign indices for two connected controllers.
-const p1 = new GamepadSource(manager, { index: 0, namespace: "p1" });
-const p2 = new GamepadSource(manager, { index: 1, namespace: "p2" });
-bindings.bind({ action: "p1-jump", kind: "hold", input: "p1:South" });
-bindings.bind({ action: "p2-jump", kind: "hold", input: "p2:South" });
+// For multiple players, give each gamepad a distinct namespace and poll them together.
+const p1 = new GamepadSource({ index: 0, namespace: "p1" });
+const p2 = new GamepadSource({ index: 1, namespace: "p2" });
 
-// Run once per input tick.
-GamepadSource.updateAll([p1, p2]);
+// Omit `sources` to use keyboard and pointer input. An explicit list replaces those defaults.
+// Include `new KeyboardSource()` or `new PointerSource()` alongside the gamepad to use them together.
+const manager = new InputManager({ sources: [p1, p2] });
+manager.settings.bindings.bind({ action: "p1-jump", kind: "hold", input: "p1:South" });
+manager.settings.bindings.bind({ action: "p2-jump", kind: "hold", input: "p2:South" });
+
+const pollingRateHz = 60;
+const timer = setInterval(() => GamepadSource.updateAll([p1, p2]), 1000 / pollingRateHz);
 ```
 
-Use `index: null` if a player starts without a controller. After a disconnect, that player stays unassigned until the app
-calls `p1.assign(index)` with a connected controller's current browser index. Save the player namespaces and bindings
-separately from those runtime indices.
-
-For a custom device, call `manager.addInputSource("foo")` and report transitions with `source.press("Bar")` and
-`source.release("Bar")`. Use `foo:Bar` in bindings.
+When a player reconnects or switches controllers, call `p1.assign(controller.index)` with the connected gamepad your
+app selects from `navigator.getGamepads()`. Player 1's `p1:` bindings then apply to that controller.
 
 ## Saving and loading
 
