@@ -21,8 +21,8 @@
 ## Documentation
 
 - Keep `README.md` short and aimed at first-time users.
-- Add concise JSDoc to new classes, class members, and functions, including private members and file-local helpers.
-  Explain parameters, return values, and assumptions where they need clarification.
+- Outside test code, add concise JSDoc to new classes, class members, and functions, including private members and
+  file-local helpers. Explain parameters, return values, and assumptions where they need clarification.
 - Document public API behavior, defaults, and edge cases in JSDoc on the relevant exported type or member. Explain
   implementation decisions and invariants in nearby source comments. Refer to enums for member lists.
 
