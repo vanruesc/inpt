@@ -1,3 +1,4 @@
+import { KeyCode } from "./enums/KeyCode.js";
 import type { InputManager } from "./InputManager.js";
 import { InputSource } from "./InputSource.js";
 
@@ -10,7 +11,7 @@ import { InputSource } from "./InputSource.js";
 export class KeyboardSource extends InputSource {
 
 	/**
-	 * The attached manager and DOM listener.
+	 * The manager receiving key transitions.
 	 */
 
 	private manager: InputManager | null;
@@ -44,12 +45,12 @@ export class KeyboardSource extends InputSource {
 
 		const document = manager.domElement?.ownerDocument ?? null;
 
-		if(document !== null) {
+		if(document !== null && manager.isPrimaryDOMSource(this)) {
 
 			this.manager = manager;
 			this.document = document;
-			document.addEventListener("keydown", manager);
-			document.addEventListener("keyup", manager);
+			document.addEventListener("keydown", this);
+			document.addEventListener("keyup", this);
 
 		}
 
@@ -61,14 +62,37 @@ export class KeyboardSource extends InputSource {
 
 	override detach(): void {
 
-		const { document, manager } = this;
+		const { document } = this;
 
-		if(document !== null && manager !== null) {
+		if(document !== null) {
 
-			document.removeEventListener("keydown", manager);
-			document.removeEventListener("keyup", manager);
+			document.removeEventListener("keydown", this);
+			document.removeEventListener("keyup", this);
 			this.document = null;
 			this.manager = null;
+
+		}
+
+	}
+
+	/**
+	 * Forwards fresh key presses and key releases to the manager.
+	 *
+	 * @param event - The native keyboard event.
+	 * @internal
+	 */
+
+	handleEvent(event: KeyboardEvent): void {
+
+		const input = event.code as KeyCode;
+
+		if(event.type === "keyup") {
+
+			this.manager?.releaseInput(input, null, event);
+
+		} else if(event.type === "keydown" && !event.repeat) {
+
+			this.manager?.pressInput(input, event.timeStamp, null, event);
 
 		}
 

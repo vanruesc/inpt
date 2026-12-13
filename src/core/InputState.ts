@@ -3,7 +3,6 @@ import { KeyCode } from "./enums/KeyCode.js";
 import { getModifierKey, Modifier } from "./enums/Modifier.js";
 import { Input } from "./Input.js";
 import { PhysicalInput } from "./PhysicalInput.js";
-import { PointerMovement } from "./PointerMovement.js";
 import { ReadonlyInputState } from "./ReadonlyInputState.js";
 import { SequenceProgress } from "./SequenceProgress.js";
 import { GamepadInput } from "./GamepadInput.js";
@@ -47,10 +46,10 @@ export class InputState implements ReadonlyInputState {
 	private pressIndex: number;
 
 	/**
-	 * The active pointers and their movement references.
+	 * The gesture-eligible contact count at the latest held binding reconciliation.
 	 */
 
-	readonly pointerMovement: PointerMovement;
+	activePointerCount: number;
 
 	/**
 	 * Constructs an empty input state.
@@ -63,13 +62,7 @@ export class InputState implements ReadonlyInputState {
 		this.sequences = new Map();
 		this.completedSequences = new Set();
 		this.pressIndex = 0;
-		this.pointerMovement = new PointerMovement();
-
-	}
-
-	get activePointerCount(): number {
-
-		return this.pointerMovement.gesturePointerCount;
+		this.activePointerCount = 0;
 
 	}
 
@@ -323,7 +316,7 @@ export class InputState implements ReadonlyInputState {
 		this.sequences.clear();
 		this.completedSequences.clear();
 		this.pressIndex = 0;
-		this.pointerMovement.clear();
+		this.activePointerCount = 0;
 
 	}
 

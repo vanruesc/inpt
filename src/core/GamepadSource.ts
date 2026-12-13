@@ -508,7 +508,7 @@ export class GamepadSource extends InputSource implements Disposable {
 			if(gamepad.buttons[index]?.pressed !== true) {
 
 				this.pressed.delete(index);
-				manager.releaseGamepadInput(this.buttons[index], this.id);
+				manager.releaseInput(this.buttons[index], this.id);
 
 				// Action listeners can synchronously reassign or dispose the source.
 				if(this.gamepad !== gamepad || this.manager !== manager) {
@@ -533,7 +533,7 @@ export class GamepadSource extends InputSource implements Disposable {
 
 				}
 
-				manager.pressGamepadInput(this.buttons[index], timeStamp, this.id);
+				manager.pressInput(this.buttons[index], timeStamp, this.id);
 
 				if(this.gamepad !== gamepad || this.manager !== manager) {
 

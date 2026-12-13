@@ -1,6 +1,7 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { InputManager, InputSettings, PointerButton } from "inpt";
+import { createInputManager, send } from "../../support/inputEvents.ts";
 
 describe("InputSettings", () => {
 
@@ -36,7 +37,7 @@ describe("InputSettings", () => {
 
 		const json = JSON.stringify(settings);
 		const loaded = new InputSettings();
-		const manager = new InputManager({ settings: loaded });
+		const manager = createInputManager({ settings: loaded });
 		const events: string[] = [];
 
 		manager.addEventListener("activate", ({ action }) => events.push(action));
@@ -84,9 +85,9 @@ describe("InputSettings", () => {
 			priority: 0
 		});
 
-		manager.handleEvent(Object.assign(new Event("keydown"), { code: "KeyA" }));
+		send(manager, "keydown", { code: "KeyA" });
 		loaded.bindings.applyDefault();
-		manager.handleEvent(Object.assign(new Event("keydown"), { code: "KeyA" }));
+		send(manager, "keydown", { code: "KeyA" });
 
 		assert.deepEqual(events, ["reset", "current-first", "reset", "default-first"]);
 

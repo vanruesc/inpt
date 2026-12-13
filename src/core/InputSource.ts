@@ -9,15 +9,6 @@ import type { InputManager } from "./InputManager.js";
 export abstract class InputSource {
 
 	/**
-	 * Receives the page's visibility before {@link attach} and whenever it changes while attached.
-	 * Override this method if the source needs to react to visibility changes.
-	 *
-	 * @param hidden - Whether the page is hidden. False when the manager has no document.
-	 */
-
-	setPageHidden(hidden: boolean): void {}
-
-	/**
 	 * Starts receiving input for an enabled manager.
 	 *
 	 * @param manager - The manager receiving input.
@@ -30,5 +21,22 @@ export abstract class InputSource {
 	 */
 
 	abstract detach(): void;
+
+	/**
+	 * Receives the page's visibility before {@link attach} and whenever it changes while attached.
+	 * Override this method if the source needs to react to visibility changes.
+	 *
+	 * @param hidden - Whether the page is hidden. False when the manager has no document.
+	 */
+
+	setPageHidden?(hidden: boolean): void;
+
+	/**
+	 * Clears source-owned input as part of a manager reset.
+	 *
+	 * @internal
+	 */
+
+	resetInputState?(): void;
 
 }

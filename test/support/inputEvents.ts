@@ -1,8 +1,8 @@
-import { PointerButton } from "inpt";
-import type { InputManager } from "inpt";
+import { InputManager, PointerButton } from "inpt";
+import type { InputManagerOptions } from "inpt";
 
 /**
- * Routes an input event through the manager.
+ * Dispatches an input event on the target where the source listens for it.
  *
  * @param manager - The manager under test.
  * @param type - The event type.
@@ -20,7 +20,36 @@ export function send(manager: InputManager, type: string, data: Record<string, u
 
 	}
 
-	manager.handleEvent(event);
+	const element = manager.domElement;
+
+	if(element === null) {
+
+		throw new Error("Input events require a test DOM target");
+
+	}
+
+	const document = element.ownerDocument;
+
+	switch(type) {
+
+		case "keydown":
+		case "keyup":
+		case "pointerup":
+		case "mouseup":
+		case "pointerlockchange":
+			document.dispatchEvent(event);
+			break;
+
+		case "blur":
+			document.defaultView?.dispatchEvent(event);
+			break;
+
+		default:
+			element.dispatchEvent(event);
+			break;
+
+	}
+
 	return event;
 
 }
@@ -70,15 +99,28 @@ export function touchTap(manager: InputManager, positions: readonly (readonly [n
 }
 
 /**
- * Creates a pointer lock target with controllable request completion.
+ * Creates a manager with a DOM event target for unit tests.
  *
- * @param requestPointerLock - The native request substitute.
+ * @param options - The manager options.
+ * @return The input manager.
+ */
+
+export function createInputManager(options?: InputManagerOptions): InputManager {
+
+	return new InputManager({ domElement: createInputTarget().element, ...options });
+
+}
+
+/**
+ * Creates an input target and document with native event dispatch.
+ *
  * @return The target and its document.
  */
 
-export function createPointerLockTarget(requestPointerLock: () => Promise<void>) {
+export function createInputTarget() {
 
 	const document = Object.assign(new EventTarget(), {
+		defaultView: new EventTarget(),
 		pointerLockElement: null as HTMLElement | null,
 		exitPointerLock() {
 
@@ -90,11 +132,25 @@ export function createPointerLockTarget(requestPointerLock: () => Promise<void>)
 
 	const element = Object.assign(new EventTarget(), {
 		ownerDocument: document,
-		style: { touchAction: "" },
-		requestPointerLock
+		style: { touchAction: "" }
 	});
 
 	return { document, element: element as unknown as HTMLElement };
+
+}
+
+/**
+ * Creates a pointer lock target with controllable request completion.
+ *
+ * @param requestPointerLock - The native request substitute.
+ * @return The target and its document.
+ */
+
+export function createPointerLockTarget(requestPointerLock: () => Promise<void>) {
+
+	const { document, element } = createInputTarget();
+	Object.assign(element, { requestPointerLock });
+	return { document, element };
 
 }
 
