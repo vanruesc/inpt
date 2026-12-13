@@ -69,7 +69,6 @@ bindings.bind({ action: "myAction", kind: "rotate", maxPointers: 3 });
 
 ```js
 manager.addEventListener("trigger", ({ action }) => console.log("trigger", action));
-manager.addEventListener("release", ({ action }) => console.log("release", action));
 manager.addEventListener("activate", ({ action }) => console.log("activate", action));
 manager.addEventListener("deactivate", ({ action }) => console.log("deactivate", action));
 manager.addEventListener("scale", ({ action, scale }) => console.log(action, scale));
