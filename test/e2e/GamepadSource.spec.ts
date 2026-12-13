@@ -1,5 +1,87 @@
 import { expect, test } from "./inputManagerFixture.ts";
 
+test("shares automatic polling and follows the manager lifecycle and rate", async({ page }) => {
+
+	const time = Date.UTC(2026, 0, 1);
+	await page.clock.install({ time });
+	await page.clock.pauseAt(time + 60_000);
+
+	const input = await page.evaluateHandle(() => {
+
+		const { GamepadSource, InputManager, record } = window.inputFixture;
+		const p1 = new GamepadSource({ index: 0, namespace: "p1" });
+		const p2 = new GamepadSource({ index: 1, namespace: "p2" });
+		const pads = [0, 1].map(index => ({
+			index,
+			id: String(index),
+			mapping: "standard",
+			connected: true,
+			buttons: [{ pressed: true }]
+		}));
+
+		const observations = { reads: 0 };
+		Object.defineProperty(navigator, "getGamepads", {
+			value: () => {
+
+				++observations.reads;
+				return pads;
+
+			}
+		});
+
+		const manager = new InputManager({ sources: [p1, p2] });
+		manager.settings.bindings.set([
+			{ action: "p1-jump", kind: "hold", input: "p1:South" },
+			{ action: "p2-jump", kind: "hold", input: "p2:South" }
+		]);
+
+		return { manager, observations, events: record(manager) };
+
+	});
+
+	const advance = async(milliseconds: number, reads: number): Promise<void> => {
+
+		await page.clock.runFor(milliseconds);
+		expect(await input.evaluate(({ observations }) => observations.reads)).toBe(reads);
+
+	};
+
+	const setHidden = async(hidden: boolean): Promise<void> => {
+
+		await page.evaluate(hidden => {
+
+			Object.defineProperty(document, "hidden", { configurable: true, value: hidden });
+			document.dispatchEvent(new Event("visibilitychange"));
+
+		}, hidden);
+
+	};
+
+	await advance(20, 1);
+	await input.evaluate(({ manager }) => { manager.settings.gamepad.pollingRateHz = 20; });
+	await advance(49, 1);
+	await advance(1, 2);
+	expect(await input.evaluate(({ events }) => events)).toEqual(["activate:p1-jump", "activate:p2-jump"]);
+
+	await setHidden(true);
+	await advance(100, 2);
+	await setHidden(false);
+	await advance(50, 3);
+
+	await input.evaluate(({ manager }) => { manager.settings.gamepad.pollingRateHz = 0; });
+	await advance(100, 3);
+	await input.evaluate(({ manager }) => { manager.settings.gamepad.pollingRateHz = 20; });
+	await advance(50, 4);
+
+	await input.evaluate(({ manager }) => { manager.enabled = false; });
+	await advance(100, 4);
+	await input.evaluate(({ manager }) => { manager.enabled = true; });
+	await advance(50, 5);
+	await input.evaluate(({ manager }) => manager.dispose());
+	await advance(100, 5);
+
+});
+
 test("polls one standard gamepad, rearms after reset, and clears disconnected buttons", async({ page }) => {
 
 	const events = await page.evaluate(() => {
@@ -8,6 +90,7 @@ test("polls one standard gamepad, rearms after reset, and clears disconnected bu
 		const gamepad = new GamepadSource();
 
 		const manager = new InputManager({ sources: [gamepad] });
+		manager.settings.gamepad.pollingRateHz = 0;
 		manager.settings.bindings.set([
 			{ action: "held", kind: "hold", input: "gamepad:South" },
 			{ action: "down", kind: "press", input: "gamepad:South" },
@@ -90,6 +173,7 @@ test("pauses gamepad input while hidden and requires fresh presses on return", a
 		const { GamepadSource, InputManager, record } = window.inputFixture;
 		const gamepad = new GamepadSource({ index: 0 });
 		const manager = new InputManager({ sources: [gamepad] });
+		manager.settings.gamepad.pollingRateHz = 0;
 		manager.settings.bindings.set([
 			{ action: "move", kind: "hold", input: "gamepad:South" },
 			{ action: "stop", kind: "release", input: "gamepad:South" },
@@ -99,13 +183,16 @@ test("pauses gamepad input while hidden and requires fresh presses on return", a
 		const events = record(manager);
 		const buttons = [{ pressed: true }, { pressed: false }];
 		const pad = { index: 0, id: "Test", mapping: "standard", connected: true, buttons };
+
 		let reads = 0;
-		Object.defineProperty(navigator, "getGamepads", { value: () => {
+		Object.defineProperty(navigator, "getGamepads", {
+			value: () => {
 
-			++reads;
-			return [pad];
+				++reads;
+				return [pad];
 
-		} });
+			}
+		});
 
 		/**
 		 * Simulates the page visibility transition in the test document.
@@ -169,6 +256,7 @@ test("shares one gamepad snapshot per tick and keeps players independent", async
 		const players = [p1, p2];
 
 		const manager = new InputManager({ sources: players });
+		manager.settings.gamepad.pollingRateHz = 0;
 		manager.settings.bindings.set([
 			{ action: "p1-jump", kind: "hold", input: "p1:South" },
 			{ action: "p2-jump", kind: "hold", input: "p2:South" },
@@ -264,6 +352,7 @@ test("shares one gamepad snapshot per tick and keeps players independent", async
 	});
 
 	expect(result.readsByTick).toEqual(Array<number>(10).fill(1));
+
 	expect(result.eventsByTick).toEqual([
 		["activate:p1-jump", "activate:p2-jump"],
 		["deactivate:p1-jump", "trigger:p1-jump-up"],
@@ -276,6 +365,7 @@ test("shares one gamepad snapshot per tick and keeps players independent", async
 		["deactivate:p2-jump", "trigger:p2-jump-up"],
 		["activate:p2-jump"]
 	]);
+
 	expect(result.indicesBeforeReassignment).toEqual([null, 0]);
 	expect(result.indicesAfterReassignment).toEqual([2, 0]);
 	expect(result.disconnectEvents).toEqual(["deactivate:p1-jump"]);

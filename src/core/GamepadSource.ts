@@ -76,7 +76,8 @@ export interface GamepadSourceOptions {
 }
 
 /**
- * Reports {@link GamepadButton | standard gamepad buttons}. Poll it with {@link update} or {@link updateAll}.
+ * Reports {@link GamepadButton | standard gamepad buttons}. The manager polls its attached gamepads together.
+ * Set `manager.settings.gamepad.pollingRateHz` to zero to poll with {@link update} or {@link updateAll}.
  * Polling skips hidden documents. Buttons held on return need a release and fresh press to trigger actions.
  *
  * @group Core
@@ -216,10 +217,26 @@ export class GamepadSource extends InputSource implements Disposable {
 
 	override detach(): void {
 
+		const manager = this.manager;
+
 		// A caller can disable the manager before its visibility listener runs.
 		this.ignoreHeldOnNextSample ||= this.view?.document.hidden === true;
 		this.manager = null;
 		this.observeDisconnect(null);
+
+		manager?.stopGamepadPollingIfIdle();
+
+	}
+
+	/**
+	 * Whether this source is attached to a manager.
+	 *
+	 * @internal
+	 */
+
+	get attached(): boolean {
+
+		return this.manager !== null;
 
 	}
 
@@ -294,21 +311,7 @@ export class GamepadSource extends InputSource implements Disposable {
 	}
 
 	/**
-	 * Polls the attached source. Reports releases before presses, in standard button order.
-	 *
-	 * Gamepad input should be polled independently of the rendering framerate.
-	 * - 60 Hz is a reasonable baseline.
-	 * - 120 Hz improves responsiveness for fast-paced inputs.
-	 * - 250 Hz is a practical upper target for most applications.
-	 *
-	 * @example
-	 * ```ts
-	 * const pollingRateHz = 60;
-	 * const timer = setInterval(() => gamepad.update(), 1000 / pollingRateHz);
-	 *
-	 * // Stop polling when no longer needed.
-	 * // clearInterval(timer);
-	 * ```
+	 * Polls one sample from the attached source. Reports releases before presses, in standard button order.
 	 *
 	 * @remarks Returns immediately when the associated document is hidden.
 	 * @param timeStamp - The sample time in milliseconds on the same clock as DOM events.

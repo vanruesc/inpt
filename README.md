@@ -84,18 +84,16 @@ import { GamepadSource, InputManager } from "inpt";
 const gamepad = new GamepadSource();
 const manager = new InputManager({ sources: [gamepad] });
 manager.settings.bindings.bind({ action: "jump", kind: "press", input: "gamepad:South" });
-
-// Poll gamepad input independently of the rendering framerate.
-const pollingRateHz = 60;
-const timer = setInterval(() => gamepad.update(), 1000 / pollingRateHz);
 ```
 
-Use `visibilitychange` to stop the polling timer when the page is hidden and restart it when visible.
+The manager polls its gamepads together at 60 Hz and pauses while the page is hidden. Change
+`manager.settings.gamepad.pollingRateHz` to set the rate. Set it to `0` to poll manually with
+`gamepad.update()` or `GamepadSource.updateAll()`.
 
 #### Multiple gamepads
 
 ```js
-// For multiple players, give each gamepad a distinct namespace and poll them together.
+// Give each player's gamepad a distinct namespace.
 const p1 = new GamepadSource({ index: 0, namespace: "p1" });
 const p2 = new GamepadSource({ index: 1, namespace: "p2" });
 
@@ -104,9 +102,6 @@ const p2 = new GamepadSource({ index: 1, namespace: "p2" });
 const manager = new InputManager({ sources: [p1, p2] });
 manager.settings.bindings.bind({ action: "p1-jump", kind: "hold", input: "p1:South" });
 manager.settings.bindings.bind({ action: "p2-jump", kind: "hold", input: "p2:South" });
-
-const pollingRateHz = 60;
-const timer = setInterval(() => GamepadSource.updateAll([p1, p2]), 1000 / pollingRateHz);
 ```
 
 When a player reconnects or switches controllers, call `p1.assign(controller.index)` with the connected gamepad your

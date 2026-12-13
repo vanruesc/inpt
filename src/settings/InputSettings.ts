@@ -1,12 +1,13 @@
 import { EventTarget } from "synthetic-event";
 import { Bindings } from "./bindings/Bindings.js";
+import { GamepadSettings } from "./GamepadSettings.js";
 import { InputSettingsJSON, inputSettingsVersion } from "./InputSettingsJSON.js";
 import { PointerSettings } from "./PointerSettings.js";
 import { SettingsEventMap } from "./SettingsEventMap.js";
 
 /**
- * Bindings and pointer settings. Calling `copy()` or `fromJSON()` emits one `change` event
- * after both sections have been applied.
+ * Bindings and device settings. Calling `copy()` or `fromJSON()` emits one `change` event
+ * after all sections have been applied.
  *
  * @group Settings
  */
@@ -14,7 +15,7 @@ import { SettingsEventMap } from "./SettingsEventMap.js";
 export class InputSettings extends EventTarget<SettingsEventMap> {
 
 	/**
-	 * Whether a bulk edit is applying both child settings.
+	 * Whether a bulk edit is applying child settings.
 	 */
 
 	private updating: boolean;
@@ -32,6 +33,12 @@ export class InputSettings extends EventTarget<SettingsEventMap> {
 	readonly pointer: PointerSettings;
 
 	/**
+	 * Gamepad settings.
+	 */
+
+	readonly gamepad: GamepadSettings;
+
+	/**
 	 * Constructs new input settings.
 	 */
 
@@ -42,8 +49,10 @@ export class InputSettings extends EventTarget<SettingsEventMap> {
 		this.updating = false;
 		this.bindings = new Bindings();
 		this.pointer = new PointerSettings();
+		this.gamepad = new GamepadSettings();
 		this.bindings.addEventListener("change", () => this.onChange());
 		this.pointer.addEventListener("change", () => this.onChange());
+		this.gamepad.addEventListener("change", () => this.onChange());
 
 	}
 
@@ -62,14 +71,15 @@ export class InputSettings extends EventTarget<SettingsEventMap> {
 	}
 
 	/**
-	 * Applies both child settings before emitting one settings-level change.
+	 * Applies all child settings before emitting one settings-level change.
 	 *
 	 * @param pointer - The pointer settings to apply.
+	 * @param gamepad - The gamepad settings to apply.
 	 * @param bindings - The bindings to apply.
 	 * @return This instance.
 	 */
 
-	private apply(pointer: PointerSettings, bindings: Bindings): this {
+	private apply(pointer: PointerSettings, gamepad: GamepadSettings, bindings: Bindings): this {
 
 		const updating = this.updating;
 		this.updating = true;
@@ -77,6 +87,7 @@ export class InputSettings extends EventTarget<SettingsEventMap> {
 		try {
 
 			this.pointer.copy(pointer);
+			this.gamepad.copy(gamepad);
 			this.bindings.copy(bindings);
 
 		} finally {
@@ -99,7 +110,7 @@ export class InputSettings extends EventTarget<SettingsEventMap> {
 
 	copy(settings: InputSettings): this {
 
-		return this.apply(settings.pointer, settings.bindings);
+		return this.apply(settings.pointer, settings.gamepad, settings.bindings);
 
 	}
 
@@ -120,7 +131,7 @@ export class InputSettings extends EventTarget<SettingsEventMap> {
 	 *
 	 * @param json - The serialized settings.
 	 * @return This instance.
-	 * @throws {RangeError} If the settings version is unsupported.
+	 * @throws {RangeError} If the settings version or gamepad polling rate is invalid.
 	 * @throws {TypeError} If a binding kind or wheel rotation is invalid.
 	 */
 
@@ -134,10 +145,12 @@ export class InputSettings extends EventTarget<SettingsEventMap> {
 
 		}
 
-		// Read both sections before notifying listeners of the change.
+		// Read all sections before notifying listeners of the change.
 		const bindings = new Bindings().fromJSON(data.bindings);
 		const pointer = new PointerSettings().fromJSON(data.pointer);
-		return this.apply(pointer, bindings);
+		const gamepad = new GamepadSettings().fromJSON(data.gamepad);
+
+		return this.apply(pointer, gamepad, bindings);
 
 	}
 
@@ -152,7 +165,8 @@ export class InputSettings extends EventTarget<SettingsEventMap> {
 		return {
 			version: inputSettingsVersion,
 			bindings: this.bindings.toJSON(),
-			pointer: this.pointer.toJSON()
+			pointer: this.pointer.toJSON(),
+			gamepad: this.gamepad.toJSON()
 		};
 
 	}

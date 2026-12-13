@@ -1,4 +1,5 @@
 import { BindingsJSON } from "./bindings/BindingsJSON.js";
+import { GamepadSettingsJSON } from "./GamepadSettingsJSON.js";
 import { PointerSettingsJSON } from "./PointerSettingsJSON.js";
 
 /**
@@ -38,5 +39,11 @@ export interface InputSettingsJSON {
 	 */
 
 	readonly pointer: PointerSettingsJSON;
+
+	/**
+	 * The gamepad settings.
+	 */
+
+	readonly gamepad: GamepadSettingsJSON;
 
 }

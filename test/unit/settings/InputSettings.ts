@@ -4,7 +4,7 @@ import { InputManager, InputSettings, PointerButton } from "inpt";
 
 describe("InputSettings", () => {
 
-	it("round-trips pointer settings and preserves current and default binding order", () => {
+	it("round-trips device settings and preserves current and default binding order", () => {
 
 		const settings = new InputSettings();
 
@@ -32,6 +32,7 @@ describe("InputSettings", () => {
 		settings.pointer.sensitivityY = 1.2;
 		settings.pointer.tapMaxDistance = 12;
 		settings.pointer.setLockBehavior(PointerButton.MAIN, "lock-hold");
+		settings.gamepad.pollingRateHz = 120;
 
 		const json = JSON.stringify(settings);
 		const loaded = new InputSettings();
@@ -46,6 +47,7 @@ describe("InputSettings", () => {
 		assert.equal(loaded.toJSON().version, 1);
 		assert.equal(JSON.stringify(loaded.clone()), json);
 		const { current, defaults } = loaded.toJSON().bindings;
+
 		assert.deepEqual(current.find(({ action }) => action === "confirm"), {
 			action: "confirm",
 			kind: "release",
@@ -53,6 +55,7 @@ describe("InputSettings", () => {
 			requires: [],
 			priority: 0
 		});
+
 		assert.deepEqual(current.find(({ action }) => action === "open"), {
 			action: "open",
 			kind: "tap",
@@ -62,6 +65,7 @@ describe("InputSettings", () => {
 			requires: [],
 			priority: 0
 		});
+
 		assert.deepEqual(current.find(({ action }) => action === "pinch"), {
 			action: "pinch",
 			kind: "pinch",
@@ -70,6 +74,7 @@ describe("InputSettings", () => {
 			requires: ["Ctrl"],
 			priority: 0
 		});
+
 		assert.deepEqual(defaults.find(({ action }) => action === "rotate"), {
 			action: "rotate",
 			kind: "rotate",
@@ -93,6 +98,7 @@ describe("InputSettings", () => {
 		const source = new InputSettings();
 
 		source.pointer.sensitivityX = 2;
+		source.gamepad.pollingRateHz = 120;
 		source.bindings.bind({ action: "new", ...input });
 
 		for(const method of ["copy", "fromJSON"] as const) {
@@ -102,12 +108,16 @@ describe("InputSettings", () => {
 
 			settings.bindings.bind({ action: "old", ...input });
 
-			const snapshots: [number, string][] = [];
+			const snapshots: [number, number, string][] = [];
 			let resets = 0;
 
 			settings.addEventListener("change", () => {
 
-				snapshots.push([settings.pointer.sensitivityX, settings.bindings.toJSON().current[0].action]);
+				snapshots.push([
+					settings.pointer.sensitivityX,
+					settings.gamepad.pollingRateHz,
+					settings.bindings.toJSON().current[0].action
+				]);
 
 			});
 
@@ -123,7 +133,7 @@ describe("InputSettings", () => {
 
 			}
 
-			assert.deepEqual(snapshots, [[2, "new"]]);
+			assert.deepEqual(snapshots, [[2, 120, "new"]]);
 			assert.equal(resets, 1);
 
 		}
@@ -137,6 +147,7 @@ describe("InputSettings", () => {
 		assert.throws(() => bindings.bind({ action: "rotate", kind: "rotate", minPointers: 2 }), RangeError);
 		assert.throws(() => bindings.bind({ action: "rotate", kind: "rotate", minPointers: 3.5 }), RangeError);
 		assert.throws(() => bindings.bind({ action: "zoom", kind: "pinch", maxPointers: 1 }), RangeError);
+
 		const invalidBounds = { action: "rotate", kind: "rotate", minPointers: 4, maxPointers: 3 } as const;
 		assert.throws(() => bindings.bind(invalidBounds), RangeError);
 		assert.throws(() => bindings.bind({ action: "rotate", kind: "rotate", maxPointers: 3.5 }), RangeError);
@@ -149,13 +160,15 @@ describe("InputSettings", () => {
 
 	});
 
-	it("rejects unknown versions before applying any changes", () => {
+	it("rejects invalid settings before applying any changes", () => {
 
 		const settings = new InputSettings();
 		settings.bindings.bind({ action: "current", kind: "hold", input: "KeyA" });
 		const json = JSON.stringify(settings);
 
 		assert.throws(() => settings.fromJSON("{\"version\":2}"), RangeError);
+		const invalid = { ...settings.toJSON(), gamepad: { pollingRateHz: -1 } };
+		assert.throws(() => settings.fromJSON(invalid), RangeError);
 		assert.equal(JSON.stringify(settings), json);
 
 	});

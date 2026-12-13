@@ -9,6 +9,7 @@ import { Disposable } from "./Disposable.js";
 import { KeyCode } from "./enums/KeyCode.js";
 import { PointerButton } from "./enums/PointerButton.js";
 import { GamepadInput } from "./GamepadInput.js";
+import { GamepadSource } from "./GamepadSource.js";
 import { InputManagerEventMap } from "./InputManagerEventMap.js";
 import { InputSource } from "./InputSource.js";
 import { InputState } from "./InputState.js";
@@ -76,10 +77,22 @@ export class InputManager extends EventTarget<InputManagerEventMap> implements D
 	private _enabled: boolean;
 
 	/**
+	 * The shared polling interval and the window responsible for clearing it.
+	 */
+
+	private gamepadTimer: { readonly view: Window; readonly id: number } | null;
+
+	/**
 	 * The sources configured on this manager.
 	 */
 
 	private readonly sources: readonly InputSource[];
+
+	/**
+	 * The configured gamepads, polled together in source order.
+	 */
+
+	private readonly gamepadSources: readonly GamepadSource[];
 
 	/**
 	 * Whether pointer-specific state and DOM side effects are enabled.
@@ -189,7 +202,10 @@ export class InputManager extends EventTarget<InputManagerEventMap> implements D
 
 		this._domElement = domElement;
 		this._enabled = false;
+
+		this.gamepadTimer = null;
 		this.sources = Array.from(new Set(sources));
+		this.gamepadSources = this.sources.filter(source => source instanceof GamepadSource);
 		this.hasPointerSource = this.sources.some(source => source instanceof PointerSource);
 		this.hasDOMSource = this.hasPointerSource || this.sources.some(source => source instanceof KeyboardSource);
 		this.sourcesAttached = false;
@@ -359,6 +375,70 @@ export class InputManager extends EventTarget<InputManagerEventMap> implements D
 	}
 
 	/**
+	 * Stops the shared interval when the last gamepad source detaches.
+	 *
+	 * @internal
+	 */
+
+	stopGamepadPollingIfIdle(): void {
+
+		if(this.gamepadTimer !== null && !this.gamepadSources.some(source => source.attached)) {
+
+			this.stopGamepadPolling();
+
+		}
+
+	}
+
+	/**
+	 * Clears the gamepad interval in the window where it was created.
+	 */
+
+	private stopGamepadPolling(): void {
+
+		const timer = this.gamepadTimer;
+
+		if(timer !== null) {
+
+			timer.view.clearInterval(timer.id);
+			this.gamepadTimer = null;
+
+		}
+
+	}
+
+	/**
+	 * Applies the current polling rate for attached gamepads on a visible page.
+	 */
+
+	private restartGamepadPolling(): void {
+
+		this.stopGamepadPolling();
+		const rate = this.settings.gamepad.pollingRateHz;
+
+		if(!this.sourcesAttached || rate === 0 || !this.gamepadSources.some(source => source.attached)) {
+
+			return;
+
+		}
+
+		const document = this.visibilityDocument;
+		const view = document?.defaultView ?? globalThis.window ?? null;
+
+		if(view !== null && document?.hidden !== true) {
+
+			const id = view.setInterval(
+				() => GamepadSource.updateAll(this.gamepadSources, view.performance.now()),
+				1000 / rate
+			);
+
+			this.gamepadTimer = { view, id };
+
+		}
+
+	}
+
+	/**
 	 * The document whose visibility controls the configured inputs.
 	 */
 
@@ -407,6 +487,13 @@ export class InputManager extends EventTarget<InputManagerEventMap> implements D
 
 		}
 
+		if(this.sourcesAttached && this.gamepadSources.length > 0) {
+
+			this.settings.gamepad.addEventListener("change", this);
+			this.restartGamepadPolling();
+
+		}
+
 	}
 
 	/**
@@ -422,6 +509,8 @@ export class InputManager extends EventTarget<InputManagerEventMap> implements D
 		}
 
 		this.sourcesAttached = false;
+		this.stopGamepadPolling();
+		this.settings.gamepad.removeEventListener("change", this);
 		this.visibilityDocument?.removeEventListener("visibilitychange", this);
 
 		if(this.hasDOMSource) {
@@ -973,6 +1062,12 @@ export class InputManager extends EventTarget<InputManagerEventMap> implements D
 
 		const hidden = this.visibilityDocument?.hidden === true;
 
+		if(hidden) {
+
+			this.stopGamepadPolling();
+
+		}
+
 		for(const source of this.sources) {
 
 			source.setPageHidden(hidden);
@@ -983,12 +1078,36 @@ export class InputManager extends EventTarget<InputManagerEventMap> implements D
 
 			this.resetInputState();
 
+		} else {
+
+			this.restartGamepadPolling();
+
 		}
 
 	}
 
 	/**
-	 * Routes events subscribed to by the DOM sources and handles binding changes.
+	 * Applies a polling rate change or clears input after bindings change.
+	 *
+	 * @param event - The change event from the settings object.
+	 */
+
+	private onSettingsChange(event: Event): void {
+
+		if(event.target === this.settings.gamepad) {
+
+			this.restartGamepadPolling();
+
+		} else {
+
+			this.resetInputState();
+
+		}
+
+	}
+
+	/**
+	 * Routes DOM and settings events.
 	 *
 	 * @param event - The event.
 	 * @internal
@@ -1058,6 +1177,9 @@ export class InputManager extends EventTarget<InputManagerEventMap> implements D
 				break;
 
 			case "change":
+				this.onSettingsChange(event);
+				break;
+
 			case "blur":
 				this.resetInputState();
 				break;
