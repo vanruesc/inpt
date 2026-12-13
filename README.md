@@ -3,17 +3,21 @@
 [![CI](https://github.com/vanruesc/inpt/actions/workflows/ci.yml/badge.svg)](https://github.com/vanruesc/inpt/actions/workflows/ci.yml)
 [![Version](https://badgen.net/npm/v/inpt?color=green)](https://www.npmjs.com/package/inpt)
 
-An advanced input manager for interactive applications that routes complex inputs to named actions.
+An input manager for interactive applications that routes inputs to named actions.
 
 *[Demo](https://vanruesc.github.io/inpt/demo)&ensp;&middot;&ensp;[API reference](https://vanruesc.github.io/inpt/docs)*
 
 ## Features
 
-- Held actions and shortcuts with modifiers, ordered combinations, and key sequences.
-- Mouse clicks, wheel shortcuts, and touch and pen taps, including multi-finger touch taps.
-- Pinch, rotation, and multi-touch panning for canvas and viewport controls.
-- Per-button pointer lock for camera controls and dragging.
-- Fully configurable with JSON import/export for bindings, defaults and input device settings.
+- Complex input combinations with modifiers
+- Mouse button and wheel shortcuts
+- Multi-finger touch and pen taps
+- Pinch, rotate and drag gestures
+- Multiplayer gamepad support
+- Configurable bindings with sane defaults
+- Stackable bindings for different contexts
+- Per-button pointer lock behavior
+- Settings JSON import/export
 
 ## Installation
 
