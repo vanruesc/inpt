@@ -98,8 +98,9 @@ Settings save each context's current bindings and defaults. Load settings before
 can fill in missing definitions and keep saved rebindings. Use `getContext(id)` to edit a context from a controls screen.
 
 By default, unmatched inputs fall through to older contexts and then to the base bindings. Modal contexts stop that
-fallback. Held controls are matched again when contexts change, so movement can continue through an overlay or resume
-when a modal closes. Unfinished sequences, clicks, and taps start fresh.
+fallback. Changes to current bindings and context switches rematch held controls and clear unfinished gestures and sequences.
+The manager updates after receiving the bindings change event. Input dispatched synchronously from a settings change
+listener can still use the previous bindings. Each gamepad button transition uses the bindings active when it is processed.
 Pointer lock follows the global pointer settings in every context.
 
 ### Gamepads

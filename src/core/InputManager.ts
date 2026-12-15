@@ -1,11 +1,10 @@
 import { Event, EventTarget } from "synthetic-event";
+import { BindingMatcher } from "../settings/bindings/BindingMatcher.js";
 import { BindingPrimary } from "../settings/bindings/BindingPrimary.js";
 import { ClickMatch } from "../settings/bindings/ClickMatch.js";
 import { ClickTriggerEvent } from "../settings/bindings/ClickTriggerEvent.js";
 import { RegisteredBinding } from "../settings/bindings/RegisteredBinding.js";
 import { InputSettings } from "../settings/InputSettings.js";
-import { ActiveBindingLayers } from "./ActiveBindingLayers.js";
-import { BindingContexts } from "./BindingContexts.js";
 import { Disposable } from "./Disposable.js";
 import { WheelRotation } from "./enums/WheelRotation.js";
 import { GamepadInput } from "./GamepadInput.js";
@@ -132,19 +131,19 @@ export class InputManager extends EventTarget<InputManagerEventMap> implements D
 	private readonly matchedActions: Set<string>;
 
 	/**
-	 * The temporary layers and their effective binding matcher.
+	 * Active context IDs in stack order, from oldest to newest.
 	 */
 
-	private readonly contexts: BindingContexts;
+	private readonly activeContexts: string[];
 
 	/**
-	 * The binding layers last applied to held actions. Matching may resolve a newer snapshot inside a listener.
+	 * The matcher for the current binding layers.
 	 */
 
-	private appliedBindings: ActiveBindingLayers;
+	private matcher: BindingMatcher;
 
 	/**
-	 * Changes when a listener resets inputs during action dispatch.
+	 * Invalidates pending actions when bindings are rebuilt or input is cleared.
 	 */
 
 	private revision: number;
@@ -176,7 +175,7 @@ export class InputManager extends EventTarget<InputManagerEventMap> implements D
 		super();
 
 		this._domElement = domElement;
-		this._enabled = false;
+		this._enabled = true;
 
 		this.gamepadTimer = null;
 		this.sources = Array.from(new Set(sources));
@@ -190,12 +189,13 @@ export class InputManager extends EventTarget<InputManagerEventMap> implements D
 		this.activeActions = new Set();
 		this.heldMatches = new Map();
 		this.matchedActions = new Set();
-		this.contexts = new BindingContexts(settings.bindings);
-		this.appliedBindings = this.contexts.snapshot;
+		this.activeContexts = [];
+		this.matcher = new BindingMatcher([settings.bindings.registeredBindings]);
 		this.revision = 0;
 		this.reconciliation = 0;
 
-		this.enabled = true;
+		settings.bindings.addEventListener("change", this);
+		this.attachSources();
 
 	}
 
@@ -254,7 +254,7 @@ export class InputManager extends EventTarget<InputManagerEventMap> implements D
 
 		if(value) {
 
-			this.appliedBindings = this.contexts.snapshot;
+			this.onBindingsChange();
 			this.settings.bindings.addEventListener("change", this);
 			this.attachSources();
 
@@ -271,11 +271,13 @@ export class InputManager extends EventTarget<InputManagerEventMap> implements D
 	/**
 	 * Activates a context declared in `settings.bindings` above the current layers. The newest match takes precedence.
 	 * Within a layer, matches are ranked by priority, specificity, and registration order.
-	 * A modal context stops fallback even when it is empty. Press and sequence triggers compete together,
-	 * while held actions compete independently per primary input or gesture.
+	 *
+	 * A modal context stops fallback even when it is empty. Press and sequence triggers compete together, while held
+	 * actions compete independently per primary input or gesture.
 	 *
 	 * Changing contexts while enabled rematches held controls and cancels unfinished sequences, clicks, and taps.
 	 * A control that is already down can activate a newly matched hold.
+	 *
 	 * Activations belong to this manager. If settings are replaced, active IDs without definitions are skipped.
 	 *
 	 * @param id - The context identifier. The same ID can be pushed more than once.
@@ -284,7 +286,13 @@ export class InputManager extends EventTarget<InputManagerEventMap> implements D
 
 	pushContext(id: string): void {
 
-		this.contexts.push(id);
+		if(this.settings.bindings.getContextDefinition(id) === null) {
+
+			throw new RangeError(`Unknown input context: ${id}`);
+
+		}
+
+		this.activeContexts.push(id);
 		this.onBindingsChange();
 
 	}
@@ -298,19 +306,58 @@ export class InputManager extends EventTarget<InputManagerEventMap> implements D
 
 	popContext(id: string): boolean {
 
-		const removed = this.contexts.pop(id);
-		if(removed) {
+		const index = this.activeContexts.lastIndexOf(id);
 
-			this.onBindingsChange();
+		if(index < 0) {
+
+			return false;
 
 		}
 
-		return removed;
+		this.activeContexts.splice(index, 1);
+		this.onBindingsChange();
+		return true;
 
 	}
 
 	/**
-	 * Applies changes to eligible bindings, preserving held controls for context changes.
+	 * Resolves the eligible binding lists from the newest context down to a modal context or the base bindings.
+	 *
+	 * @return The lists in matching order.
+	 */
+
+	private resolveBindingLayers(): readonly (readonly RegisteredBinding[])[] {
+
+		const { bindings } = this.settings;
+		const layers: (readonly RegisteredBinding[])[] = [];
+
+		for(let i = this.activeContexts.length - 1; i >= 0; --i) {
+
+			const context = bindings.getContextDefinition(this.activeContexts[i]);
+
+			if(context === null) {
+
+				continue;
+
+			}
+
+			layers.push(context.bindings.registeredBindings);
+
+			if(context.mode === "modal") {
+
+				return layers;
+
+			}
+
+		}
+
+		layers.push(bindings.registeredBindings);
+		return layers;
+
+	}
+
+	/**
+	 * Rebuilds the matcher after a binding edit or stack change and rematches the held controls.
 	 */
 
 	private onBindingsChange(): void {
@@ -321,21 +368,13 @@ export class InputManager extends EventTarget<InputManagerEventMap> implements D
 
 		}
 
-		const previous = this.appliedBindings;
-		const current = this.contexts.snapshot;
-		this.appliedBindings = current;
+		this.matcher = new BindingMatcher(this.resolveBindingLayers());
 
-		if(current.includesBase && current.base !== previous.base) {
+		++this.revision;
 
-			this.resetInputState();
-
-		} else if(current.matcher !== previous.matcher) {
-
-			this.inputState.clearSequences();
-			this.pointerSource?.clearGestures();
-			this.reconcileActions();
-
-		}
+		this.inputState.clearSequences();
+		this.pointerSource?.clearGestures();
+		this.reconcileActions();
 
 	}
 
@@ -366,7 +405,7 @@ export class InputManager extends EventTarget<InputManagerEventMap> implements D
 	}
 
 	/**
-	 * The version of the shared input state, used to discard pending work after a reset.
+	 * The version used to discard pending input work after a binding change or reset.
 	 *
 	 * @internal
 	 */
@@ -374,18 +413,6 @@ export class InputManager extends EventTarget<InputManagerEventMap> implements D
 	get inputRevision(): number {
 
 		return this.revision;
-
-	}
-
-	/**
-	 * An identity token for the eligible bindings, used to discard stale actions during dispatch.
-	 *
-	 * @internal
-	 */
-
-	get bindingSnapshot(): object {
-
-		return this.contexts.matcher;
 
 	}
 
@@ -425,7 +452,7 @@ export class InputManager extends EventTarget<InputManagerEventMap> implements D
 
 	matchWheel(rotation: WheelRotation): string | undefined {
 
-		return this.contexts.matcher.matchWheel(rotation, this.inputState);
+		return this.matcher.matchWheel(rotation, this.inputState);
 
 	}
 
@@ -441,7 +468,7 @@ export class InputManager extends EventTarget<InputManagerEventMap> implements D
 
 	matchClick(event: ClickTriggerEvent, count: number, pointers: number): ClickMatch | undefined {
 
-		return this.contexts.matcher.matchClick(event, count, this.inputState, pointers);
+		return this.matcher.matchClick(event, count, this.inputState, pointers);
 
 	}
 
@@ -454,34 +481,7 @@ export class InputManager extends EventTarget<InputManagerEventMap> implements D
 
 	matchesContextMenu(): boolean {
 
-		return this.contexts.matcher.matchesContextMenu(this.inputState);
-
-	}
-
-	/**
-	 * Updates a gamepad hold without evaluating press, release, or sequence triggers.
-	 *
-	 * @param input - The namespaced gamepad button.
-	 * @param source - The gamepad source's runtime identity.
-	 * @param pressed - Whether the button is down.
-	 * @internal
-	 */
-
-	setGamepadHold(input: GamepadInput, source: symbol, pressed: boolean): void {
-
-		if(!this.enabled) {
-
-			return;
-
-		}
-
-		const changed = pressed ? this.inputState.press(input, source) : this.inputState.release(input, source);
-
-		if(changed) {
-
-			this.reconcileActions();
-
-		}
+		return this.matcher.matchesContextMenu(this.inputState);
 
 	}
 
@@ -720,7 +720,7 @@ export class InputManager extends EventTarget<InputManagerEventMap> implements D
 		const actions = this.matchedActions;
 
 		this.inputState.activePointerCount = this.pointerSource?.gesturePointerCount ?? 0;
-		this.contexts.matcher.matchHeld(this.inputState, matches);
+		this.matcher.matchHeld(this.inputState, matches);
 		actions.clear();
 
 		for(const binding of matches.values()) {
@@ -806,13 +806,12 @@ export class InputManager extends EventTarget<InputManagerEventMap> implements D
 		}
 
 		const revision = this.revision;
-		const matcher = this.contexts.matcher;
 		let trigger: string | null = null;
 
 		if(pressed) {
 
-			this.inputState.advanceSequences(matcher.sequenceBindings, input, timeStamp);
-			trigger = matcher.matchPress(input, this.inputState) ?? null;
+			this.inputState.advanceSequences(this.matcher.sequenceBindings, input, timeStamp);
+			trigger = this.matcher.matchPress(input, this.inputState) ?? null;
 
 		}
 
@@ -822,7 +821,7 @@ export class InputManager extends EventTarget<InputManagerEventMap> implements D
 
 		}
 
-		if(trigger !== null && revision === this.revision && matcher === this.contexts.matcher) {
+		if(trigger !== null && revision === this.revision) {
 
 			this.trigger(trigger);
 
@@ -858,11 +857,10 @@ export class InputManager extends EventTarget<InputManagerEventMap> implements D
 		}
 
 		const revision = this.revision;
-		const matcher = this.contexts.matcher;
-		const action = typeof input === "number" ? undefined : matcher.matchRelease(input, this.inputState);
+		const action = typeof input === "number" ? undefined : this.matcher.matchRelease(input, this.inputState);
 		this.reconcileActions();
 
-		if(action !== undefined && revision === this.revision && matcher === this.contexts.matcher) {
+		if(action !== undefined && revision === this.revision) {
 
 			event?.preventDefault();
 			this.trigger(action);

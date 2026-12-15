@@ -54,7 +54,7 @@ export interface InputManagerEventMap {
 
 	/**
 	 * Fires after active actions end and the manager clears held inputs, sequences, and pending gestures.
-	 * Edits to eligible base bindings, loss of focus, and disabling the manager can cause a reset.
+	 * Loss of focus, pointer interruption, and disabling the manager can cause a reset.
 	 */
 
 	reset: Event<"reset">;

@@ -40,14 +40,14 @@ export class BindingMatcher {
 	readonly sequenceBindings: readonly SequenceBinding[];
 
 	/**
-	 * Snapshots eligible layers and indexes their sequences.
+	 * Retains eligible layers and indexes their sequences.
 	 *
-	 * @param layers - The eligible layers in matching order.
+	 * @param layers - The eligible layers in matching order. Binding edits replace these lists.
 	 */
 
 	constructor(layers: readonly (readonly RegisteredBinding[])[]) {
 
-		this.layers = layers.map(layer => layer.slice());
+		this.layers = layers;
 		this.layerMatches = new Map();
 
 		const sequences: SequenceBinding[] = [];

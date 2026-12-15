@@ -26,20 +26,6 @@ export interface RegisteredBindingLists {
 }
 
 /**
- * Receives binding edits before the set notifies its own listeners.
- */
-
-interface BindingSetOwner {
-
-	/**
-	 * Publishes the edit to the registry.
-	 */
-
-	onBindingSetChange(): void;
-
-}
-
-/**
  * The editable current and default bindings for a single layer.
  *
  * Competing matches are ranked by higher priority, more required inputs, then earlier registration.
@@ -51,7 +37,7 @@ interface BindingSetOwner {
 export class BindingSet extends EventTarget<SettingsEventMap> {
 
 	/**
-	 * The current bindings in registration order. Edits replace this array so matchers can compare snapshots.
+	 * The current bindings in registration order. Edits replace the array so matchers can retain it safely.
 	 */
 
 	private current: readonly RegisteredBinding[];
@@ -61,12 +47,6 @@ export class BindingSet extends EventTarget<SettingsEventMap> {
 	 */
 
 	private defaults: readonly RegisteredBinding[];
-
-	/**
-	 * The registry that owns this named set, if any.
-	 */
-
-	private owner: BindingSetOwner | null;
 
 	/**
 	 * Constructs a binding set.
@@ -80,7 +60,6 @@ export class BindingSet extends EventTarget<SettingsEventMap> {
 
 		this.current = current.map(createRegisteredBinding);
 		this.defaults = defaults.map(createRegisteredBinding);
-		this.owner = null;
 
 	}
 
@@ -250,25 +229,11 @@ export class BindingSet extends EventTarget<SettingsEventMap> {
 	}
 
 	/**
-	 * Associates a named set with its registry.
-	 *
-	 * @param owner - The owning registry, or null when the set is detached.
-	 * @internal
-	 */
-
-	setOwner(owner: BindingSetOwner | null): void {
-
-		this.owner = owner;
-
-	}
-
-	/**
-	 * Publishes an edit to the registry before notifying the set's listeners.
+	 * Publishes an edit to the current bindings.
 	 */
 
 	protected onChange(): void {
 
-		this.owner?.onBindingSetChange();
 		this.dispatchEvent({ type: "change" });
 
 	}

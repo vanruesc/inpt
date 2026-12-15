@@ -555,7 +555,6 @@ export class PointerSource extends InputSource {
 
 		event.preventDefault();
 		const revision = manager.inputRevision;
-		const bindings = manager.bindingSnapshot;
 
 		if(vertical !== undefined) {
 
@@ -563,9 +562,8 @@ export class PointerSource extends InputSource {
 
 		}
 
-		// A trigger listener can reset the manager or replace its bindings during dispatch.
-		if(horizontal !== undefined && horizontal !== vertical && revision === manager.inputRevision &&
-			bindings === manager.bindingSnapshot) {
+		// A trigger listener can edit bindings or reset the manager during dispatch.
+		if(horizontal !== undefined && horizontal !== vertical && revision === manager.inputRevision) {
 
 			manager.trigger(horizontal);
 

@@ -60,12 +60,6 @@ export class Bindings extends BindingSet {
 	private contexts: Map<string, BindingContext>;
 
 	/**
-	 * The version of the base and named bindings.
-	 */
-
-	private currentRevision: number;
-
-	/**
 	 * Constructs a registry with an empty base and no contexts.
 	 */
 
@@ -74,7 +68,6 @@ export class Bindings extends BindingSet {
 		super();
 
 		this.contexts = new Map();
-		this.currentRevision = 0;
 
 	}
 
@@ -110,7 +103,7 @@ export class Bindings extends BindingSet {
 		validateContext(id, mode);
 		const bindings = new BindingSet().setDefault(defaults).applyDefault();
 		this.contexts.set(id, { bindings, mode });
-		bindings.setOwner(this);
+		bindings.addEventListener("change", this);
 		this.onChange();
 		return bindings;
 
@@ -144,35 +137,12 @@ export class Bindings extends BindingSet {
 	}
 
 	/**
-	 * The version of the registry, updated before change listeners run.
-	 *
-	 * @internal
-	 */
-
-	get revision(): number {
-
-		return this.currentRevision;
-
-	}
-
-	/**
-	 * Invalidates matching snapshots and publishes a registry change.
-	 */
-
-	protected override onChange(): void {
-
-		++this.currentRevision;
-		super.onChange();
-
-	}
-
-	/**
 	 * Forwards edits from a context's binding set.
 	 *
 	 * @internal
 	 */
 
-	onBindingSetChange(): void {
+	handleEvent(): void {
 
 		this.onChange();
 
@@ -190,13 +160,13 @@ export class Bindings extends BindingSet {
 
 		for(const { bindings } of this.contexts.values()) {
 
-			bindings.setOwner(null);
+			bindings.removeEventListener("change", this);
 
 		}
 
 		for(const { bindings } of contexts.values()) {
 
-			bindings.setOwner(this);
+			bindings.addEventListener("change", this);
 
 		}
 

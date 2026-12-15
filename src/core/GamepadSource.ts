@@ -51,26 +51,6 @@ function isStandardGamepad(gamepad: Gamepad | null | undefined): gamepad is Game
 }
 
 /**
- * The manager's binding and input state at the start of a gamepad poll.
- */
-
-interface GamepadPoll {
-
-	/**
-	 * The identity of the eligible binding layers.
-	 */
-
-	readonly bindings: object;
-
-	/**
-	 * The input revision used to avoid carrying holds across an input reset.
-	 */
-
-	readonly inputRevision: number;
-
-}
-
-/**
  * Options for a gamepad input source.
  *
  * @group Core
@@ -97,9 +77,10 @@ export interface GamepadSourceOptions {
 
 /**
  * Reports {@link GamepadButton | standard gamepad buttons}. The manager polls its attached gamepads together.
- * Set `manager.settings.gamepad.pollingRateHz` to zero to poll with {@link update} or {@link updateAll}.
+ *
+ * Set `manager.settings.gamepad.pollingRateHz` to `0` to poll with {@link update} or {@link updateAll}.
  * Polling skips hidden documents. Buttons held on return need a release and fresh press to trigger actions.
- * If a context changes during a poll, remaining new presses can match holds on the next poll.
+ * Each button transition uses the bindings active when it is processed.
  *
  * @group Core
  */
@@ -135,12 +116,6 @@ export class GamepadSource extends InputSource implements Disposable {
 	 */
 
 	private readonly pressed: Set<number>;
-
-	/**
-	 * Buttons first seen after a context change, eligible for held actions on the next sample.
-	 */
-
-	private readonly deferredPresses: Set<number>;
 
 	/**
 	 * Whether buttons already down in the next sample need a fresh press.
@@ -201,7 +176,6 @@ export class GamepadSource extends InputSource implements Disposable {
 		this.buttons = standardButtons.map<GamepadInput>(button => `${this.prefix}${button}`);
 		this.manager = null;
 		this.pressed = new Set();
-		this.deferredPresses = new Set();
 		this.ignoreHeldOnNextSample = false;
 		this.assignment = "auto";
 		this.gamepad = null;
@@ -250,7 +224,6 @@ export class GamepadSource extends InputSource implements Disposable {
 		// A caller can disable the manager before its visibility listener runs.
 		this.ignoreHeldOnNextSample ||= this.view?.document.hidden === true;
 		this.manager = null;
-		this.deferredPresses.clear();
 		this.observeDisconnect(null);
 
 		manager?.stopGamepadPollingIfIdle();
@@ -278,18 +251,6 @@ export class GamepadSource extends InputSource implements Disposable {
 	override setPageHidden(hidden: boolean): void {
 
 		this.ignoreHeldOnNextSample ||= hidden;
-
-	}
-
-	/**
-	 * Drops deferred presses on a reset. Buttons already down still need a fresh press.
-	 *
-	 * @internal
-	 */
-
-	override resetInputState(): void {
-
-		this.deferredPresses.clear();
 
 	}
 
@@ -360,9 +321,7 @@ export class GamepadSource extends InputSource implements Disposable {
 
 	update(timeStamp = performance.now()): void {
 
-		const manager = this.manager;
-
-		if(manager === null) {
+		if(this.manager === null) {
 
 			return;
 
@@ -372,8 +331,7 @@ export class GamepadSource extends InputSource implements Disposable {
 
 		if(view?.document.hidden !== true) {
 
-			const poll = { bindings: manager.bindingSnapshot, inputRevision: manager.inputRevision };
-			this.sample(readGamepads(view?.navigator ?? globalThis.navigator), view, timeStamp, poll);
+			this.sample(readGamepads(view?.navigator ?? globalThis.navigator), view, timeStamp);
 
 		}
 
@@ -389,17 +347,13 @@ export class GamepadSource extends InputSource implements Disposable {
 	static updateAll(sources: readonly GamepadSource[], timeStamp = performance.now()): void {
 
 		let first: GamepadSource | null = null;
-		// A button can change the bindings before this sample reaches the next controller.
-		const polls = new Map<InputManager, GamepadPoll>();
 
 		for(const source of sources) {
 
-			const manager = source.manager;
+			if(source.manager !== null) {
 
-			if(manager !== null) {
-
-				first ??= source;
-				polls.set(manager, { bindings: manager.bindingSnapshot, inputRevision: manager.inputRevision });
+				first = source;
+				break;
 
 			}
 
@@ -423,13 +377,7 @@ export class GamepadSource extends InputSource implements Disposable {
 
 		for(const source of sources) {
 
-			const poll = source.manager === null ? undefined : polls.get(source.manager);
-
-			if(poll !== undefined) {
-
-				source.sample(gamepads, view, timeStamp, poll);
-
-			}
+			source.sample(gamepads, view, timeStamp);
 
 		}
 
@@ -441,11 +389,9 @@ export class GamepadSource extends InputSource implements Disposable {
 	 * @param gamepads - The gamepad slots returned by the browser for this tick.
 	 * @param view - The window that supplied the snapshot, if available.
 	 * @param timeStamp - The time of the sample.
-	 * @param poll - The manager's state at the start of the poll.
 	 */
 
-	private sample(gamepads: readonly (Gamepad | null)[], view: Window | null, timeStamp: number,
-		poll: GamepadPoll): void {
+	private sample(gamepads: readonly (Gamepad | null)[], view: Window | null, timeStamp: number): void {
 
 		if(this.manager === null) {
 
@@ -494,7 +440,7 @@ export class GamepadSource extends InputSource implements Disposable {
 
 		if(gamepad !== null && this.gamepad === gamepad) {
 
-			this.updateButtons(gamepad, timeStamp, poll, ignoreHeldButtons);
+			this.updateButtons(gamepad, timeStamp, ignoreHeldButtons);
 
 		}
 
@@ -540,11 +486,10 @@ export class GamepadSource extends InputSource implements Disposable {
 	 *
 	 * @param gamepad - The gamepad snapshot.
 	 * @param timeStamp - The time of the sample.
-	 * @param poll - The manager's state at the start of the poll.
 	 * @param ignoreHeldButtons - Whether buttons already down must be released and pressed again to trigger actions.
 	 */
 
-	private updateButtons(gamepad: Gamepad, timeStamp: number, poll: GamepadPoll, ignoreHeldButtons: boolean): void {
+	private updateButtons(gamepad: Gamepad, timeStamp: number, ignoreHeldButtons: boolean): void {
 
 		const manager = this.manager;
 
@@ -557,57 +502,22 @@ export class GamepadSource extends InputSource implements Disposable {
 		if(ignoreHeldButtons) {
 
 			this.pressed.clear();
-			this.deferredPresses.clear();
 
 		}
 
 		for(const index of this.pressed) {
 
-			if(gamepad.buttons[index]?.pressed === true) {
+			if(gamepad.buttons[index]?.pressed !== true) {
 
-				continue;
+				this.pressed.delete(index);
+				manager.releaseInput(this.buttons[index], this.id);
 
-			}
+				// Action listeners can synchronously reassign or dispose the source.
+				if(this.gamepad !== gamepad || this.manager !== manager) {
 
-			this.pressed.delete(index);
-			this.deferredPresses.delete(index);
-			const input = this.buttons[index];
+					return;
 
-			if(poll.bindings === manager.bindingSnapshot) {
-
-				manager.releaseInput(input, this.id);
-
-			} else {
-
-				// A release still ends the hold when its one-shot trigger is suppressed.
-				manager.setGamepadHold(input, this.id, false);
-
-			}
-
-			// Action listeners can synchronously reassign or dispose the source.
-			if(this.gamepad !== gamepad || this.manager !== manager) {
-
-				return;
-
-			}
-
-		}
-
-		// These buttons were observed before the fresh presses in this sample.
-		for(const index of this.deferredPresses) {
-
-			if(poll.bindings !== manager.bindingSnapshot) {
-
-				break;
-
-			}
-
-			this.deferredPresses.delete(index);
-			manager.setGamepadHold(this.buttons[index], this.id, true);
-
-			if(this.gamepad !== gamepad || this.manager !== manager) {
-
-				return;
+				}
 
 			}
 
@@ -615,38 +525,23 @@ export class GamepadSource extends InputSource implements Disposable {
 
 		for(let index = 0; index < this.buttons.length; ++index) {
 
-			if(gamepad.buttons[index]?.pressed !== true || this.pressed.has(index)) {
+			if(gamepad.buttons[index]?.pressed === true && !this.pressed.has(index)) {
 
-				continue;
+				this.pressed.add(index);
 
-			}
+				if(ignoreHeldButtons) {
 
-			this.pressed.add(index);
-
-			if(ignoreHeldButtons) {
-
-				continue;
-
-			}
-
-			if(poll.bindings !== manager.bindingSnapshot) {
-
-				// Only carry new holds across a context switch that preserved input state.
-				if(poll.inputRevision === manager.inputRevision) {
-
-					this.deferredPresses.add(index);
+					continue;
 
 				}
 
-				continue;
+				manager.pressInput(this.buttons[index], timeStamp, this.id);
 
-			}
+				if(this.gamepad !== gamepad || this.manager !== manager) {
 
-			manager.pressInput(this.buttons[index], timeStamp, this.id);
+					return;
 
-			if(this.gamepad !== gamepad || this.manager !== manager) {
-
-				return;
+				}
 
 			}
 
@@ -663,7 +558,6 @@ export class GamepadSource extends InputSource implements Disposable {
 	private clearInputs(manager = this.manager): void {
 
 		this.pressed.clear();
-		this.deferredPresses.clear();
 		manager?.resetGamepadInputs(this.id, this.prefix, this.buttons);
 
 	}
