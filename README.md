@@ -75,6 +75,33 @@ manager.addEventListener("scale", ({ action, scale }) => console.log(action, sca
 manager.addEventListener("rotate", ({ action, rotation }) => console.log(action, rotation));
 ```
 
+### Controls by context
+
+```js
+const vehicle = bindings.defineContext("vehicle", [
+  { action: "accelerate", kind: "hold", input: "KeyW" }
+]);
+
+bindings.defineContext("pause", [
+  { action: "resume", kind: "press", input: "Escape" }
+], { mode: "modal" });
+
+vehicle.set([{ action: "accelerate", kind: "hold", input: "ArrowUp" }]);
+
+manager.pushContext("vehicle");
+manager.pushContext("pause");
+manager.popContext("pause");   // Returns to vehicle controls.
+manager.popContext("vehicle"); // Returns to the base controls.
+```
+
+Settings save each context's current bindings and defaults. Load settings before declaring contexts so `defineContext`
+can fill in missing definitions and keep saved rebindings. Use `getContext(id)` to edit a context from a controls screen.
+
+By default, unmatched inputs fall through to older contexts and then to the base bindings. Modal contexts stop that
+fallback. Held controls are matched again when contexts change, so movement can continue through an overlay or resume
+when a modal closes. Unfinished sequences, clicks, and taps start fresh.
+Pointer lock follows the global pointer settings in every context.
+
 ### Gamepads
 
 ```js

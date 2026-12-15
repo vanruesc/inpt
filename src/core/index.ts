@@ -1,5 +1,7 @@
 export * from "./enums/index.js";
 
+export * from "./ActiveBindingLayers.js";
+export * from "./BindingContexts.js";
 export * from "./ClientPosition.js";
 export * from "./Disposable.js";
 export * from "./GamepadInput.js";

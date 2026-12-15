@@ -1,9 +1,10 @@
+import { ClickMatch } from "../settings/bindings/ClickMatch.js";
+import { ClickTriggerEvent } from "../settings/bindings/ClickTriggerEvent.js";
 import { InputSettings } from "../settings/InputSettings.js";
 import { distance } from "./ClientPosition.js";
 import { PointerButton } from "./enums/PointerButton.js";
 import { GestureChannel } from "./GestureChannel.js";
 import { PendingGesture } from "./PendingGesture.js";
-import { ReadonlyInputState } from "./ReadonlyInputState.js";
 import { TapGroup } from "./TapGroup.js";
 import { TapGroupType } from "./TapGroupType.js";
 import { TapSeries } from "./TapSeries.js";
@@ -15,16 +16,21 @@ import { TapSeries } from "./TapSeries.js";
 interface PointerGesturesContext {
 
 	/**
-	 * The settings used to recognize gestures and match bindings.
+	 * The settings used to recognize gestures.
 	 */
 
 	readonly settings: InputSettings;
 
 	/**
-	 * The current input state used to match binding requirements.
+	 * Matches a completed gesture against the eligible bindings.
+	 *
+	 * @param event - The kind of gesture.
+	 * @param count - The number of consecutive gestures.
+	 * @param pointers - The number of simultaneous contacts.
+	 * @return The matching trigger, if any.
 	 */
 
-	readonly inputState: ReadonlyInputState;
+	matchClick(event: ClickTriggerEvent, count: number, pointers: number): ClickMatch | undefined;
 
 	/**
 	 * Emits a one-shot action.
@@ -396,9 +402,8 @@ export class PointerGestures {
 
 		}
 
-		const { settings, inputState } = this.context;
 		const type = channel === "click" ? "click" : "tap";
-		const match = settings.bindings.matchClick(type, count, inputState, pointers);
+		const match = this.context.matchClick(type, count, pointers);
 
 		if(match === undefined) {
 

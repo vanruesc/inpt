@@ -1,218 +1,234 @@
-import { EventTarget } from "synthetic-event";
-import { KeyCode } from "../../core/enums/KeyCode.js";
-import { PointerButton } from "../../core/enums/PointerButton.js";
-import { WheelRotation } from "../../core/enums/WheelRotation.js";
-import { PhysicalInput } from "../../core/PhysicalInput.js";
-import { ReadonlyInputState } from "../../core/ReadonlyInputState.js";
-import { GamepadInput } from "../../core/GamepadInput.js";
-import { SettingsEventMap } from "../SettingsEventMap.js";
 import { Binding } from "./Binding.js";
-import { BindingPrimary } from "./BindingPrimary.js";
+import { BindingSet, RegisteredBindingLists } from "./BindingSet.js";
 import { BindingsJSON } from "./BindingsJSON.js";
-import { ClickBinding } from "./ClickBinding.js";
-import { ClickMatch } from "./ClickMatch.js";
-import { ClickTriggerEvent } from "./ClickTriggerEvent.js";
-import { createRegisteredBinding } from "./createRegisteredBinding.js";
-import { RegisteredBinding } from "./RegisteredBinding.js";
-import { SequenceBinding } from "./SequenceBinding.js";
-import { TapBinding } from "./TapBinding.js";
+import { InputContextMode, InputContextOptions } from "./InputContextOptions.js";
 
 /**
- * The registry of held inputs and one-shot triggers.
+ * A named layer's editable bindings and fallback policy.
+ */
+
+interface BindingContext {
+
+	/**
+	 * The context's current and default bindings.
+	 */
+	readonly bindings: BindingSet;
+
+	/**
+	 * How the context affects lower layers.
+	 */
+	readonly mode: `${InputContextMode}`;
+
+}
+
+/**
+ * Validates a context definition before it is added to the registry.
  *
- * Competing matches are ranked by higher priority, more required inputs, then earlier registration.
- * Held bindings compete per primary input or gesture, so independent inputs can activate actions together.
+ * @param id - The context identifier.
+ * @param mode - The declared fallback behavior.
+ */
+
+function validateContext(id: string, mode: `${InputContextMode}`): void {
+
+	if(typeof id !== "string" || id.length === 0) {
+
+		throw new TypeError("An input context ID must be a nonempty string");
+
+	}
+
+	if(mode !== "overlay" && mode !== "modal") {
+
+		throw new TypeError("Invalid input context mode");
+
+	}
+
+}
+
+/**
+ * The editable base bindings and the registry of named binding contexts.
+ * Inherited editing methods apply to the base bindings.
  *
  * @group Settings
  */
 
-export class Bindings extends EventTarget<SettingsEventMap> {
+export class Bindings extends BindingSet {
 
 	/**
-	 * The current bindings in registration order.
+	 * The saved context definitions in declaration order.
 	 */
 
-	private current: RegisteredBinding[];
+	private contexts: Map<string, BindingContext>;
 
 	/**
-	 * The default bindings in registration order.
+	 * The version of the base and named bindings.
 	 */
 
-	private defaults: RegisteredBinding[];
+	private currentRevision: number;
 
 	/**
-	 * The sequence bindings in registration order.
-	 */
-
-	private sequences: SequenceBinding[];
-
-	/**
-	 * Constructs an empty registry.
+	 * Constructs a registry with an empty base and no contexts.
 	 */
 
 	constructor() {
 
 		super();
 
-		this.current = [];
-		this.defaults = [];
-		this.sequences = [];
+		this.contexts = new Map();
+		this.currentRevision = 0;
 
 	}
 
 	/**
-	 * Adds a binding or updates its priority in place.
-	 *
-	 * @param binding - The binding declaration.
-	 * @return This instance.
+	 * The named context IDs in declaration order.
 	 */
 
-	bind(binding: Binding): this {
+	get contextIds(): readonly string[] {
 
-		const registered = createRegisteredBinding(binding);
-		const index = this.current.findIndex(entry => entry.key === registered.key);
+		return Array.from(this.contexts.keys());
 
-		if(index < 0) {
+	}
 
-			this.current.push(registered);
+	/**
+	 * Declares a context with the given starting bindings and defaults. An existing definition is returned as-is.
+	 * Call this after loading settings to supply definitions that are absent from the saved data.
+	 *
+	 * @param id - A nonempty context identifier.
+	 * @param defaults - The starting bindings in registration order.
+	 * @param options - The layer's fallback behavior.
+	 * @return The editable binding set for this context.
+	 */
 
-		} else if(this.current[index].definition.priority !== registered.definition.priority) {
+	defineContext(id: string, defaults: Iterable<Binding>, { mode = "overlay" }: InputContextOptions = {}): BindingSet {
 
-			this.current[index] = registered;
+		const existing = this.contexts.get(id);
+		if(existing !== undefined) {
 
-		} else {
-
-			return this;
+			return existing.bindings;
 
 		}
 
+		validateContext(id, mode);
+		const bindings = new BindingSet().setDefault(defaults).applyDefault();
+		this.contexts.set(id, { bindings, mode });
+		bindings.setOwner(this);
 		this.onChange();
-		return this;
+		return bindings;
 
 	}
 
 	/**
-	 * Removes bindings with the same action and matching parameters. The priority is ignored.
+	 * Looks up the editable bindings for a named context. Look the set up again after replacing the registry.
 	 *
-	 * @param binding - The binding to remove.
-	 * @return Whether any bindings were removed.
+	 * @param id - The context identifier.
+	 * @return The binding set, or null if the ID has no definition.
 	 */
 
-	unbind(binding: Binding): boolean {
+	getContext(id: string): BindingSet | null {
 
-		const { key } = createRegisteredBinding(binding);
-		const remaining = this.current.filter(entry => entry.key !== key);
+		return this.contexts.get(id)?.bindings ?? null;
 
-		if(remaining.length === this.current.length) {
+	}
 
-			return false;
+	/**
+	 * Looks up a context's bindings and fallback policy for matching.
+	 *
+	 * @param id - The context identifier.
+	 * @return The definition, or null if the ID is unknown.
+	 * @internal
+	 */
+
+	getContextDefinition(id: string): BindingContext | null {
+
+		return this.contexts.get(id) ?? null;
+
+	}
+
+	/**
+	 * The version of the registry, updated before change listeners run.
+	 *
+	 * @internal
+	 */
+
+	get revision(): number {
+
+		return this.currentRevision;
+
+	}
+
+	/**
+	 * Invalidates matching snapshots and publishes a registry change.
+	 */
+
+	protected override onChange(): void {
+
+		++this.currentRevision;
+		super.onChange();
+
+	}
+
+	/**
+	 * Forwards edits from a context's binding set.
+	 *
+	 * @internal
+	 */
+
+	onBindingSetChange(): void {
+
+		this.onChange();
+
+	}
+
+	/**
+	 * Replaces the base and context definitions before publishing one edit.
+	 *
+	 * @param base - The new base bindings.
+	 * @param contexts - The new context definitions.
+	 * @return This registry.
+	 */
+
+	private replace(base: RegisteredBindingLists, contexts: Map<string, BindingContext>): this {
+
+		for(const { bindings } of this.contexts.values()) {
+
+			bindings.setOwner(null);
 
 		}
 
-		this.current = remaining;
-		this.onChange();
-		return true;
+		for(const { bindings } of contexts.values()) {
 
-	}
+			bindings.setOwner(this);
 
-	/**
-	 * Replaces the current bindings in a single edit.
-	 *
-	 * @param bindings - The bindings in registration order.
-	 * @return This instance.
-	 */
+		}
 
-	set(bindings: Iterable<Binding>): this {
-
-		this.current = Array.from(bindings, createRegisteredBinding);
+		this.copySet(base);
+		this.contexts = contexts;
 		this.onChange();
 		return this;
 
 	}
 
 	/**
-	 * Removes all current bindings.
-	 *
-	 * @return This instance.
-	 */
-
-	clear(): this {
-
-		return this.set([]);
-
-	}
-
-	/**
-	 * Replaces the defaults without changing the current bindings.
-	 *
-	 * @param bindings - The defaults in registration order.
-	 * @return This instance.
-	 */
-
-	setDefault(bindings: Iterable<Binding>): this {
-
-		this.defaults = Array.from(bindings, createRegisteredBinding);
-		return this;
-
-	}
-
-	/**
-	 * Saves the current bindings as defaults.
-	 *
-	 * @return This instance.
-	 */
-
-	useCurrentBindingsAsDefault(): this {
-
-		this.defaults = this.current.slice();
-		return this;
-
-	}
-
-	/**
-	 * Removes all default bindings.
-	 *
-	 * @return This instance.
-	 */
-
-	clearDefault(): this {
-
-		return this.setDefault([]);
-
-	}
-
-	/**
-	 * Replaces the current bindings with the defaults in a single edit.
-	 *
-	 * @return This instance.
-	 */
-
-	applyDefault(): this {
-
-		this.current = this.defaults.slice();
-		this.onChange();
-		return this;
-
-	}
-
-	/**
-	 * Copies current and default bindings in a single edit.
+	 * Copies the base and named binding sets in one edit.
 	 *
 	 * @param bindings - The registry to copy.
-	 * @return This instance.
+	 * @return This registry.
 	 */
 
 	copy(bindings: Bindings): this {
 
-		this.defaults = bindings.defaults.slice();
-		this.current = bindings.current.slice();
-		this.onChange();
-		return this;
+		const contexts = new Map<string, BindingContext>();
+		for(const [id, context] of bindings.contexts) {
+
+			contexts.set(id, { bindings: BindingSet.copyOf(context.bindings), mode: context.mode });
+
+		}
+
+		return this.replace(bindings, contexts);
 
 	}
 
 	/**
-	 * Clones the registry.
+	 * Clones the base and named binding sets.
 	 *
 	 * @return The cloned registry.
 	 */
@@ -224,318 +240,54 @@ export class Bindings extends EventTarget<SettingsEventMap> {
 	}
 
 	/**
-	 * The current sequence bindings, used to update recognition before matching a fresh press.
+	 * Replaces the base and named binding sets from serialized data in one edit.
 	 *
-	 * @internal
-	 */
-
-	get sequenceBindings(): readonly SequenceBinding[] {
-
-		return this.sequences;
-
-	}
-
-	/**
-	 * Updates the sequence index and notifies listeners after an edit.
-	 */
-
-	private onChange(): void {
-
-		this.sequences = [];
-
-		for(const binding of this.current) {
-
-			const definition = binding.definition;
-
-			if(definition.kind === "sequence") {
-
-				this.sequences.push(definition);
-
-			}
-
-		}
-
-		this.dispatchEvent({ type: "change" });
-
-	}
-
-	/**
-	 * Finds the best held match for each primary input or gesture.
-	 *
-	 * @param state - The current input state.
-	 * @param matches - A reusable map to populate with bindings.
-	 * @internal
-	 */
-
-	matchHeld(state: ReadonlyInputState, matches: Map<BindingPrimary, RegisteredBinding>): void {
-
-		matches.clear();
-		const pointerCount = state.activePointerCount;
-
-		for(const binding of this.current) {
-
-			const { definition, primary } = binding;
-
-			if(primary === null || pointerCount < binding.pointerCount || pointerCount > binding.maxPointers) {
-
-				continue;
-
-			}
-
-			const ordered = definition.kind === "orderedHold";
-
-			if(state.matches(binding.held, ordered) && this.precedes(binding, matches.get(primary))) {
-
-				matches.set(primary, binding);
-
-			}
-
-		}
-
-	}
-
-	/**
-	 * Matches a fresh press against press and sequence triggers.
-	 *
-	 * @param input - The pressed input.
-	 * @param state - The current input state.
-	 * @return The matching action, if any.
-	 * @internal
-	 */
-
-	matchPress(input: PhysicalInput, state: ReadonlyInputState): string | undefined {
-
-		return this.match(binding => {
-
-			const definition = binding.definition;
-
-			if(definition.kind === "sequence") {
-
-				return state.matchesSequence(definition);
-
-			}
-
-			return (
-				definition.kind === "press" &&
-				state.matchesPress(definition.input, input) &&
-				state.matches(binding.held)
-			);
-
-		})?.definition.action;
-
-	}
-
-	/**
-	 * Matches a key or source control that has just been released against release bindings.
-	 *
-	 * @param input - The released key or source control.
-	 * @param state - The input state after the release.
-	 * @return The matching action, if any.
-	 * @internal
-	 */
-
-	matchRelease(input: KeyCode | GamepadInput, state: ReadonlyInputState): string | undefined {
-
-		return this.match(binding => {
-
-			const definition = binding.definition;
-
-			return (
-				definition.kind === "release" &&
-				state.matchesRelease(definition.input, input) &&
-				state.matches(binding.held)
-			);
-
-		})?.definition.action;
-
-	}
-
-	/**
-	 * Matches a wheel trigger for one scroll direction.
-	 *
-	 * @param rotation - The direction of the wheel rotation.
-	 * @param state - The current input state.
-	 * @return The matching action, if any.
-	 * @internal
-	 */
-
-	matchWheel(rotation: WheelRotation, state: ReadonlyInputState): string | undefined {
-
-		return this.match(binding => {
-
-			const definition = binding.definition;
-
-			return (
-				definition.kind === "wheel" &&
-				definition.rotation === rotation &&
-				state.matches(binding.held)
-			);
-
-		})?.definition.action;
-
-	}
-
-	/**
-	 * Matches a click or tap trigger and checks whether it should wait for a higher count.
-	 *
-	 * @param event - The kind of gesture.
-	 * @param count - The number of consecutive gestures.
-	 * @param state - The current input state.
-	 * @param pointers - The number of simultaneous contacts in a tap.
-	 * @return The matching trigger, if any.
-	 * @internal
-	 */
-
-	matchClick(event: ClickTriggerEvent, count: number, state: ReadonlyInputState, pointers = 1): ClickMatch | undefined {
-
-		/**
-		 * Checks whether a binding belongs to the same click or tap series.
-		 *
-		 * @param definition - The binding to compare.
-		 * @return Whether the gesture kind and contact count match.
-		 */
-
-		const sameGesture = (definition: Binding): definition is ClickBinding | TapBinding =>
-			definition.kind === event && (definition.kind === "tap" ? definition.pointers ?? 1 : 1) === pointers;
-
-		const binding = this.match(candidate =>
-			sameGesture(candidate.definition) &&
-			candidate.definition.count === count &&
-			state.matches(candidate.held)
-		);
-
-		if(binding === undefined) {
-
-			return undefined;
-
-		}
-
-		// A later gesture checks its own held requirements when it completes.
-		const definition = binding.definition;
-
-		const defer = (
-			"exclusive" in definition &&
-			definition.exclusive === true &&
-			this.current.some(candidate =>
-				sameGesture(candidate.definition) &&
-				(candidate.definition.count ?? 1) > count
-			)
-		);
-
-		return { action: definition.action, defer };
-
-	}
-
-	/**
-	 * Checks whether a secondary button binding takes over the context menu.
-	 *
-	 * @param state - The current input state.
-	 * @return Whether the menu should be suppressed.
-	 * @internal
-	 */
-
-	matchesContextMenu(state: ReadonlyInputState): boolean {
-
-		return this.current.some(binding => {
-
-			const definition = binding.definition;
-
-			if(definition.kind === "press") {
-
-				return definition.input === PointerButton.SECONDARY && state.matches(binding.held);
-
-			}
-
-			// An ordered hold includes the secondary press as its final step.
-			return (
-				binding.primary === PointerButton.SECONDARY &&
-				(definition.kind === "orderedHold" ?
-					state.matches(binding.held, true) :
-					state.matches(binding.held.slice(1)))
-			);
-
-		});
-
-	}
-
-	/**
-	 * Compares a candidate with an earlier match.
-	 *
-	 * @param binding - The candidate binding.
-	 * @param match - The earlier match, if any.
-	 * @return Whether the candidate takes precedence.
-	 */
-
-	private precedes(binding: RegisteredBinding, match: RegisteredBinding | undefined): boolean {
-
-		const priority = binding.definition.priority;
-
-		return (
-			match === undefined ||
-			priority > match.definition.priority ||
-			(priority === match.definition.priority && binding.specificity > match.specificity)
-		);
-
-	}
-
-	/**
-	 * Returns the highest-precedence match, retaining the earliest registration on ties.
-	 *
-	 * @param matches - Tests whether a binding matches the current input.
-	 * @return The best match, if any.
-	 */
-
-	private match(matches: (binding: RegisteredBinding) => boolean): RegisteredBinding | undefined {
-
-		let match: RegisteredBinding | undefined;
-
-		for(const binding of this.current) {
-
-			if(matches(binding) && this.precedes(binding, match)) {
-
-				match = binding;
-
-			}
-
-		}
-
-		return match;
-
-	}
-
-	/**
-	 * Replaces current and default bindings from serialized data in a single edit.
-	 *
-	 * @param json - The serialized bindings.
-	 * @return This instance.
-	 * @throws {TypeError} If a binding kind or wheel rotation is invalid.
+	 * @param json - The serialized registry.
+	 * @return This registry.
+	 * @throws {TypeError} If the context list, a context definition, or a binding is malformed.
+	 * @throws {RangeError} If the serialized data contains a duplicate context ID.
 	 */
 
 	fromJSON(json: string | BindingsJSON): this {
 
 		const data = typeof json === "string" ? JSON.parse(json) as BindingsJSON : json;
-		const current = data.current.map(createRegisteredBinding);
-		const defaults = data.defaults.map(createRegisteredBinding);
+		const contextList = data?.contexts;
+		if(!Array.isArray(contextList)) {
 
-		this.current = current;
-		this.defaults = defaults;
-		this.onChange();
-		return this;
+			throw new TypeError("Expected a list of binding contexts");
+
+		}
+
+		const base = new BindingSet(data);
+		const contexts = new Map<string, BindingContext>();
+		for(const context of data.contexts) {
+
+			const { id, mode } = context;
+			validateContext(id, mode);
+			if(contexts.has(id)) {
+
+				throw new RangeError("Duplicate input context ID");
+
+			}
+
+			contexts.set(id, { bindings: new BindingSet(context), mode });
+
+		}
+
+		return this.replace(base, contexts);
 
 	}
 
 	/**
-	 * Returns the bindings and defaults in registration order.
+	 * Returns the base and named binding sets in declaration order.
 	 *
-	 * @return The serialized bindings.
+	 * @return The serialized registry.
 	 */
 
-	toJSON(): BindingsJSON {
+	override toJSON(): BindingsJSON {
 
-		return {
-			current: this.current.map(binding => binding.toJSON()),
-			defaults: this.defaults.map(binding => binding.toJSON())
-		};
+		const contexts = Array.from(this.contexts, ([id, { bindings, mode }]) => ({ id, mode, ...bindings.toJSON() }));
+		return { ...super.toJSON(), contexts };
 
 	}
 

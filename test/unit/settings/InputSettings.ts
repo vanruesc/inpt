@@ -34,6 +34,7 @@ describe("InputSettings", () => {
 		settings.pointer.tapMaxDistance = 12;
 		settings.pointer.setLockBehavior(PointerButton.MAIN, "lock-hold");
 		settings.gamepad.pollingRateHz = 120;
+		settings.bindings.defineContext("vehicle", [{ action: "accelerate", kind: "hold", input: "KeyW" }]);
 
 		const json = JSON.stringify(settings);
 		const loaded = new InputSettings();
@@ -46,6 +47,7 @@ describe("InputSettings", () => {
 		loaded.fromJSON(json);
 		assert.deepEqual(loaded.toJSON(), settings.toJSON());
 		assert.equal(loaded.toJSON().version, 1);
+		assert.notEqual(loaded.bindings.getContext("vehicle"), settings.bindings.getContext("vehicle"));
 		assert.equal(JSON.stringify(loaded.clone()), json);
 		const { current, defaults } = loaded.toJSON().bindings;
 

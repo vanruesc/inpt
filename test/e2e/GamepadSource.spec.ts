@@ -1,5 +1,184 @@
 import { expect, test } from "./inputManagerFixture.ts";
 
+for(const change of ["context switch", "base binding edit"] as const) {
+
+	test(`rearms buttons after a ${change} in a shared gamepad sample`, async({ page }) => {
+
+		const ticks = await page.evaluate(change => {
+
+			const { GamepadSource, InputManager, record } = window.inputFixture;
+
+			const p1 = new GamepadSource({ index: 0, namespace: "p1" });
+			const p2 = new GamepadSource({ index: 1, namespace: "p2" });
+			const p3 = new GamepadSource({ index: 2, namespace: "p3" });
+
+			const manager = new InputManager({ sources: [p1, p2] });
+			const other = new InputManager({ sources: [p3] });
+			manager.settings.gamepad.pollingRateHz = 0;
+			other.settings.gamepad.pollingRateHz = 0;
+			manager.settings.bindings.bind({ action: "pause", kind: "press", input: "p1:South" });
+			other.settings.bindings.bind({ action: "other", kind: "press", input: "p3:South" });
+
+			const events = record(manager);
+			const otherEvents = record(other);
+			const bindings = [
+				{ action: "back", kind: "press", input: "p1:East" },
+				{ action: "select-held", kind: "hold", input: "p2:South" },
+				{ action: "select", kind: "press", input: "p2:South" }
+			] as const;
+
+			manager.settings.bindings.defineContext("pause", bindings, { mode: "modal" });
+
+			manager.addEventListener("trigger", ({ action }) => {
+
+				if(action === "pause") {
+
+					if(change === "context switch") {
+
+						manager.pushContext("pause");
+
+					} else {
+
+						manager.settings.bindings.set(bindings);
+
+					}
+
+				}
+
+			});
+
+			const pads = [[true, true], [true], [true]].map((buttons, index) => ({
+				index,
+				id: String(index),
+				mapping: "standard",
+				connected: true,
+				buttons: buttons.map(pressed => ({ pressed }))
+			}));
+
+			Object.defineProperty(navigator, "getGamepads", { value: () => pads });
+
+			const tick = () => {
+
+				GamepadSource.updateAll([p1, p2, p3]);
+				return { actions: events.splice(0), otherActions: otherEvents.splice(0) };
+
+			};
+
+			const initial = tick();
+			const held = tick();
+			pads[0].buttons[1].pressed = false;
+			pads[1].buttons[0].pressed = false;
+			const released = tick();
+			pads[0].buttons[1].pressed = true;
+			pads[1].buttons[0].pressed = true;
+			const rearmed = tick();
+
+			return { initial, held, released, rearmed };
+
+		}, change);
+
+		const switchedContext = change === "context switch";
+		expect(ticks).toEqual({
+			initial: {
+				actions: switchedContext ? ["trigger:pause"] : ["trigger:pause", "reset"],
+				otherActions: ["trigger:other"]
+			},
+			held: { actions: switchedContext ? ["activate:select-held"] : [], otherActions: [] },
+			released: { actions: switchedContext ? ["deactivate:select-held"] : [], otherActions: [] },
+			rearmed: { actions: ["trigger:back", "activate:select-held", "trigger:select"], otherActions: [] }
+		});
+
+	});
+
+}
+
+test("switches between gameplay and menu holds without rearming gamepad buttons", async({ page }) => {
+
+	const ticks = await page.evaluate(() => {
+
+		const { GamepadSource, InputManager, record } = window.inputFixture;
+		const gamepad = new GamepadSource({ index: 0 });
+		const manager = new InputManager({ sources: [gamepad] });
+		manager.settings.gamepad.pollingRateHz = 0;
+		manager.settings.bindings.set([
+			{ action: "walk", kind: "hold", input: "gamepad:DPadDown" },
+			{ action: "pause", kind: "press", input: "gamepad:Start" }
+		]);
+
+		manager.settings.bindings.defineContext("pause", [
+			{ action: "navigate", kind: "hold", input: "gamepad:DPadDown" },
+			{ action: "step", kind: "press", input: "gamepad:DPadDown" },
+			{ action: "right", kind: "hold", input: "gamepad:DPadRight" },
+			{ action: "confirm-direction", kind: "press", input: "gamepad:West", requires: ["gamepad:DPadDown"] },
+			{ action: "resume", kind: "press", input: "gamepad:South" }
+		], { mode: "modal" });
+
+		const events = record(manager);
+
+		manager.addEventListener("trigger", ({ action }) => {
+
+			if(action === "pause") {
+
+				manager.pushContext("pause");
+
+			} else if(action === "resume") {
+
+				manager.popContext("pause");
+
+			}
+
+		});
+
+		const buttons = Array.from({ length: 16 }, () => ({ pressed: false }));
+		const south = buttons[0];
+		const west = buttons[2];
+		const start = buttons[9];
+		const down = buttons[13];
+		const right = buttons[15];
+
+		Object.defineProperty(navigator, "getGamepads", {
+			value: () => [{ index: 0, id: "test", mapping: "standard", connected: true, buttons }]
+		});
+
+		const tick = (...pressed: { pressed: boolean }[]) => {
+
+			for(const button of buttons) {
+
+				button.pressed = pressed.includes(button);
+
+			}
+
+			gamepad.update();
+			return events.splice(0);
+
+		};
+
+		return {
+			walking: tick(down),
+			openingWithHold: tick(start, down),
+			closingWithHold: tick(south, down),
+			releasing: tick(),
+			openingWithNewPresses: tick(start, down, right),
+			checkingDeferredHolds: tick(west, down),
+			stillHeld: tick(down),
+			closingAfterHold: tick(south, down)
+		};
+
+	});
+
+	expect(ticks).toEqual({
+		walking: ["activate:walk"],
+		openingWithHold: ["trigger:pause", "deactivate:walk", "activate:navigate"],
+		closingWithHold: ["trigger:resume", "deactivate:navigate", "activate:walk"],
+		releasing: ["deactivate:walk"],
+		openingWithNewPresses: ["trigger:pause"],
+		checkingDeferredHolds: ["activate:navigate", "trigger:confirm-direction"],
+		stillHeld: [],
+		closingAfterHold: ["trigger:resume", "deactivate:navigate", "activate:walk"]
+	});
+
+});
+
 test("shares automatic polling and follows the manager lifecycle and rate", async({ page }) => {
 
 	const time = Date.UTC(2026, 0, 1);

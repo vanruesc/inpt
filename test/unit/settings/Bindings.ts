@@ -74,13 +74,62 @@ describe("Bindings", () => {
 
 	});
 
+	it("round-trips rebindings and restores defaults for one named context at a time", () => {
+
+		const walk = { action: "walk", kind: "hold", input: "KeyW" } as const;
+		const drive = { action: "accelerate", kind: "hold", input: "KeyW" } as const;
+		const bindings = new Bindings().bind(walk);
+		const vehicle = bindings.defineContext("vehicle", [drive], { mode: "modal" });
+		bindings.defineContext("menu", []);
+
+		let changes = 0;
+
+		bindings.addEventListener("change", () => ++changes);
+		vehicle.set([{ ...drive, input: "ArrowUp" }]);
+		assert.equal(changes, 1);
+
+		const restored = new Bindings().fromJSON(JSON.stringify(bindings));
+		assert.deepEqual(restored.contextIds, ["vehicle", "menu"]);
+		assert.deepEqual(restored.toJSON(), bindings.toJSON());
+		const savedVehicle = restored.defineContext("vehicle", []);
+		assert.equal(savedVehicle, restored.getContext("vehicle"));
+		const rebound = vehicle.toJSON().current;
+		assert.deepEqual(savedVehicle.toJSON().current, rebound);
+		assert.equal(restored.toJSON().contexts[0].mode, "modal");
+		assert.deepEqual(restored.defineContext("menu", [drive]).toJSON().current, []);
+
+		savedVehicle.applyDefault();
+		assert.deepEqual(savedVehicle.toJSON().current, savedVehicle.toJSON().defaults);
+		assert.deepEqual(restored.toJSON().current, bindings.toJSON().current);
+		assert.deepEqual(vehicle.toJSON().current, rebound);
+
+	});
+
+	it("validates context definitions before publishing changes", () => {
+
+		const bindings = new Bindings();
+		const requires: Input[] = ["Shift"];
+		const vehicle = bindings.defineContext("vehicle", [{ action: "drive", kind: "hold", input: "KeyW", requires }]);
+		requires.push("Ctrl");
+		const current = vehicle.toJSON().current[0];
+		assert.ok(current.kind === "hold");
+		assert.deepEqual(current.requires, ["Shift"]);
+
+		const saved = bindings.toJSON();
+		assert.throws(() => bindings.defineContext("invalid", [{ action: "tap", kind: "tap", pointers: 0 }]), RangeError);
+		assert.throws(() => bindings.fromJSON(JSON.stringify({ current: [], defaults: [] })), TypeError);
+		assert.throws(() => bindings.fromJSON({ ...saved, contexts: [...saved.contexts, ...saved.contexts] }), RangeError);
+		assert.deepEqual(bindings.toJSON(), saved);
+
+	});
+
 	it("rejects object prototype names as binding kinds", () => {
 
 		const bindings = new Bindings();
 
 		for(const kind of ["constructor", "toString", "__proto__"]) {
 
-			const json = JSON.stringify({ current: [{ action: "invalid", kind }], defaults: [] });
+			const json = JSON.stringify({ current: [{ action: "invalid", kind }], defaults: [], contexts: [] });
 			assert.throws(() => bindings.fromJSON(json), { name: "TypeError", message: "Invalid binding kind" });
 
 		}

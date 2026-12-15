@@ -232,6 +232,18 @@ export class PointerSource extends InputSource {
 	}
 
 	/**
+	 * Cancels unfinished clicks and taps while keeping contacts, capture, and pointer lock active.
+	 *
+	 * @internal
+	 */
+
+	clearGestures(): void {
+
+		this.attachment?.gestures.clear();
+
+	}
+
+	/**
 	 * Clears contacts, capture, pointer lock and pending gestures during a manager reset.
 	 *
 	 * @internal
@@ -514,7 +526,7 @@ export class PointerSource extends InputSource {
 
 	private onContextMenu(event: MouseEvent, manager: InputManager): void {
 
-		if(manager.settings.bindings.matchesContextMenu(manager.inputState)) {
+		if(manager.matchesContextMenu()) {
 
 			event.preventDefault();
 
@@ -532,9 +544,8 @@ export class PointerSource extends InputSource {
 	private onWheel(event: WheelEvent, manager: InputManager): void {
 
 		const { deltaX, deltaY } = event;
-		const { settings: { bindings }, inputState } = manager;
-		const vertical = deltaY === 0 ? undefined : bindings.matchWheel(deltaY < 0 ? "up" : "down", inputState);
-		const horizontal = deltaX === 0 ? undefined : bindings.matchWheel(deltaX < 0 ? "left" : "right", inputState);
+		const vertical = deltaY === 0 ? undefined : manager.matchWheel(deltaY < 0 ? "up" : "down");
+		const horizontal = deltaX === 0 ? undefined : manager.matchWheel(deltaX < 0 ? "left" : "right");
 
 		if(vertical === undefined && horizontal === undefined) {
 
@@ -544,6 +555,7 @@ export class PointerSource extends InputSource {
 
 		event.preventDefault();
 		const revision = manager.inputRevision;
+		const bindings = manager.bindingSnapshot;
 
 		if(vertical !== undefined) {
 
@@ -552,7 +564,8 @@ export class PointerSource extends InputSource {
 		}
 
 		// A trigger listener can reset the manager or replace its bindings during dispatch.
-		if(horizontal !== undefined && horizontal !== vertical && revision === manager.inputRevision) {
+		if(horizontal !== undefined && horizontal !== vertical && revision === manager.inputRevision &&
+			bindings === manager.bindingSnapshot) {
 
 			manager.trigger(horizontal);
 

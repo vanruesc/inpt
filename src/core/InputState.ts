@@ -306,6 +306,17 @@ export class InputState implements ReadonlyInputState {
 	}
 
 	/**
+	 * Drops unfinished and completed sequences while preserving the held inputs and their press order.
+	 */
+
+	clearSequences(): void {
+
+		this.sequences.clear();
+		this.completedSequences.clear();
+
+	}
+
+	/**
 	 * Clears all held inputs and sequence progress.
 	 */
 
@@ -313,8 +324,7 @@ export class InputState implements ReadonlyInputState {
 
 		this.indices.clear();
 		this.sources.clear();
-		this.sequences.clear();
-		this.completedSequences.clear();
+		this.clearSequences();
 		this.pressIndex = 0;
 		this.activePointerCount = 0;
 

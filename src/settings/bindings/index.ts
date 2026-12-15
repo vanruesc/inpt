@@ -1,8 +1,10 @@
 export * from "./Binding.js";
 export * from "./Bindings.js";
 export * from "./BindingsJSON.js";
+export * from "./BindingSet.js";
 
 export * from "./BindingBase.js";
+export * from "./BindingMatcher.js";
 export * from "./BindingPrimary.js";
 export * from "./ClickBinding.js";
 export * from "./ClickMatch.js";
@@ -10,6 +12,7 @@ export * from "./ClickTapBindingBase.js";
 export * from "./ClickTriggerEvent.js";
 export * from "./GamepadBinding.js";
 export * from "./HoldBinding.js";
+export * from "./InputContextOptions.js";
 export * from "./KeyboardBinding.js";
 export * from "./OrderedHoldBinding.js";
 export * from "./OrderedInputsBindingBase.js";
