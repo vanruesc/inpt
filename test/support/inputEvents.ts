@@ -2,6 +2,17 @@ import { InputManager, PointerButton } from "inpt";
 import type { InputManagerOptions } from "inpt";
 
 /**
+ * Simulates a visibility change in the browser fixture.
+ */
+
+export function setPageHidden(hidden: boolean): void {
+
+	Object.defineProperty(document, "hidden", { configurable: true, value: hidden });
+	document.dispatchEvent(new Event("visibilitychange"));
+
+}
+
+/**
  * Dispatches an input event on the target where the source listens for it.
  *
  * @param manager - The manager under test.

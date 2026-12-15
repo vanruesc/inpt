@@ -42,7 +42,7 @@ describe("InputManager", () => {
 		manager.addEventListener("trigger", () => manager.settings.bindings.clear());
 
 		assert.equal(send(manager, "wheel", { deltaX: 10, deltaY: -10 }).defaultPrevented, true);
-		assert.deepEqual(events, ["trigger:zoom", "reset"]);
+		assert.deepEqual(events, ["trigger:zoom"]);
 
 	});
 
@@ -259,17 +259,11 @@ describe("InputManager", () => {
 
 	});
 
-	it("applies a bulk edit before emitting one reset and waits for fresh input", () => {
+	it("rematches a held control after a bulk edit", () => {
 
 		const manager = createInputManager();
 		manager.settings.bindings.bind({ action: "old", kind: "hold", input: "KeyA" });
 		const events = record(manager);
-
-		manager.addEventListener("reset", () => {
-
-			assert.deepEqual(manager.settings.bindings.toJSON().current.map(({ action }) => action), ["new", "other"]);
-
-		});
 
 		send(manager, "keydown", { code: "KeyA" });
 
@@ -278,11 +272,10 @@ describe("InputManager", () => {
 			{ action: "other", kind: "hold", input: "KeyB" }
 		]);
 
-		send(manager, "keydown", { code: "KeyA", repeat: true });
+		assert.deepEqual(events, ["activate:old", "deactivate:old", "activate:new"]);
 		send(manager, "keyup", { code: "KeyA" });
-		send(manager, "keydown", { code: "KeyA" });
 
-		assert.deepEqual(events, ["activate:old", "deactivate:old", "reset", "activate:new"]);
+		assert.equal(events.at(-1), "deactivate:new");
 
 	});
 
@@ -300,7 +293,7 @@ describe("InputManager", () => {
 		send(manager, "keydown", { code: "KeyA" });
 		send(manager, "keydown", { code: "ControlLeft" });
 
-		assert.deepEqual(events, ["activate:plain", "deactivate:plain", "reset"]);
+		assert.deepEqual(events, ["activate:plain", "deactivate:plain"]);
 
 	});
 
@@ -775,7 +768,7 @@ describe("InputManager", () => {
 
 	});
 
-	it("drops remaining gesture events when a listener resets input", () => {
+	it("drops remaining gesture events when a listener clears their bindings", () => {
 
 		for(const type of ["move", "scale"] as const) {
 

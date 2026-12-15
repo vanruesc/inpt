@@ -1,7 +1,7 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { InputManager, InputSettings, PointerButton } from "inpt";
-import { createInputManager, send } from "../../support/inputEvents.ts";
+import { InputSettings, PointerButton } from "inpt";
+import { createInputManager, record, send } from "../../support/inputEvents.ts";
 
 describe("InputSettings", () => {
 
@@ -89,13 +89,12 @@ describe("InputSettings", () => {
 
 		send(manager, "keydown", { code: "KeyA" });
 		loaded.bindings.applyDefault();
-		send(manager, "keydown", { code: "KeyA" });
 
-		assert.deepEqual(events, ["reset", "current-first", "reset", "default-first"]);
+		assert.deepEqual(events, ["current-first", "default-first"]);
 
 	});
 
-	it("publishes one complete settings change and one reset for each bulk edit", () => {
+	it("publishes one complete settings change and rematches held controls for each bulk edit", () => {
 
 		const input = { kind: "hold", input: "KeyA" } as const;
 		const source = new InputSettings();
@@ -106,13 +105,14 @@ describe("InputSettings", () => {
 
 		for(const method of ["copy", "fromJSON"] as const) {
 
-			const manager = new InputManager();
+			const manager = createInputManager();
 			const settings = manager.settings;
 
 			settings.bindings.bind({ action: "old", ...input });
 
 			const snapshots: [number, number, string][] = [];
-			let resets = 0;
+			const events = record(manager);
+			send(manager, "keydown", { code: "KeyA" });
 
 			settings.addEventListener("change", () => {
 
@@ -123,8 +123,6 @@ describe("InputSettings", () => {
 				]);
 
 			});
-
-			manager.addEventListener("reset", () => ++resets);
 
 			if(method === "copy") {
 
@@ -137,7 +135,7 @@ describe("InputSettings", () => {
 			}
 
 			assert.deepEqual(snapshots, [[2, 120, "new"]]);
-			assert.equal(resets, 1);
+			assert.deepEqual(events, ["activate:old", "deactivate:old", "activate:new"]);
 
 		}
 

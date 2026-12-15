@@ -123,7 +123,7 @@ describe("Input contexts", () => {
 
 	});
 
-	it("keeps covered edits inactive and exposes the latest base bindings when the modal closes", () => {
+	it("exposes the latest base bindings when the modal closes", () => {
 
 		const manager = createInputManager();
 		const { bindings } = manager.settings;
@@ -144,12 +144,10 @@ describe("Input contexts", () => {
 		send(manager, "keydown", { code: "KeyC" });
 		send(manager, "keyup", { code: "KeyC" });
 
-		const snapshot = manager.bindingSnapshot;
 		older.clear();
 		assert.equal(manager.popContext("older"), true);
 		assert.equal(manager.popContext("older"), false);
 		bindings.set([{ action: "new", kind: "press", input: "KeyA" }]);
-		assert.equal(manager.bindingSnapshot, snapshot);
 		assert.equal(manager.popContext("modal"), true);
 		assert.equal(manager.popContext("modal"), false);
 		send(manager, "keyup", { code: "KeyA" });
@@ -161,7 +159,7 @@ describe("Input contexts", () => {
 
 	});
 
-	it("matches updated base bindings inside a settings change listener", () => {
+	it("applies new bindings after synchronous settings change listeners", () => {
 
 		const manager = createInputManager();
 		const { settings } = manager;
@@ -172,11 +170,16 @@ describe("Input contexts", () => {
 		const events = record(manager);
 		send(manager, "keydown", { code: "KeyB" });
 
-		settings.addEventListener("change", () => send(manager, "keydown", { code: "KeyA" }));
-		settings.bindings.bind({ ...press, action: "added", priority: 1 });
-		settings.bindings.bind({ ...press, action: "original", priority: 2 });
+		settings.addEventListener("change", () => {
 
-		assert.deepEqual(events, ["trigger:overlay", "trigger:added", "reset", "trigger:original", "reset"]);
+			send(manager, "keydown", { code: "KeyA" });
+			send(manager, "keyup", { code: "KeyA" });
+
+		});
+		settings.bindings.bind({ ...press, action: "added", priority: 1 });
+		send(manager, "keydown", { code: "KeyA" });
+
+		assert.deepEqual(events, ["trigger:overlay", "trigger:original", "trigger:added"]);
 
 	});
 
@@ -191,17 +194,15 @@ describe("Input contexts", () => {
 		send(manager, "keydown", { code: "KeyW" });
 		send(manager, "keydown", { code: "ArrowUp" });
 
-		settings.addEventListener("change", () => send(manager, "keydown", { code: "KeyB" }));
-		vehicle.addEventListener("change", () => send(manager, "keydown", { code: "KeyC" }));
 		vehicle.set([
 			{ ...drive, input: "ArrowUp" },
-			{ kind: "press", input: "KeyB", action: "horn" },
-			{ kind: "press", input: "KeyC", action: "lights" }
+			{ kind: "press", input: "KeyB", action: "horn" }
 		]);
+		send(manager, "keydown", { code: "KeyB" });
 		send(manager, "keyup", { code: "KeyW" });
 		send(manager, "keyup", { code: "ArrowUp" });
 
-		assert.deepEqual(events, ["activate:drive", "trigger:horn", "trigger:lights", "deactivate:drive"]);
+		assert.deepEqual(events, ["activate:drive", "trigger:horn", "deactivate:drive"]);
 
 	});
 
@@ -254,11 +255,11 @@ describe("Input contexts", () => {
 
 	});
 
-	it("advances all eligible sequences and clears partial progress on push and pop", () => {
+	it("advances eligible sequences and clears partial progress on stack changes and binding edits", () => {
 
 		const manager = createInputManager();
 		manager.settings.bindings.bind({ action: "base", kind: "sequence", inputs: ["KeyG", "KeyH"], priority: 100 });
-		manager.settings.bindings.defineContext("empty", []);
+		const inactive = manager.settings.bindings.defineContext("empty", []);
 		manager.settings.bindings.defineContext("overlay", [{ action: "overlay", kind: "press", input: "KeyH" }]);
 		const events = record(manager);
 		const press = (code: string) => {
@@ -273,6 +274,9 @@ describe("Input contexts", () => {
 		press("KeyH");
 		press("KeyG");
 		manager.popContext("empty");
+		press("KeyH");
+		press("KeyG");
+		inactive.bind({ action: "cancel", kind: "press", input: "Escape" });
 		press("KeyH");
 		press("KeyG");
 		press("KeyH");

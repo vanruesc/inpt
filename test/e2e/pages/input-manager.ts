@@ -1,5 +1,6 @@
-import { GamepadSource, InputManager, InputSource } from "inpt";
-import { record } from "../../support/inputEvents.ts";
+import { GamepadButton, GamepadSource, InputManager, InputSource } from "inpt";
+import { MockGamepads, pollGamepad, pollGamepads, recordGamepadPolls } from "../../support/gamepads.ts";
+import { record, setPageHidden } from "../../support/inputEvents.ts";
 
 const domElement = document.querySelector<HTMLElement>("#surface");
 
@@ -25,10 +26,16 @@ const inputFixture = {
 	movement,
 	keydownPrevented,
 	wheelPrevented,
+	GamepadButton,
 	GamepadSource,
 	InputManager,
 	InputSource,
-	record
+	MockGamepads,
+	pollGamepad,
+	pollGamepads,
+	record,
+	recordGamepadPolls,
+	setPageHidden
 };
 
 declare global {
