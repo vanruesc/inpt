@@ -130,7 +130,7 @@ test("uses edited base bindings for later buttons in the same gamepad sample", a
 
 });
 
-test("switches between gameplay and menu holds without rearming gamepad buttons", async({ page }) => {
+test("switches from walking to menu navigation and back while D-pad Down stays pressed", async({ page }) => {
 
 	const ticks = await page.evaluate(() => {
 
