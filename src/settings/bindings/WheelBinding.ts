@@ -1,7 +1,6 @@
-import { WheelRotation } from "../../core/enums/WheelRotation.js";
-import { Input } from "../../core/Input.js";
-import { BindingBase } from "./BindingBase.js";
-import { RegisteredBinding } from "./RegisteredBinding.js";
+import type { WheelRotation } from "../../core/enums/WheelRotation.js";
+import type { Input } from "../../core/Input.js";
+import type { BindingBase } from "./BindingBase.js";
 
 /**
  * Triggers when the wheel scrolls in the configured direction.
@@ -24,37 +23,5 @@ export interface WheelBinding extends BindingBase<"wheel"> {
 	 */
 
 	readonly requires?: readonly Input[];
-
-}
-
-/**
- * A wheel binding with normalized held requirements.
- *
- * @internal
- */
-
-export class RegisteredWheelBinding extends RegisteredBinding {
-
-	/**
-	 * Prepares a wheel declaration for matching.
-	 *
-	 * @param binding - The wheel declaration.
-	 * @throws {TypeError} If the scroll direction is invalid.
-	 */
-
-	constructor(binding: WheelBinding) {
-
-		const { action, kind, rotation, priority } = binding;
-
-		if(rotation !== "up" && rotation !== "down" && rotation !== "left" && rotation !== "right") {
-
-			throw new TypeError("Invalid wheel rotation");
-
-		}
-
-		const requires = RegisteredBinding.normalizeRequirements(binding.requires);
-		super({ action, kind, rotation, requires, priority });
-
-	}
 
 }

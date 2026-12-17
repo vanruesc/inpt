@@ -1,3 +1,5 @@
+export * from "./registration/index.js";
+
 export * from "./Binding.js";
 export * from "./Bindings.js";
 export * from "./BindingsJSON.js";
@@ -20,11 +22,9 @@ export * from "./PinchBinding.js";
 export * from "./PointerBinding.js";
 export * from "./PointerGestureBindingBase.js";
 export * from "./PressBinding.js";
-export * from "./RegisteredBinding.js";
 export * from "./ReleaseBinding.js";
 export * from "./RotateBinding.js";
 export * from "./SequenceBinding.js";
 export * from "./SingleInputBindingBase.js";
 export * from "./TapBinding.js";
 export * from "./WheelBinding.js";
-export * from "./createRegisteredBinding.js";

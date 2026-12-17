@@ -1,9 +1,8 @@
-import { Input } from "../../core/Input.js";
-import { GamepadInput } from "../../core/GamepadInput.js";
-import { KeyCode } from "../../core/enums/KeyCode.js";
-import { Modifier } from "../../core/enums/Modifier.js";
-import { BindingBase } from "./BindingBase.js";
-import { RegisteredBinding } from "./RegisteredBinding.js";
+import type { KeyCode } from "../../core/enums/KeyCode.js";
+import type { Modifier } from "../../core/enums/Modifier.js";
+import type { GamepadInput } from "../../core/GamepadInput.js";
+import type { Input } from "../../core/Input.js";
+import type { BindingBase } from "./BindingBase.js";
 
 /**
  * Controls that support a release trigger.
@@ -34,30 +33,5 @@ export interface ReleaseBinding<TInput extends ReleaseInput = ReleaseInput> exte
 	 */
 
 	readonly requires?: readonly Input[];
-
-}
-
-/**
- * A release binding with normalized held requirements.
- *
- * @internal
- */
-
-export class RegisteredReleaseBinding extends RegisteredBinding {
-
-	/**
-	 * Prepares a release declaration for matching.
-	 *
-	 * @param binding - The release declaration.
-	 */
-
-	constructor(binding: ReleaseBinding) {
-
-		const { action, kind, input, priority } = binding;
-		const requires = RegisteredBinding.normalizeRequirements(binding.requires);
-
-		super({ action, kind, input, requires, priority });
-
-	}
 
 }

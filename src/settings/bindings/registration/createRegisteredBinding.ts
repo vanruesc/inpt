@@ -1,15 +1,15 @@
-import { Binding } from "./Binding.js";
-import { RegisteredClickBinding } from "./ClickBinding.js";
-import { RegisteredHoldBinding } from "./HoldBinding.js";
-import { RegisteredOrderedHoldBinding } from "./OrderedHoldBinding.js";
-import { RegisteredPinchBinding } from "./PinchBinding.js";
-import { RegisteredPressBinding } from "./PressBinding.js";
-import { RegisteredBinding } from "./RegisteredBinding.js";
-import { RegisteredReleaseBinding } from "./ReleaseBinding.js";
-import { RegisteredRotateBinding } from "./RotateBinding.js";
-import { RegisteredSequenceBinding } from "./SequenceBinding.js";
-import { RegisteredTapBinding } from "./TapBinding.js";
-import { RegisteredWheelBinding } from "./WheelBinding.js";
+import type { Binding } from "../Binding.js";
+import type { RegisteredBinding } from "./RegisteredBinding.js";
+import { RegisteredClickBinding } from "./RegisteredClickBinding.js";
+import { RegisteredHoldBinding } from "./RegisteredHoldBinding.js";
+import { RegisteredOrderedHoldBinding } from "./RegisteredOrderedHoldBinding.js";
+import { RegisteredPinchBinding } from "./RegisteredPinchBinding.js";
+import { RegisteredPressBinding } from "./RegisteredPressBinding.js";
+import { RegisteredReleaseBinding } from "./RegisteredReleaseBinding.js";
+import { RegisteredRotateBinding } from "./RegisteredRotateBinding.js";
+import { RegisteredSequenceBinding } from "./RegisteredSequenceBinding.js";
+import { RegisteredTapBinding } from "./RegisteredTapBinding.js";
+import { RegisteredWheelBinding } from "./RegisteredWheelBinding.js";
 
 /**
  * Constructs the registry entry for a plain binding declaration.

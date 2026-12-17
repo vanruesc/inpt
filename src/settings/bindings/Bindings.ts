@@ -1,7 +1,8 @@
 import { Binding } from "./Binding.js";
-import { BindingSet, RegisteredBindingLists } from "./BindingSet.js";
+import { BindingSet } from "./BindingSet.js";
 import { BindingsJSON } from "./BindingsJSON.js";
 import { InputContextMode, InputContextOptions } from "./InputContextOptions.js";
+import type { RegisteredBindingLists } from "./registration/RegisteredBindingLists.js";
 
 /**
  * A named layer's editable bindings and fallback policy.

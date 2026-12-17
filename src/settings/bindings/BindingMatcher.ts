@@ -9,7 +9,7 @@ import { BindingPrimary } from "./BindingPrimary.js";
 import { ClickBinding } from "./ClickBinding.js";
 import { ClickMatch } from "./ClickMatch.js";
 import { ClickTriggerEvent } from "./ClickTriggerEvent.js";
-import { RegisteredBinding } from "./RegisteredBinding.js";
+import type { RegisteredBinding } from "./registration/RegisteredBinding.js";
 import { SequenceBinding } from "./SequenceBinding.js";
 import { TapBinding } from "./TapBinding.js";
 

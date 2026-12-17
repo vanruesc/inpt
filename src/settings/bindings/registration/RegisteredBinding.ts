@@ -1,6 +1,6 @@
-import { Input } from "../../core/Input.js";
-import { Binding } from "./Binding.js";
-import { BindingPrimary } from "./BindingPrimary.js";
+import type { Input } from "../../../core/Input.js";
+import type { Binding } from "../Binding.js";
+import type { BindingPrimary } from "../BindingPrimary.js";
 
 /**
  * Matching fields supplied by binding kinds with special requirements.

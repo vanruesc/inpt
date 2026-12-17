@@ -2,28 +2,9 @@ import { EventTarget } from "synthetic-event";
 import { SettingsEventMap } from "../SettingsEventMap.js";
 import { Binding } from "./Binding.js";
 import { BindingSetJSON } from "./BindingsJSON.js";
-import { createRegisteredBinding } from "./createRegisteredBinding.js";
-import { RegisteredBinding } from "./RegisteredBinding.js";
-
-/**
- * Read-only lists a binding set can copy without normalizing the definitions again.
- *
- * @internal
- */
-
-export interface RegisteredBindingLists {
-
-	/**
-	 * The normalized current bindings in registration order.
-	 */
-	readonly registeredBindings: readonly RegisteredBinding[];
-
-	/**
-	 * The normalized default bindings in registration order.
-	 */
-	readonly registeredDefaults: readonly RegisteredBinding[];
-
-}
+import { createRegisteredBinding } from "./registration/createRegisteredBinding.js";
+import type { RegisteredBinding } from "./registration/RegisteredBinding.js";
+import type { RegisteredBindingLists } from "./registration/RegisteredBindingLists.js";
 
 /**
  * The editable current and default bindings for a single layer.

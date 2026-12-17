@@ -3,7 +3,7 @@ import { BindingMatcher } from "../settings/bindings/BindingMatcher.js";
 import { BindingPrimary } from "../settings/bindings/BindingPrimary.js";
 import { ClickMatch } from "../settings/bindings/ClickMatch.js";
 import { ClickTriggerEvent } from "../settings/bindings/ClickTriggerEvent.js";
-import { RegisteredBinding } from "../settings/bindings/RegisteredBinding.js";
+import type { RegisteredBinding } from "../settings/bindings/registration/RegisteredBinding.js";
 import { InputSettings } from "../settings/InputSettings.js";
 import { Disposable } from "./Disposable.js";
 import { WheelRotation } from "./enums/WheelRotation.js";
