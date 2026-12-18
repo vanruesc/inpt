@@ -28,7 +28,8 @@ npm install inpt
 ## Usage
 
 > [!NOTE]
-> Keyboard bindings receive input while `domElement` or one of its descendants has focus. For a container such as a `<div>`, add `tabindex="0"` so users can focus it.
+> Keyboard bindings receive input while `domElement` or one of its descendants has focus.
+> For a container such as a `<div>`, add `tabindex="0"` so users can focus it.
 
 ```js
 import { InputManager } from "inpt";
@@ -104,8 +105,8 @@ By default, unmatched inputs fall through to older contexts and then to the base
 fallback. Changes to current bindings and context switches rematch held controls and clear unfinished gestures and sequences. Pointer lock follows the global pointer settings in every context.
 
 > [!NOTE]
-> The manager updates after receiving the bindings change event. Input dispatched synchronously from a settings change
-listener can still use the previous bindings. Each gamepad button transition uses the bindings active when it is processed.
+> Input dispatched synchronously from a settings `change` listener can still use the old bindings.
+> A binding change during a gamepad poll can affect later button presses and releases in the same poll.
 
 ### Gamepads
 
@@ -137,7 +138,8 @@ When a player reconnects or switches controllers, call `p1.assign(controller.ind
 app selects from `navigator.getGamepads()`. Player 1's `p1:` bindings then apply to that controller.
 
 > [!NOTE]
-> The `InputManager` uses keyboard and pointer input sources by default. An explicit list replaces them. Include `new KeyboardSource()` or `new PointerSource()` alongside the gamepad to use them together.
+> The `InputManager` uses keyboard and pointer input sources by default. An explicit list replaces them.
+> Include `new KeyboardSource()` or `new PointerSource()` alongside the gamepad to use them together.
 
 ## Saving and loading
 
