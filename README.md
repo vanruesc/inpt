@@ -128,8 +128,6 @@ The manager polls its gamepads together at 60 Hz and pauses while the page is hi
 const p1 = new GamepadSource({ index: 0, namespace: "p1" });
 const p2 = new GamepadSource({ index: 1, namespace: "p2" });
 
-// Omit `sources` to use keyboard and pointer input. An explicit list replaces those defaults.
-// Include `new KeyboardSource()` or `new PointerSource()` alongside the gamepad to use them together.
 const manager = new InputManager({ sources: [p1, p2] });
 manager.settings.bindings.bind({ action: "p1-jump", kind: "hold", input: "p1:South" });
 manager.settings.bindings.bind({ action: "p2-jump", kind: "hold", input: "p2:South" });
@@ -137,6 +135,9 @@ manager.settings.bindings.bind({ action: "p2-jump", kind: "hold", input: "p2:Sou
 
 When a player reconnects or switches controllers, call `p1.assign(controller.index)` with the connected gamepad your
 app selects from `navigator.getGamepads()`. Player 1's `p1:` bindings then apply to that controller.
+
+> [!NOTE]
+> The `InputManager` uses keyboard and pointer input sources by default. An explicit list replaces them. Include `new KeyboardSource()` or `new PointerSource()` alongside the gamepad to use them together.
 
 ## Saving and loading
 
