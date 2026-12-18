@@ -9,12 +9,12 @@ An advanced input manager for interactive web applications that routes inputs to
 
 ## Features
 
-- Complex input combinations with modifiers
+- Input combinations with modifiers
 - Mouse buttons and wheel shortcuts
 - Multi-finger touch and pen taps
 - Pinch, rotate and drag gestures
 - Multiplayer gamepad support
-- Configurable bindings with sane defaults
+- Configurable bindings with defaults
 - Stackable bindings for different contexts
 - Per-button pointer lock configuration
 - Settings JSON import/export
@@ -27,8 +27,8 @@ npm install inpt
 
 ## Usage
 
-Keyboard bindings receive input while `domElement` or one of its descendants has focus. For a container such as a
-`<div>`, add `tabindex="0"` so users can focus it.
+> [!INFO]
+> Keyboard bindings receive input while `domElement` or one of its descendants has focus. For a container such as a `<div>`, add `tabindex="0"` so users can focus it.
 
 ```js
 import { InputManager } from "inpt";
@@ -101,10 +101,11 @@ Settings save each context's current bindings and defaults. Load settings before
 can fill in missing definitions and keep saved rebindings. Use `getContext(id)` to edit a context from a controls screen.
 
 By default, unmatched inputs fall through to older contexts and then to the base bindings. Modal contexts stop that
-fallback. Changes to current bindings and context switches rematch held controls and clear unfinished gestures and sequences.
-The manager updates after receiving the bindings change event. Input dispatched synchronously from a settings change
+fallback. Changes to current bindings and context switches rematch held controls and clear unfinished gestures and sequences. Pointer lock follows the global pointer settings in every context.
+
+> [!NOTE]
+> The manager updates after receiving the bindings change event. Input dispatched synchronously from a settings change
 listener can still use the previous bindings. Each gamepad button transition uses the bindings active when it is processed.
-Pointer lock follows the global pointer settings in every context.
 
 ### Gamepads
 
