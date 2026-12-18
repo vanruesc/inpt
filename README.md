@@ -27,7 +27,7 @@ npm install inpt
 
 ## Usage
 
-> [!INFO]
+> [!NOTE]
 > Keyboard bindings receive input while `domElement` or one of its descendants has focus. For a container such as a `<div>`, add `tabindex="0"` so users can focus it.
 
 ```js
