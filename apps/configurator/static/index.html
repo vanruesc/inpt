@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8">
+		<meta name="viewport" content="width=device-width, initial-scale=1">
+		<title>Input configurator · inpt</title>
+		<link rel="stylesheet" href="styles.css">
+		<script defer src="index.js"></script>
+	</head>
+	<body>
+		<main class="workspace">
+			<header class="page-heading">
+				<p class="wordmark">inpt</p>
+				<h1>Input configurator</h1>
+			</header>
+			<div class="panels">
+				<section class="panel test-panel" aria-labelledby="test-heading">
+					<h2 id="test-heading">Test input</h2>
+					<div id="test-surface" class="test-surface" role="region" tabindex="0"
+						aria-label="Input test surface" aria-describedby="test-instructions" data-active="false">
+						<p id="test-status" class="test-status" role="status">Input paused</p>
+						<p id="test-instructions">Tap, click, or Tab here to test.<br>Move focus away to pause.</p>
+					</div>
+					<details id="starter-bindings" open>
+						<summary>Starter bindings</summary>
+						<dl class="examples">
+							<div><dt>Keyboard</dt><dd>Press <kbd>Space</kbd> or hold <kbd>H</kbd>.</dd></div>
+							<div><dt>Mouse</dt><dd>Drag with the primary button or scroll.</dd></div>
+							<div><dt>Touch</dt><dd>Tap, pinch with two fingers, or rotate with three.</dd></div>
+							<div><dt>Gamepad</dt><dd>Press the south button on a standard controller.</dd></div>
+						</dl>
+					</details>
+				</section>
+				<section class="panel inspector" aria-labelledby="inspector-heading">
+					<header class="inspector-header">
+						<div>
+							<h2 id="inspector-heading">Event inspector</h2>
+							<p id="log-count" class="log-count"></p>
+						</div>
+						<div class="log-controls">
+							<label for="follow-latest"><input type="checkbox" id="follow-latest" checked> Follow latest</label>
+							<button id="clear-log" type="button">Clear</button>
+						</div>
+					</header>
+					<fieldset id="event-filters" class="event-filters">
+						<legend>Event types</legend>
+					</fieldset>
+					<div id="log-viewport" class="log-viewport" role="region" tabindex="0" aria-label="Recorded events">
+						<table class="event-table" aria-label="InputManager events">
+							<thead>
+								<tr><th scope="col">#</th><th scope="col">Time (ms)</th><th scope="col">Event</th><th scope="col">Details</th></tr>
+							</thead>
+							<tbody id="log-rows"></tbody>
+						</table>
+						<p id="log-empty" class="log-empty">Test an input to see its events here.</p>
+					</div>
+				</section>
+			</div>
+		</main>
+	</body>
+</html>
