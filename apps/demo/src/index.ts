@@ -47,6 +47,8 @@ window.addEventListener("load", () => {
 	// InputManager
 
 	const container = document.querySelector<HTMLElement>(".viewport")!;
+	// Focus the viewport before a matching pointer binding can prevent the browser's default focus.
+	container.addEventListener("pointerdown", () => container.focus({ preventScroll: true }));
 	const inputManager = new InputManager({ domElement: container });
 	const settings = inputManager.settings;
 	settings.pointer.setLockBehavior(PointerButton.MAIN, "none");

@@ -58,6 +58,27 @@ describe("InputManager", () => {
 
 	});
 
+	it("listens for keys on the current element and detaches from the old element", () => {
+
+		const { document, element } = createInputTarget();
+		const manager = createInputManager({ domElement: element });
+		manager.settings.bindings.bind({ action: "select", kind: "press", input: "KeyA" });
+		const events = record(manager);
+
+		const press = send(manager, "keydown", { code: "KeyA" });
+		send(manager, "keyup", { code: "KeyA" });
+		document.dispatchEvent(press);
+		assert.deepEqual(events, ["trigger:select"]);
+
+		manager.domElement = createInputTarget().element;
+		element.dispatchEvent(press);
+		assert.deepEqual(events, ["trigger:select", "reset"]);
+
+		send(manager, "keydown", { code: "KeyA" });
+		assert.deepEqual(events, ["trigger:select", "reset", "trigger:select"]);
+
+	});
+
 	it("matches gamepad buttons with keyboard modifiers and shares holds across sources", () => {
 
 		const manager = createInputManager();

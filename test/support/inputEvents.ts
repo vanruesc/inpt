@@ -43,8 +43,6 @@ export function send(manager: InputManager, type: string, data: Record<string, u
 
 	switch(type) {
 
-		case "keydown":
-		case "keyup":
 		case "pointerup":
 		case "mouseup":
 		case "pointerlockchange":

@@ -7,6 +7,7 @@ test("switches drag actions with either Ctrl key and tracks movement outside the
 		{ action: "move", kind: "hold", input: PointerButton.MAIN },
 		{ action: "resize", kind: "hold", input: PointerButton.MAIN, requires: ["Ctrl"] }
 	]);
+	await page.locator("#surface").focus();
 
 	await page.mouse.move(40, 40);
 	await page.mouse.down();
@@ -49,6 +50,7 @@ test("consumes only a fresh shortcut press with its modifier held", async({ page
 	await setBindings(page, [
 		{ action: "save", kind: "press", input: "KeyS", requires: ["Ctrl"] }
 	]);
+	await page.locator("#surface").focus();
 
 	await page.keyboard.down("KeyS");
 	await page.keyboard.down("ControlLeft");
@@ -59,6 +61,42 @@ test("consumes only a fresh shortcut press with its modifier held", async({ page
 
 	expect(await page.evaluate(() => window.inputFixture.events)).toEqual(["trigger:save"]);
 	expect(await page.evaluate(() => window.inputFixture.keydownPrevented)).toEqual([false, false, false, true]);
+
+});
+
+test("keeps keyboard input within the surface and clears holds when focus leaves", async({ page }) => {
+
+	await setBindings(page, [
+		{ action: "hold", kind: "hold", input: "KeyA" },
+		{ action: "release", kind: "release", input: "KeyA" }
+	]);
+	const surface = page.locator("#surface");
+	await surface.evaluate(element => {
+
+		const child = document.createElement("button");
+		child.textContent = "Inside";
+		element.append(child);
+		element.after(document.createElement("input"));
+
+	});
+
+	await surface.focus();
+	await page.keyboard.down("KeyA");
+	await surface.getByRole("button", { name: "Inside" }).focus();
+	await page.keyboard.up("KeyA");
+	expect(await page.evaluate(() => window.inputFixture.events)).toEqual([
+		"activate:hold", "deactivate:hold", "trigger:release"
+	]);
+
+	await page.keyboard.down("KeyA");
+	const editor = page.getByRole("textbox");
+	await editor.focus();
+	await page.keyboard.up("KeyA");
+	await page.keyboard.type("a");
+	await expect(editor).toHaveValue("a");
+	expect(await page.evaluate(() => window.inputFixture.events)).toEqual([
+		"activate:hold", "deactivate:hold", "trigger:release", "activate:hold", "deactivate:hold", "reset"
+	]);
 
 });
 

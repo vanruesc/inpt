@@ -31,7 +31,7 @@ export interface InputManagerOptions {
 	settings?: InputSettings;
 
 	/**
-	 * The primary DOM event target.
+	 * The primary DOM event target. Focus this element or a descendant to receive keyboard input.
 	 */
 
 	domElement?: HTMLElement | null;
@@ -200,7 +200,7 @@ export class InputManager extends EventTarget<InputManagerEventMap> implements D
 	}
 
 	/**
-	 * A DOM element that acts as the primary event target.
+	 * A DOM element that acts as the primary event target. Keyboard input follows focus within this element.
 	 */
 
 	get domElement(): HTMLElement | null {
