@@ -1,3 +1,4 @@
+import type { InputManager } from "inpt";
 import { EventLog, inputEventTypes } from "./EventLog.js";
 import type { EventLogEntry, InputEvent, InputEventType } from "./EventLog.js";
 
@@ -18,12 +19,6 @@ export interface EventInspectorElements {
 	 */
 
 	readonly rows: HTMLTableSectionElement;
-
-	/**
-	 * The status showing visible and retained event counts.
-	 */
-
-	readonly count: HTMLElement;
 
 	/**
 	 * The message shown when there are no visible rows.
@@ -70,10 +65,10 @@ export class EventInspector {
 	private readonly log: EventLog;
 
 	/**
-	 * The event types currently shown in the table.
+	 * The event types currently recorded and shown in the table.
 	 */
 
-	private readonly visibleTypes: Set<InputEventType>;
+	private readonly enabledTypes: Set<InputEventType>;
 
 	/**
 	 * The start of the elapsed-time clock.
@@ -94,6 +89,12 @@ export class EventInspector {
 	private frame: number | null;
 
 	/**
+	 * The current event source, which can change with the test controller namespace.
+	 */
+
+	private manager: InputManager | null;
+
+	/**
 	 * Connects the inspector's controls for the lifetime of the page.
 	 *
 	 * @param elements - The controls and output nodes in the inspector.
@@ -102,11 +103,12 @@ export class EventInspector {
 	constructor(elements: EventInspectorElements) {
 
 		this.elements = elements;
-		this.log = new EventLog(500);
-		this.visibleTypes = new Set(inputEventTypes);
+		this.log = new EventLog(250);
+		this.enabledTypes = new Set(inputEventTypes);
 		this.startTime = performance.now();
 		this.renderedThrough = 0;
 		this.frame = null;
+		this.manager = null;
 
 		for(const type of inputEventTypes) {
 
@@ -128,15 +130,37 @@ export class EventInspector {
 	}
 
 	/**
-	 * Copies the event payload before the manager can reuse the event object.
+	 * Follows a manager while preserving the recorded history.
+	 *
+	 * @param manager - The manager currently used for testing.
+	 */
+
+	connect(manager: InputManager): void {
+
+		for(const type of inputEventTypes) {
+
+			this.manager?.removeEventListener(type, this);
+			manager.addEventListener(type, this);
+
+		}
+		this.manager = manager;
+
+	}
+
+	/**
+	 * Records enabled events before the manager can reuse their payloads.
 	 *
 	 * @param event - The manager event being dispatched.
 	 */
 
 	handleEvent(event: InputEvent): void {
 
-		this.log.append(event, performance.now() - this.startTime);
-		this.scheduleRender();
+		if(this.enabledTypes.has(event.type)) {
+
+			this.log.append(event, performance.now() - this.startTime);
+			this.scheduleRender();
+
+		}
 
 	}
 
@@ -159,11 +183,11 @@ export class EventInspector {
 
 			if(input.checked) {
 
-				this.visibleTypes.add(type);
+				this.enabledTypes.add(type);
 
 			} else {
 
-				this.visibleTypes.delete(type);
+				this.enabledTypes.delete(type);
 
 			}
 
@@ -219,9 +243,10 @@ export class EventInspector {
 	/**
 	 * Evicts expired rows and appends the visible portion of the newest batch.
 	 */
+
 	private render(): void {
 
-		const { rows, count, empty, viewport, follow } = this.elements;
+		const { rows, empty, viewport, follow } = this.elements;
 		const oldest = this.log.firstSequence;
 
 		let first = rows.firstElementChild;
@@ -238,7 +263,7 @@ export class EventInspector {
 		for(const entry of this.log.entriesAfter(this.renderedThrough)) {
 
 			this.renderedThrough = entry.sequence;
-			if(this.visibleTypes.has(entry.type)) {
+			if(this.enabledTypes.has(entry.type)) {
 
 				batch.append(this.createRow(entry));
 
@@ -247,10 +272,9 @@ export class EventInspector {
 		}
 
 		rows.append(batch);
-		count.textContent = `${rows.rows.length} shown · ${this.log.size} / ${this.log.capacity} retained`;
 		empty.hidden = rows.rows.length > 0;
 
-		empty.textContent = this.log.size === 0 ?
+		empty.textContent = this.log.size === 0 && this.enabledTypes.size > 0 ?
 			"Test an input to see its events here." : "No events match these filters.";
 
 		if(follow.checked) {
@@ -276,7 +300,29 @@ export class EventInspector {
 		row.insertCell().textContent = String(entry.sequence);
 		row.insertCell().textContent = entry.elapsed.toFixed(1);
 		row.insertCell().textContent = entry.type;
-		row.insertCell().textContent = entry.details;
+		const cell = row.insertCell();
+
+		if(typeof entry.details === "string") {
+
+			cell.textContent = entry.details;
+
+		} else {
+
+			const metrics = document.createElement("div");
+			metrics.className = "event-metrics";
+
+			for(const detail of entry.details) {
+
+				const metric = document.createElement("span");
+				metric.textContent = detail;
+				metrics.append(metric, " ");
+
+			}
+
+			cell.append(metrics);
+
+		}
+
 		return row;
 
 	}

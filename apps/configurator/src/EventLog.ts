@@ -43,10 +43,10 @@ export interface EventLogEntry {
 	readonly type: InputEventType;
 
 	/**
-	 * The text representation of the event payload.
+	 * Event text or individual movement metrics, which wrap as separate units.
 	 */
 
-	readonly details: string;
+	readonly details: string | readonly string[];
 
 }
 
@@ -54,10 +54,10 @@ export interface EventLogEntry {
  * Formats a payload while its event object still describes the current dispatch.
  *
  * @param event - The event received from the manager.
- * @return The payload as a single line of text.
+ * @return The payload text or the movement metrics in display order.
  */
 
-function describeEvent(event: InputEvent): string {
+function describeEvent(event: InputEvent): EventLogEntry["details"] {
 
 	switch(event.type) {
 
@@ -72,11 +72,20 @@ function describeEvent(event: InputEvent): string {
 		case "move": {
 
 			const { x, y, deltaX, deltaY, pointerCount, gesturePointerCount, centroidX, centroidY } = event;
-			const position = `x=${x.toFixed(2)}  y=${y.toFixed(2)}  Δx=${deltaX.toFixed(2)}  Δy=${deltaY.toFixed(2)}`;
-			const pointers = `pointers=${pointerCount}  gesture pointers=${gesturePointerCount}`;
-			const centroid = centroidX !== undefined && centroidY !== undefined ?
-				`  centroid=(${centroidX.toFixed(2)}, ${centroidY.toFixed(2)})` : "";
-			return `${position}  ${pointers}${centroid}`;
+
+			const metrics = [
+				`x=${x.toFixed(2)}`, `y=${y.toFixed(2)}`,
+				`Δx=${deltaX.toFixed(2)}`, `Δy=${deltaY.toFixed(2)}`,
+				`pointers=${pointerCount}`, `gesture pointers=${gesturePointerCount}`
+			];
+
+			if(centroidX !== undefined && centroidY !== undefined) {
+
+				metrics.push(`centroid=(${centroidX.toFixed(2)}, ${centroidY.toFixed(2)})`);
+
+			}
+
+			return metrics;
 
 		}
 

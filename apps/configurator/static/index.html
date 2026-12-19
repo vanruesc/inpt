@@ -12,50 +12,188 @@
 			<header class="page-heading">
 				<p class="wordmark">inpt</p>
 				<h1>Input configurator</h1>
+				<a class="panel-link" href="#test-surface">Go to live test</a>
 			</header>
 			<div class="panels">
-				<section class="panel test-panel" aria-labelledby="test-heading">
-					<h2 id="test-heading">Test input</h2>
-					<div id="test-surface" class="test-surface" role="region" tabindex="0"
-						aria-label="Input test surface" aria-describedby="test-instructions" data-active="false">
-						<p id="test-status" class="test-status" role="status">Input paused</p>
-						<p id="test-instructions">Tap, click, or Tab here to test.<br>Move focus away to pause.</p>
-					</div>
-					<details id="starter-bindings" open>
-						<summary>Starter bindings</summary>
-						<dl class="examples">
-							<div><dt>Keyboard</dt><dd>Press <kbd>Space</kbd> or hold <kbd>H</kbd>.</dd></div>
-							<div><dt>Mouse</dt><dd>Drag with the primary button or scroll.</dd></div>
-							<div><dt>Touch</dt><dd>Tap, pinch with two fingers, or rotate with three.</dd></div>
-							<div><dt>Gamepad</dt><dd>Press the south button on a standard controller.</dd></div>
-						</dl>
-					</details>
-				</section>
-				<section class="panel inspector" aria-labelledby="inspector-heading">
-					<header class="inspector-header">
+				<section class="panel configuration" id="configuration" aria-labelledby="configuration-heading">
+					<header class="configuration-header">
 						<div>
-							<h2 id="inspector-heading">Event inspector</h2>
-							<p id="log-count" class="log-count"></p>
+							<h2 id="configuration-heading" tabindex="-1">Configuration</h2>
+							<p id="configuration-status" class="form-hint" role="status">Settings applied</p>
 						</div>
-						<div class="log-controls">
-							<label for="follow-latest"><input type="checkbox" id="follow-latest" checked> Follow latest</label>
-							<button id="clear-log" type="button">Clear</button>
+						<div class="form-actions">
+							<button id="discard-settings" type="button" disabled>Discard</button>
+							<button id="apply-settings" type="submit" form="device-settings" class="primary-button" disabled>Apply</button>
 						</div>
 					</header>
-					<fieldset id="event-filters" class="event-filters">
-						<legend>Event types</legend>
-					</fieldset>
-					<div id="log-viewport" class="log-viewport" role="region" tabindex="0" aria-label="Recorded events">
-						<table class="event-table" aria-label="InputManager events">
-							<thead>
-								<tr><th scope="col">#</th><th scope="col">Time (ms)</th><th scope="col">Event</th><th scope="col">Details</th></tr>
-							</thead>
-							<tbody id="log-rows"></tbody>
-						</table>
-						<p id="log-empty" class="log-empty">Test an input to see its events here.</p>
-					</div>
+					<p id="configuration-error" class="form-error" role="alert"></p>
+					<details id="device-section" class="configuration-section">
+						<summary>Device settings</summary>
+						<form id="device-settings">
+							<fieldset class="form-grid">
+								<legend>Pointer</legend>
+								<label>Horizontal sensitivity<input type="number" name="sensitivityX" step="any" required></label>
+								<label>Vertical sensitivity<input type="number" name="sensitivityY" step="any" required></label>
+								<label>Tap duration limit (ms)<input type="number" name="tapMaxDuration" min="0" step="any" required></label>
+								<label>Tap movement limit (CSS px)<input type="number" name="tapMaxDistance" min="0" step="any" required></label>
+								<label>Multi-click interval (ms)<input type="number" name="multiClickInterval" min="0" step="any" required></label>
+							</fieldset>
+							<fieldset id="pointer-lock-settings" class="form-grid"><legend>Pointer lock behavior</legend></fieldset>
+							<fieldset class="form-grid">
+								<legend>Gamepad</legend>
+								<label>Polling rate (Hz)<input type="number" name="pollingRateHz" min="0" max="9007199254740991" step="1" required aria-describedby="polling-hint"></label>
+								<label>Test namespace<input type="text" name="testNamespace" spellcheck="false" pattern="[^:]+" required aria-describedby="namespace-hint"></label>
+								<p id="polling-hint" class="form-hint">Set 0 Hz to poll the controller manually from the test area.</p>
+								<p id="namespace-hint" class="form-hint">A namespace of <code>p1</code> tests buttons such as <code>p1:South</code>.</p>
+							</fieldset>
+						</form>
+					</details>
+					<details id="binding-settings" class="configuration-section" open>
+						<summary>Bindings</summary>
+						<div class="form-grid">
+							<label>Layer<select id="binding-layer"><option value="">Base</option></select></label>
+							<label>Binding list<select id="binding-list-kind"><option value="current">Current</option><option value="defaults">Defaults</option></select></label>
+						</div>
+						<p id="binding-layer-status" class="form-hint"></p>
+						<div class="form-actions layer-actions">
+							<button id="add-context" type="button">Add context</button>
+							<div id="context-actions" class="form-actions" hidden>
+								<button id="edit-context" type="button">Edit context</button>
+								<button id="remove-context" type="button">Remove context</button>
+							</div>
+						</div>
+						<div class="form-actions list-actions">
+							<button id="add-binding" type="button">Add binding</button>
+							<button id="restore-bindings" type="button">Restore defaults</button>
+						</div>
+						<ol id="binding-rows" class="binding-rows" tabindex="0" aria-label="Bindings in registration order" hidden></ol>
+						<p id="bindings-empty" class="form-hint" hidden>This list is empty.</p>
+					</details>
 				</section>
+				<div class="live-panels">
+					<section class="panel test-panel" aria-labelledby="test-heading">
+						<div class="test-heading">
+							<h2 id="test-heading">Test input</h2>
+							<a class="panel-link" href="#configuration-heading">Back to configuration</a>
+						</div>
+						<div id="test-zone">
+							<div id="test-surface" class="test-surface" role="region" tabindex="0"
+								aria-label="Input test surface" aria-describedby="test-instructions" data-active="false">
+								<p id="test-status" class="test-status" role="status">Input paused</p>
+								<p id="test-instructions">Tap, click, or Tab here to test.<br>Move focus away to pause.</p>
+							</div>
+							<button id="poll-gamepad" type="button" hidden>Poll gamepad once</button>
+						</div>
+					</section>
+					<section class="panel inspector" aria-labelledby="inspector-heading">
+						<header class="inspector-header">
+							<h2 id="inspector-heading">Event inspector</h2>
+							<div class="log-controls">
+								<label for="follow-latest"><input type="checkbox" id="follow-latest" checked> Follow latest</label>
+								<button id="clear-log" type="button">Clear</button>
+							</div>
+						</header>
+						<fieldset id="event-filters" class="event-filters">
+							<legend>Event types</legend>
+						</fieldset>
+						<div id="log-viewport" class="log-viewport" role="region" tabindex="0" aria-label="Recorded events">
+							<table class="event-table" aria-label="InputManager events">
+								<thead>
+									<tr><th scope="col">#</th><th scope="col">Time (ms)</th><th scope="col">Event</th><th scope="col">Details</th></tr>
+								</thead>
+								<tbody id="log-rows"></tbody>
+							</table>
+							<p id="log-empty" class="log-empty">Test an input to see its events here.</p>
+						</div>
+					</section>
+				</div>
 			</div>
 		</main>
+		<dialog id="context-dialog" aria-labelledby="context-dialog-title">
+			<form>
+				<h2 id="context-dialog-title">Add context</h2>
+				<div class="form-grid">
+					<label>Context name<input id="context-name" type="text" required></label>
+					<label>Context mode<select id="context-mode"><option value="overlay">Overlay</option><option value="modal">Modal</option></select></label>
+				</div>
+				<p class="form-hint">Overlay falls back to lower layers. Modal stops fallback.</p>
+				<p id="context-error" class="form-error" role="alert"></p>
+				<div class="form-actions dialog-actions">
+					<button id="cancel-context" type="button">Cancel</button>
+					<button type="submit" class="primary-button">Save context</button>
+				</div>
+			</form>
+		</dialog>
+		<dialog id="binding-dialog" aria-labelledby="binding-dialog-title">
+			<form>
+				<h2 id="binding-dialog-title">Add binding</h2>
+				<div class="form-grid binding-common">
+					<label>Action<input name="action" type="text" required></label>
+					<label>Kind<select id="binding-kind"></select></label>
+					<label>Priority<input name="priority" type="number" step="any" value="0" required></label>
+				</div>
+				<fieldset data-kinds="press hold release" class="input-fields">
+					<legend>Shortcut</legend>
+					<div class="input-slot">
+						<input type="text" name="shortcut" aria-label="Shortcut" aria-describedby="shortcut-hint"
+							placeholder="Ctrl + KeyK" autocomplete="off" spellcheck="false" required>
+						<button id="record-shortcut" type="button" data-record aria-label="Record shortcut">Record</button>
+					</div>
+					<p id="shortcut-hint" class="form-hint">Use + between controls. The last control is the main input.</p>
+				</fieldset>
+				<fieldset data-kinds="orderedHold sequence" class="input-fields">
+					<legend>Ordered inputs</legend>
+					<div class="input-slot">
+						<input type="text" name="orderedInputs" aria-label="Ordered inputs" aria-describedby="ordered-hint"
+							placeholder="KeyG > KeyH" autocomplete="off" spellcheck="false" required>
+						<button id="record-order" type="button" data-record aria-label="Record ordered inputs">Record</button>
+					</div>
+					<p id="ordered-hint" class="form-hint">Use &gt; between inputs in press order.</p>
+				</fieldset>
+				<fieldset data-kinds="sequence" class="form-grid">
+					<legend>Sequence timing</legend>
+					<label>Maximum gap (ms)<input name="maxGap" type="number" min="0" step="any" value="1000" required></label>
+				</fieldset>
+				<fieldset data-kinds="wheel" class="form-grid">
+					<legend>Wheel direction</legend>
+					<label>Direction<select id="wheel-direction"><option>up</option><option>down</option><option>left</option><option>right</option></select></label>
+				</fieldset>
+				<fieldset data-kinds="click tap" class="form-grid">
+					<legend>Repeat behavior</legend>
+					<label>Count<input name="count" type="number" min="1" max="9007199254740991" step="1" value="1" required></label>
+					<label class="checkbox-label"><input name="exclusive" type="checkbox"> Wait for higher counts</label>
+				</fieldset>
+				<fieldset data-kinds="tap" class="form-grid">
+					<legend>Tap contacts</legend>
+					<label>Exact contacts<input name="pointers" type="number" min="1" max="9007199254740991" step="1" value="1" required></label>
+				</fieldset>
+				<fieldset data-kinds="pinch rotate" class="form-grid">
+					<legend>Gesture contacts</legend>
+					<label>Minimum contacts<input name="minPointers" type="number" min="2" max="9007199254740991" step="1" value="2" required></label>
+					<label>Maximum contacts<input name="maxPointers" type="number" min="2" max="9007199254740991" step="1" placeholder="No upper limit"></label>
+				</fieldset>
+				<fieldset data-kinds="wheel click tap pinch rotate" class="input-fields">
+					<legend>Held requirements</legend>
+					<div class="input-slot">
+						<input type="text" name="heldInputs" aria-label="Held requirements" aria-describedby="held-hint"
+							placeholder="Ctrl + Middle button" autocomplete="off" spellcheck="false">
+						<button id="record-requirements" type="button" data-record aria-label="Record held requirements">Record</button>
+					</div>
+					<p id="held-hint" class="form-hint">Optional. Use + between controls.</p>
+				</fieldset>
+				<div id="recording" class="recording" hidden>
+					<p id="recording-status" class="form-hint" role="status"></p>
+					<div class="form-actions">
+						<button id="finish-recording" type="button" disabled>Done</button>
+						<button id="cancel-recording" type="button">Cancel recording</button>
+					</div>
+				</div>
+				<p id="binding-error" class="form-error" role="alert"></p>
+				<div class="form-actions dialog-actions">
+					<button id="cancel-binding" type="button">Cancel</button>
+					<button type="submit" class="primary-button">Save binding</button>
+				</div>
+			</form>
+		</dialog>
 	</body>
 </html>
