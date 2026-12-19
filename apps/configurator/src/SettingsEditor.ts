@@ -1,7 +1,8 @@
-import type { InputSettings, PointerLockBehavior, PointerSettingsJSON } from "inpt";
+import type { InputSettings, InputSettingsJSON, PointerButton, PointerLockBehavior, PointerSettingsJSON } from "inpt";
 import { BindingEditor } from "./BindingEditor.js";
 import { pointerButtons } from "./Controls.js";
 import type { LiveInputTest } from "./LiveInputTest.js";
+import { parseSettingsJSON } from "./SettingsJSON.js";
 
 /**
  * Stages device and binding changes and applies them to the live tester together.
@@ -40,7 +41,7 @@ export class SettingsEditor {
 	private readonly status: HTMLElement;
 
 	/**
-	 * An error when the draft cannot be applied.
+	 * An error when settings cannot be applied or imported.
 	 */
 
 	private readonly error: HTMLElement;
@@ -56,6 +57,18 @@ export class SettingsEditor {
 	 */
 
 	private readonly discardButton: HTMLButtonElement;
+
+	/**
+	 * The draft's serialized pointer lock entries, including explicitly configured "none" values.
+	 */
+
+	private draftLocks: Map<PointerButton, PointerLockBehavior>;
+
+	/**
+	 * The file being read, or null once the read has been superseded or completed.
+	 */
+
+	private pendingImport: File | null;
 
 	/**
 	 * Connects the editor to the applied settings and the native forms.
@@ -74,6 +87,8 @@ export class SettingsEditor {
 		this.error = root.querySelector<HTMLElement>("#configuration-error")!;
 		this.applyButton = root.querySelector<HTMLButtonElement>("#apply-settings")!;
 		this.discardButton = root.querySelector<HTMLButtonElement>("#discard-settings")!;
+		this.draftLocks = new Map();
+		this.pendingImport = null;
 		const bindingSection = root.querySelector<HTMLElement>("#binding-settings")!;
 		this.bindings = new BindingEditor(bindingSection, tester, () => this.markEdited());
 		this.createLockFields();
@@ -93,6 +108,10 @@ export class SettingsEditor {
 		});
 
 		this.discardButton.addEventListener("click", () => this.load("Changes discarded"));
+		const fileInput = root.querySelector<HTMLInputElement>("#settings-file")!;
+		root.querySelector("#import-settings")!.addEventListener("click", () => fileInput.click());
+		fileInput.addEventListener("change", () => void this.importFile(fileInput));
+		root.querySelector("#export-settings")!.addEventListener("click", () => this.exportSettings());
 
 	}
 
@@ -141,8 +160,26 @@ export class SettingsEditor {
 
 	load(message = "Settings applied"): void {
 
-		const data = this.settings.toJSON();
+		this.pendingImport = null;
+		this.loadDraft(this.settings.toJSON());
+		this.field("testNamespace").value = this.tester.namespace;
+		this.status.textContent = message;
+		this.error.textContent = "";
+		this.applyButton.disabled = true;
+		this.discardButton.disabled = true;
+
+	}
+
+	/**
+	 * Replaces the serializable fields in the draft.
+	 *
+	 * @param data - Validated input settings.
+	 */
+
+	private loadDraft(data: InputSettingsJSON): void {
+
 		const { pointer } = data;
+		this.draftLocks = new Map(pointer.lockBehavior);
 
 		const numericFields = [
 			"sensitivityX",
@@ -161,17 +198,12 @@ export class SettingsEditor {
 		for(const button of pointerButtons.keys()) {
 
 			const field = this.form.elements.namedItem(`lock-${button}`) as HTMLSelectElement;
-			field.value = this.settings.pointer.getLockBehavior(button);
+			field.value = this.draftLocks.get(button) ?? "none";
 
 		}
 
 		this.field("pollingRateHz").value = String(data.gamepad.pollingRateHz);
-		this.field("testNamespace").value = this.tester.namespace;
 		this.bindings.load(data.bindings);
-		this.status.textContent = message;
-		this.error.textContent = "";
-		this.applyButton.disabled = true;
-		this.discardButton.disabled = true;
 
 	}
 
@@ -179,12 +211,73 @@ export class SettingsEditor {
 	 * Marks a staged change and enables Apply and Discard.
 	 */
 
-	private markEdited(): void {
+	private markEdited(message = "Unapplied changes"): void {
 
-		this.status.textContent = "Unapplied changes";
+		this.pendingImport = null;
+		this.status.textContent = message;
 		this.error.textContent = "";
 		this.applyButton.disabled = false;
 		this.discardButton.disabled = false;
+
+	}
+
+	/**
+	 * Stages a local settings file after validating it. Edits and newer selections supersede pending reads.
+	 *
+	 * @param input - The file picker that selected the settings file.
+	 */
+
+	private async importFile(input: HTMLInputElement): Promise<void> {
+
+		const file = input.files?.[0];
+
+		if(file === undefined) {
+
+			return;
+
+		}
+
+		input.value = "";
+		this.pendingImport = file;
+		this.error.textContent = "";
+
+		try {
+
+			const source = await file.text();
+
+			if(this.pendingImport === file) {
+
+				this.loadDraft(parseSettingsJSON(source));
+				this.markEdited("Imported draft. Apply to test.");
+
+			}
+
+		} catch(error) {
+
+			if(this.pendingImport === file) {
+
+				this.pendingImport = null;
+				const message = error instanceof Error ? error.message : String(error);
+				this.error.textContent = `Import failed. ${message}`;
+
+			}
+
+		}
+
+	}
+
+	/**
+	 * Downloads the settings currently applied to the live tester.
+	 */
+
+	private exportSettings(): void {
+
+		const url = URL.createObjectURL(this.settings.toBlob());
+		const link = document.createElement("a");
+		link.href = url;
+		link.download = "inpt.json";
+		link.click();
+		setTimeout(() => URL.revokeObjectURL(url), 0);
 
 	}
 
@@ -196,12 +289,20 @@ export class SettingsEditor {
 
 	private readPointer(): PointerSettingsJSON {
 
-		const lockBehavior = Array.from(pointerButtons.keys(), button => {
+		const locks = new Map(this.draftLocks);
+
+		for(const button of pointerButtons.keys()) {
 
 			const field = this.form.elements.namedItem(`lock-${button}`) as HTMLSelectElement;
-			return [button, field.value as PointerLockBehavior] as const;
+			const behavior = field.value as PointerLockBehavior;
 
-		}).filter(([, behavior]) => behavior !== "none");
+			if(locks.has(button) || behavior !== "none") {
+
+				locks.set(button, behavior);
+
+			}
+
+		}
 
 		return {
 			sensitivityX: this.field("sensitivityX").valueAsNumber,
@@ -209,7 +310,7 @@ export class SettingsEditor {
 			tapMaxDuration: this.field("tapMaxDuration").valueAsNumber,
 			tapMaxDistance: this.field("tapMaxDistance").valueAsNumber,
 			multiClickInterval: this.field("multiClickInterval").valueAsNumber,
-			lockBehavior
+			lockBehavior: Array.from(locks)
 		};
 
 	}
@@ -220,6 +321,7 @@ export class SettingsEditor {
 
 	private apply(): void {
 
+		this.pendingImport = null;
 		const namespaceField = this.field("testNamespace");
 		const namespace = namespaceField.value.trim();
 

@@ -1,5 +1,7 @@
+import { readFile } from "node:fs/promises";
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
+import type { InputSettingsJSON } from "inpt";
 
 test.beforeEach(async({ page }) => {
 
@@ -17,6 +19,67 @@ async function addPress(page: Page, action: string, input: string): Promise<void
 	await expect(dialog).toBeHidden();
 
 }
+
+async function exportSettings(page: Page): Promise<InputSettingsJSON> {
+
+	const [download] = await Promise.all([
+		page.waitForEvent("download"),
+		page.getByRole("button", { name: "Export applied JSON" }).click()
+	]);
+
+	expect(download.suggestedFilename()).toBe("inpt.json");
+	return JSON.parse(await readFile(await download.path(), "utf8")) as InputSettingsJSON;
+
+}
+
+test("imports a draft and exports applied settings with contextual bindings", async({ page }) => {
+
+	const initial = await exportSettings(page);
+
+	const imported: InputSettingsJSON = {
+		...initial,
+		pointer: { ...initial.pointer, sensitivityX: -1.5, lockBehavior: [[2, "none"], [0, "lock-hold"]] },
+		gamepad: { pollingRateHz: 0 },
+		bindings: {
+			current: [{ kind: "press", action: "imported action", input: "KeyY", requires: [], priority: 0 }],
+			defaults: initial.bindings.defaults,
+			contexts: [{
+				id: "menu",
+				mode: "modal",
+				current: [{ kind: "press", action: "confirm", input: "Enter", requires: [], priority: 0 }],
+				defaults: [{ kind: "hold", action: "preview", input: "Space", requires: [], priority: 1 }]
+			}]
+		}
+	};
+
+	const filePicker = page.waitForEvent("filechooser");
+	await page.getByRole("button", { name: "Import JSON" }).click();
+	const file = await filePicker;
+
+	await file.setFiles({
+		name: "inpt.json",
+		mimeType: "application/json",
+		buffer: Buffer.from(JSON.stringify(imported))
+	});
+
+	await expect(page.locator("#configuration-status")).toHaveText("Imported draft. Apply to test.");
+	await expect(page.locator("#binding-rows")).toContainText("imported action");
+	expect(await exportSettings(page)).toEqual(initial);
+
+	const invalid = { ...imported, pointer: { ...imported.pointer, sensitivityX: "invalid" } };
+
+	await file.setFiles({
+		name: "inpt.json",
+		mimeType: "application/json",
+		buffer: Buffer.from(JSON.stringify(invalid))
+	});
+
+	await expect(page.locator("#configuration-error")).toContainText("pointer.sensitivityX must be a finite number.");
+	await page.getByRole("button", { name: "Apply", exact: true }).click();
+	await expect(page.locator("#configuration-status")).toHaveText("Settings applied");
+	expect(await exportSettings(page)).toEqual(imported);
+
+});
 
 test("records a shortcut and tests it after Apply", async({ page }) => {
 

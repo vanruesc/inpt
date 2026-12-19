@@ -294,7 +294,7 @@ button:disabled {
 	display: none;
 }
 
-.layer-actions, .list-actions {
+.file-actions, .layer-actions, .list-actions {
 	margin-block-start: 0.6rem;
 }
 

@@ -26,6 +26,11 @@
 							<button id="apply-settings" type="submit" form="device-settings" class="primary-button" disabled>Apply</button>
 						</div>
 					</header>
+					<div class="form-actions file-actions">
+						<button id="import-settings" type="button">Import JSON</button>
+						<input id="settings-file" type="file" accept=".json,application/json" hidden>
+						<button id="export-settings" type="button">Export applied JSON</button>
+					</div>
 					<p id="configuration-error" class="form-error" role="alert"></p>
 					<details id="device-section" class="configuration-section">
 						<summary>Device settings</summary>
