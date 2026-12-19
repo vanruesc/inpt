@@ -95,6 +95,7 @@ export class Bindings extends BindingSet {
 	defineContext(id: string, defaults: Iterable<Binding>, { mode = "overlay" }: InputContextOptions = {}): BindingSet {
 
 		const existing = this.contexts.get(id);
+
 		if(existing !== undefined) {
 
 			return existing.bindings;
@@ -106,6 +107,7 @@ export class Bindings extends BindingSet {
 		this.contexts.set(id, { bindings, mode });
 		bindings.addEventListener("change", this);
 		this.onChange();
+
 		return bindings;
 
 	}
