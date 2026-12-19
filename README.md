@@ -5,7 +5,7 @@
 
 An advanced input manager for interactive web applications that routes inputs to named actions.
 
-*[Demo](https://vanruesc.github.io/inpt/demo)&ensp;&middot;&ensp;[API reference](https://vanruesc.github.io/inpt/docs)*
+*[Demo](https://vanruesc.github.io/inpt/demo)&ensp;&middot;&ensp;[Configurator](https://vanruesc.github.io/inpt/configurator)&ensp;&middot;&ensp;[API reference](https://vanruesc.github.io/inpt/docs)*
 
 ## Features
 
@@ -27,9 +27,8 @@ npm install inpt
 
 ## Usage
 
-> [!NOTE]
-> Keyboard bindings receive input while `domElement` or one of its descendants has focus.
-> For a container such as a `<div>`, add `tabindex="0"` so users can focus it.
+Keyboard bindings receive input while `domElement` or one of its descendants has focus.
+For a container such as a `<div>`, add `tabindex="0"` so users can focus it.
 
 ```js
 import { InputManager } from "inpt";
