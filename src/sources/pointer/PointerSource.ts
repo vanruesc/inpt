@@ -1,9 +1,9 @@
-import { MovementEvent } from "../events/MovementEvent.js";
-import { RotateEvent } from "../events/RotateEvent.js";
-import { ScaleEvent } from "../events/ScaleEvent.js";
-import { PointerButton } from "./enums/PointerButton.js";
-import type { InputManager } from "./InputManager.js";
-import { InputSource } from "./InputSource.js";
+import type { InputManager } from "../../core/InputManager.js";
+import { MovementEvent } from "../../events/MovementEvent.js";
+import { RotateEvent } from "../../events/RotateEvent.js";
+import { ScaleEvent } from "../../events/ScaleEvent.js";
+import { PointerButton } from "../../inputs/enums/PointerButton.js";
+import { InputSource } from "../InputSource.js";
 import { PointerGestures } from "./PointerGestures.js";
 import { PointerLock } from "./PointerLock.js";
 import { PointerMovement } from "./PointerMovement.js";

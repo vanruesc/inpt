@@ -1,7 +1,7 @@
-import type { KeyCode } from "../../core/enums/KeyCode.js";
-import type { Modifier } from "../../core/enums/Modifier.js";
-import type { GamepadInput } from "../../core/GamepadInput.js";
-import type { Input } from "../../core/Input.js";
+import type { KeyCode } from "../../inputs/enums/KeyCode.js";
+import type { Modifier } from "../../inputs/enums/Modifier.js";
+import type { GamepadInput } from "../../inputs/GamepadInput.js";
+import type { Input } from "../../inputs/Input.js";
 import type { BindingBase } from "./BindingBase.js";
 
 /**

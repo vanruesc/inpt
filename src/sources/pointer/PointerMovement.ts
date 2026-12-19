@@ -1,4 +1,4 @@
-import { MovementEvent } from "../events/MovementEvent.js";
+import { MovementEvent } from "../../events/MovementEvent.js";
 import { PointerPosition } from "./PointerPosition.js";
 
 /**

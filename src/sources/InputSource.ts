@@ -1,4 +1,4 @@
-import type { InputManager } from "./InputManager.js";
+import type { InputManager } from "../core/InputManager.js";
 
 /**
  * An input source installed on an input manager. Use one instance per manager.

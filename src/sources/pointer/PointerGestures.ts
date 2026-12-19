@@ -1,8 +1,8 @@
-import { ClickMatch } from "../settings/bindings/ClickMatch.js";
-import { ClickTriggerEvent } from "../settings/bindings/ClickTriggerEvent.js";
-import { InputSettings } from "../settings/InputSettings.js";
+import { PointerButton } from "../../inputs/enums/PointerButton.js";
+import { ClickMatch } from "../../settings/bindings/ClickMatch.js";
+import { ClickTriggerEvent } from "../../settings/bindings/ClickTriggerEvent.js";
+import { InputSettings } from "../../settings/InputSettings.js";
 import { distance } from "./ClientPosition.js";
-import { PointerButton } from "./enums/PointerButton.js";
 import { GestureChannel } from "./GestureChannel.js";
 import { PendingGesture } from "./PendingGesture.js";
 import { TapGroup } from "./TapGroup.js";

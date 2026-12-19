@@ -1,4 +1,4 @@
-import { Input } from "../../core/Input.js";
+import { Input } from "../../inputs/Input.js";
 
 /**
  * The input or gesture on which held bindings compete.

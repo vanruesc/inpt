@@ -1,4 +1,4 @@
-import type { Input } from "../../core/Input.js";
+import type { Input } from "../../inputs/Input.js";
 import type { BindingBase } from "./BindingBase.js";
 
 /**

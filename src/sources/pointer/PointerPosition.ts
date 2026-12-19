@@ -1,4 +1,4 @@
-import { PointerButton } from "./enums/PointerButton.js";
+import { PointerButton } from "../../inputs/enums/PointerButton.js";
 
 /**
  * A pressed pointer's button and last position.

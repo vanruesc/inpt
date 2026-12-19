@@ -1,5 +1,5 @@
-import { KeyCode } from "../../core/enums/KeyCode.js";
-import { Modifier } from "../../core/enums/Modifier.js";
+import { KeyCode } from "../../inputs/enums/KeyCode.js";
+import { Modifier } from "../../inputs/enums/Modifier.js";
 import { HoldBinding } from "./HoldBinding.js";
 import { PressBinding } from "./PressBinding.js";
 import { ReleaseBinding } from "./ReleaseBinding.js";

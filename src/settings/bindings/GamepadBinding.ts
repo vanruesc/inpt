@@ -1,4 +1,4 @@
-import { GamepadInput } from "../../core/GamepadInput.js";
+import { GamepadInput } from "../../inputs/GamepadInput.js";
 import { HoldBinding } from "./HoldBinding.js";
 import { PressBinding } from "./PressBinding.js";
 import { ReleaseBinding } from "./ReleaseBinding.js";

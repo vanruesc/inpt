@@ -1,20 +1,20 @@
 import { Event, EventTarget } from "synthetic-event";
+import { WheelRotation } from "../inputs/enums/WheelRotation.js";
+import { GamepadInput } from "../inputs/GamepadInput.js";
+import { PhysicalInput } from "../inputs/PhysicalInput.js";
 import { BindingMatcher } from "../settings/bindings/BindingMatcher.js";
 import { BindingPrimary } from "../settings/bindings/BindingPrimary.js";
 import { ClickMatch } from "../settings/bindings/ClickMatch.js";
 import { ClickTriggerEvent } from "../settings/bindings/ClickTriggerEvent.js";
 import type { RegisteredBinding } from "../settings/bindings/registration/RegisteredBinding.js";
 import { InputSettings } from "../settings/InputSettings.js";
+import { GamepadSource } from "../sources/GamepadSource.js";
+import { InputSource } from "../sources/InputSource.js";
+import { KeyboardSource } from "../sources/KeyboardSource.js";
+import { PointerSource } from "../sources/pointer/PointerSource.js";
 import { Disposable } from "./Disposable.js";
-import { WheelRotation } from "./enums/WheelRotation.js";
-import { GamepadInput } from "./GamepadInput.js";
-import { GamepadSource } from "./GamepadSource.js";
 import { InputManagerEventMap } from "./InputManagerEventMap.js";
-import { InputSource } from "./InputSource.js";
 import { InputState } from "./InputState.js";
-import { KeyboardSource } from "./KeyboardSource.js";
-import { PhysicalInput } from "./PhysicalInput.js";
-import { PointerSource } from "./PointerSource.js";
 
 /**
  * Input manager options.

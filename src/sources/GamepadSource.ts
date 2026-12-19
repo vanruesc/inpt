@@ -1,7 +1,7 @@
-import { Disposable } from "./Disposable.js";
-import { GamepadButton } from "./enums/GamepadButton.js";
-import { GamepadInput } from "./GamepadInput.js";
-import type { InputManager } from "./InputManager.js";
+import { Disposable } from "../core/Disposable.js";
+import type { InputManager } from "../core/InputManager.js";
+import { GamepadButton } from "../inputs/enums/GamepadButton.js";
+import { GamepadInput } from "../inputs/GamepadInput.js";
 import { InputSource } from "./InputSource.js";
 
 /**

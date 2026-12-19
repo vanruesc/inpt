@@ -1,11 +1,11 @@
+import { KeyCode } from "../inputs/enums/KeyCode.js";
+import { getModifierKey, Modifier } from "../inputs/enums/Modifier.js";
+import { GamepadInput } from "../inputs/GamepadInput.js";
+import { Input } from "../inputs/Input.js";
+import { PhysicalInput } from "../inputs/PhysicalInput.js";
 import { defaultSequenceGap, SequenceBinding } from "../settings/bindings/SequenceBinding.js";
-import { KeyCode } from "./enums/KeyCode.js";
-import { getModifierKey, Modifier } from "./enums/Modifier.js";
-import { Input } from "./Input.js";
-import { PhysicalInput } from "./PhysicalInput.js";
 import { ReadonlyInputState } from "./ReadonlyInputState.js";
 import { SequenceProgress } from "./SequenceProgress.js";
-import { GamepadInput } from "./GamepadInput.js";
 
 /**
  * Tracks held inputs and the progress of released-step sequences.

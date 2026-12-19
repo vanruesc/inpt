@@ -1,5 +1,5 @@
-import { KeyCode } from "./enums/KeyCode.js";
-import type { InputManager } from "./InputManager.js";
+import type { InputManager } from "../core/InputManager.js";
+import { KeyCode } from "../inputs/enums/KeyCode.js";
 import { InputSource } from "./InputSource.js";
 
 /**

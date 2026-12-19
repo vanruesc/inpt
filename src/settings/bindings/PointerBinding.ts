@@ -1,4 +1,4 @@
-import { PointerButton } from "../../core/enums/PointerButton.js";
+import { PointerButton } from "../../inputs/enums/PointerButton.js";
 import { ClickBinding } from "./ClickBinding.js";
 import { HoldBinding } from "./HoldBinding.js";
 import { PinchBinding } from "./PinchBinding.js";

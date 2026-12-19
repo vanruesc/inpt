@@ -1,9 +1,9 @@
+import { KeyCode } from "../inputs/enums/KeyCode.js";
+import { Modifier } from "../inputs/enums/Modifier.js";
+import { GamepadInput } from "../inputs/GamepadInput.js";
+import { Input } from "../inputs/Input.js";
+import { PhysicalInput } from "../inputs/PhysicalInput.js";
 import { SequenceBinding } from "../settings/bindings/SequenceBinding.js";
-import { KeyCode } from "./enums/KeyCode.js";
-import { Modifier } from "./enums/Modifier.js";
-import { Input } from "./Input.js";
-import { PhysicalInput } from "./PhysicalInput.js";
-import { GamepadInput } from "./GamepadInput.js";
 
 /**
  * Queries the current input state for binding matches.

@@ -1,5 +1,5 @@
-import type { WheelRotation } from "../../core/enums/WheelRotation.js";
-import type { Input } from "../../core/Input.js";
+import type { WheelRotation } from "../../inputs/enums/WheelRotation.js";
+import type { Input } from "../../inputs/Input.js";
 import type { BindingBase } from "./BindingBase.js";
 
 /**

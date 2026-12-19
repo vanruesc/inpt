@@ -1,9 +1,9 @@
-import { KeyCode } from "../../core/enums/KeyCode.js";
-import { PointerButton } from "../../core/enums/PointerButton.js";
-import { WheelRotation } from "../../core/enums/WheelRotation.js";
-import { PhysicalInput } from "../../core/PhysicalInput.js";
 import { ReadonlyInputState } from "../../core/ReadonlyInputState.js";
-import { GamepadInput } from "../../core/GamepadInput.js";
+import { KeyCode } from "../../inputs/enums/KeyCode.js";
+import { PointerButton } from "../../inputs/enums/PointerButton.js";
+import { WheelRotation } from "../../inputs/enums/WheelRotation.js";
+import { GamepadInput } from "../../inputs/GamepadInput.js";
+import { PhysicalInput } from "../../inputs/PhysicalInput.js";
 import { Binding } from "./Binding.js";
 import { BindingPrimary } from "./BindingPrimary.js";
 import { ClickBinding } from "./ClickBinding.js";
