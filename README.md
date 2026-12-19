@@ -97,11 +97,9 @@ manager.popContext("pause");   // Returns to vehicle controls.
 manager.popContext("vehicle"); // Returns to the base controls.
 ```
 
-Settings save each context's current bindings and defaults. Load settings before declaring contexts so `defineContext`
-can fill in missing definitions and keep saved rebindings. Use `getContext(id)` to edit a context from a controls screen.
-
 By default, unmatched inputs fall through to older contexts and then to the base bindings. Modal contexts stop that
-fallback. Changes to current bindings and context switches rematch held controls and clear unfinished gestures and sequences. Pointer lock follows the global pointer settings in every context.
+fallback. Changes to current bindings and context switches rematch held controls and clear unfinished gestures and
+sequences.
 
 > [!NOTE]
 > Input dispatched synchronously from a settings `change` listener can still use the old bindings.
