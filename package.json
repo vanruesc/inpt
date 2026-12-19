@@ -1,7 +1,7 @@
 {
 	"name": "inpt",
 	"version": "0.0.0",
-	"description": "A collection of input management tools.",
+	"description": "An advanced input manager for interactive web applications.",
 	"license": "Zlib",
 	"author": "Raoul van Rüschen <vanruesc@outlook.de>",
 	"homepage": "https://github.com/vanruesc/inpt",
