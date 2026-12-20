@@ -143,6 +143,7 @@ export class EventInspector {
 			manager.addEventListener(type, this);
 
 		}
+
 		this.manager = manager;
 
 	}
@@ -263,6 +264,7 @@ export class EventInspector {
 		for(const entry of this.log.entriesAfter(this.renderedThrough)) {
 
 			this.renderedThrough = entry.sequence;
+
 			if(this.enabledTypes.has(entry.type)) {
 
 				batch.append(this.createRow(entry));

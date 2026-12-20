@@ -134,6 +134,7 @@ export class BindingDialog {
 	 * @param binding - The current binding, or null to add one.
 	 * @param onSave - Receives the complete binding after validation.
 	 */
+
 	open(binding: Binding | null, onSave: (binding: Binding) => void): void {
 
 		this.form.reset();
@@ -235,6 +236,7 @@ export class BindingDialog {
 			throw new Error(`Use controls such as ${example}.`);
 
 		}
+
 		return inputs;
 
 	}

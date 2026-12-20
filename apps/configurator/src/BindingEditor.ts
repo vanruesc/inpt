@@ -22,6 +22,7 @@ interface BindingLayerDraft {
 	 */
 
 	defaults: Binding[];
+
 }
 
 /**

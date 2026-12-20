@@ -111,6 +111,7 @@ function validateBindingSet(set: BindingSetJSON, path: string): void {
 function validatePointer(pointer: PointerSettingsJSON): void {
 
 	const fields = ["sensitivityX", "sensitivityY", "tapMaxDuration", "tapMaxDistance", "multiClickInterval"] as const;
+
 	for(const key of fields) {
 
 		const setting = pointer[key];
