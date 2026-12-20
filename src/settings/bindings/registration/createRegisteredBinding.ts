@@ -1,5 +1,6 @@
 import type { Binding } from "../Binding.js";
 import type { RegisteredBinding } from "./RegisteredBinding.js";
+import { RegisteredAnalogBinding } from "./RegisteredAnalogBinding.js";
 import { RegisteredClickBinding } from "./RegisteredClickBinding.js";
 import { RegisteredHoldBinding } from "./RegisteredHoldBinding.js";
 import { RegisteredOrderedHoldBinding } from "./RegisteredOrderedHoldBinding.js";
@@ -38,6 +39,9 @@ export function createRegisteredBinding(binding: Binding): RegisteredBinding {
 
 		case "sequence":
 			return new RegisteredSequenceBinding(binding);
+
+		case "analog":
+			return new RegisteredAnalogBinding(binding);
 
 		case "wheel":
 			return new RegisteredWheelBinding(binding);

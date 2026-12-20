@@ -113,7 +113,13 @@ import { GamepadSource, InputManager } from "inpt";
 const gamepad = new GamepadSource();
 const manager = new InputManager({ sources: [gamepad] });
 manager.settings.bindings.bind({ action: "jump", kind: "press", input: "gamepad:South" });
+manager.settings.bindings.bind({ action: "steer", kind: "analog", input: "gamepad:LeftStick" });
+manager.addEventListener("analog", ({ action, value }) => console.log(action, value));
 ```
+
+Analog actions report absolute values when they change. Sticks give `{ x, y }` from −1 to 1, with positive Y down.
+Triggers give a number from 0 to 1 and can also be bound as buttons. A control sends a neutral value when it stops
+driving an action. Adjust `manager.settings.gamepad.stickDeadZone` and `triggerDeadZone` to filter small movements.
 
 The manager polls its gamepads together at 60 Hz and pauses while the page is hidden. Change
 `manager.settings.gamepad.pollingRateHz` to set the rate. Set it to `0` to poll manually with

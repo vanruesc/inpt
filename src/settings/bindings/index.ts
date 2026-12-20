@@ -5,6 +5,7 @@ export * from "./Bindings.js";
 export * from "./BindingsJSON.js";
 export * from "./BindingSet.js";
 
+export * from "./AnalogBinding.js";
 export * from "./BindingBase.js";
 export * from "./BindingMatcher.js";
 export * from "./BindingPrimary.js";

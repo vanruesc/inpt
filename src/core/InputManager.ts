@@ -1,5 +1,6 @@
 import { Event, EventTarget } from "synthetic-event";
 import { WheelRotation } from "../inputs/enums/WheelRotation.js";
+import type { GamepadAnalogInput } from "../inputs/GamepadAnalogInput.js";
 import { GamepadInput } from "../inputs/GamepadInput.js";
 import { PhysicalInput } from "../inputs/PhysicalInput.js";
 import { BindingMatcher } from "../settings/bindings/BindingMatcher.js";
@@ -453,6 +454,20 @@ export class InputManager extends EventTarget<InputManagerEventMap> implements D
 	matchWheel(rotation: WheelRotation): string | undefined {
 
 		return this.matcher.matchWheel(rotation, this.inputState);
+
+	}
+
+	/**
+	 * Matches an analog gamepad control in the eligible binding layers.
+	 *
+	 * @param input - The namespaced control.
+	 * @return The matching action, if any.
+	 * @internal
+	 */
+
+	matchAnalog(input: GamepadAnalogInput): string | null {
+
+		return this.matcher.matchAnalog(input, this.inputState);
 
 	}
 

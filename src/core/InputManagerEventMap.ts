@@ -1,5 +1,6 @@
 import { Event } from "synthetic-event";
 import { ActionEvent } from "../events/ActionEvent.js";
+import type { AnalogEvent } from "../events/AnalogEvent.js";
 import { MovementEvent } from "../events/MovementEvent.js";
 import { RotateEvent } from "../events/RotateEvent.js";
 import { ScaleEvent } from "../events/ScaleEvent.js";
@@ -33,6 +34,13 @@ export interface InputManagerEventMap {
 	 */
 
 	trigger: ActionEvent<"trigger">;
+
+	/**
+	 * A bound gamepad control changed value or returned to neutral. Losing a binding or clearing a source also
+	 * sends a neutral value for any action the control was contributing to.
+	 */
+
+	analog: AnalogEvent;
 
 	/**
 	 * A pointer movement change.

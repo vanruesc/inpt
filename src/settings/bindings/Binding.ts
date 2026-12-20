@@ -1,3 +1,4 @@
+import { AnalogBinding } from "./AnalogBinding.js";
 import { ClickBinding } from "./ClickBinding.js";
 import { HoldBinding } from "./HoldBinding.js";
 import { OrderedHoldBinding } from "./OrderedHoldBinding.js";
@@ -21,6 +22,7 @@ export type Binding = (
 	PressBinding |
 	ReleaseBinding |
 	SequenceBinding |
+	AnalogBinding |
 	WheelBinding |
 	ClickBinding |
 	TapBinding |

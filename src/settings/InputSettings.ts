@@ -131,8 +131,8 @@ export class InputSettings extends EventTarget<SettingsEventMap> {
 	 *
 	 * @param json - The serialized settings.
 	 * @return This instance.
-	 * @throws {RangeError} If the settings version or gamepad polling rate is invalid.
-	 * @throws {TypeError} If a binding kind or wheel rotation is invalid.
+	 * @throws {RangeError} If the settings version or a gamepad setting is invalid.
+	 * @throws {TypeError} If a binding kind, analog control, or wheel rotation is invalid.
 	 */
 
 	fromJSON(json: string | InputSettingsJSON): this {

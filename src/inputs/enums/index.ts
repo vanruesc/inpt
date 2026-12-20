@@ -1,3 +1,4 @@
+export * from "./GamepadAnalogControl.js";
 export * from "./GamepadButton.js";
 export * from "./KeyCode.js";
 export * from "./Modifier.js";

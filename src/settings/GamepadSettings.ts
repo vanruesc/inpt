@@ -3,6 +3,23 @@ import { GamepadSettingsJSON } from "./GamepadSettingsJSON.js";
 import { SettingsEventMap } from "./SettingsEventMap.js";
 
 /**
+ * Validates a required normalized dead zone. A value of one would leave no usable range to rescale.
+ *
+ * @param value - The dead zone to validate.
+ * @throws {RangeError} If the value is outside the range from zero (inclusive) to one (exclusive).
+ */
+
+function validateDeadZone(value: number): void {
+
+	if(!Number.isFinite(value) || value < 0 || value >= 1) {
+
+		throw new RangeError("The gamepad dead zone must be at least zero and less than one");
+
+	}
+
+}
+
+/**
  * Settings shared by the gamepads on an input manager.
  *
  * @group Settings
@@ -17,13 +34,79 @@ export class GamepadSettings extends EventTarget<SettingsEventMap> {
 	private _pollingRateHz: number;
 
 	/**
-	 * Constructs gamepad settings with the default rate.
+	 * @see {@link stickDeadZone}
+	 */
+
+	private _stickDeadZone: number;
+
+	/**
+	 * @see {@link triggerDeadZone}
+	 */
+
+	private _triggerDeadZone: number;
+
+	/**
+	 * Constructs gamepad settings with the default polling rate and dead zones.
 	 */
 
 	constructor() {
 
 		super();
 		this._pollingRateHz = 60;
+		this._stickDeadZone = 0.08;
+		this._triggerDeadZone = 0;
+
+	}
+
+	/**
+	 * The radial dead zone shared by both sticks. Zero disables it. Changes take effect on the next poll.
+	 *
+	 * @defaultValue 0.08
+	 * @throws {RangeError} If the value is outside the range from zero (inclusive) to one (exclusive).
+	 */
+
+	get stickDeadZone(): number {
+
+		return this._stickDeadZone;
+
+	}
+
+	set stickDeadZone(value: number) {
+
+		validateDeadZone(value);
+
+		if(value !== this._stickDeadZone) {
+
+			this._stickDeadZone = value;
+			this.dispatchEvent({ type: "change" });
+
+		}
+
+	}
+
+	/**
+	 * The linear dead zone shared by both triggers. Zero disables it. Changes take effect on the next poll.
+	 *
+	 * @defaultValue 0
+	 * @throws {RangeError} If the value is outside the range from zero (inclusive) to one (exclusive).
+	 */
+
+	get triggerDeadZone(): number {
+
+		return this._triggerDeadZone;
+
+	}
+
+	set triggerDeadZone(value: number) {
+
+		validateDeadZone(value);
+
+		if(value !== this._triggerDeadZone) {
+
+			this._triggerDeadZone = value;
+			this.dispatchEvent({ type: "change" });
+
+		}
 
 	}
 
@@ -67,6 +150,8 @@ export class GamepadSettings extends EventTarget<SettingsEventMap> {
 	copy(settings: GamepadSettings): this {
 
 		this.pollingRateHz = settings.pollingRateHz;
+		this.stickDeadZone = settings.stickDeadZone;
+		this.triggerDeadZone = settings.triggerDeadZone;
 		return this;
 
 	}
@@ -88,13 +173,17 @@ export class GamepadSettings extends EventTarget<SettingsEventMap> {
 	 *
 	 * @param json - The serialized settings.
 	 * @return This instance.
-	 * @throws {RangeError} If the polling rate is invalid.
+	 * @throws {RangeError} If the polling rate or either required dead zone is invalid.
 	 */
 
 	fromJSON(json: string | GamepadSettingsJSON): this {
 
 		const data = typeof json === "string" ? JSON.parse(json) as GamepadSettingsJSON : json;
+		validateDeadZone(data.stickDeadZone);
+		validateDeadZone(data.triggerDeadZone);
 		this.pollingRateHz = data.pollingRateHz;
+		this.stickDeadZone = data.stickDeadZone;
+		this.triggerDeadZone = data.triggerDeadZone;
 		return this;
 
 	}
@@ -107,7 +196,11 @@ export class GamepadSettings extends EventTarget<SettingsEventMap> {
 
 	toJSON(): GamepadSettingsJSON {
 
-		return { pollingRateHz: this.pollingRateHz };
+		return {
+			pollingRateHz: this.pollingRateHz,
+			stickDeadZone: this.stickDeadZone,
+			triggerDeadZone: this.triggerDeadZone
+		};
 
 	}
 

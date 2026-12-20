@@ -2,6 +2,7 @@ import { ReadonlyInputState } from "../../core/ReadonlyInputState.js";
 import { KeyCode } from "../../inputs/enums/KeyCode.js";
 import { PointerButton } from "../../inputs/enums/PointerButton.js";
 import { WheelRotation } from "../../inputs/enums/WheelRotation.js";
+import type { GamepadAnalogInput } from "../../inputs/GamepadAnalogInput.js";
 import { GamepadInput } from "../../inputs/GamepadInput.js";
 import { PhysicalInput } from "../../inputs/PhysicalInput.js";
 import { Binding } from "./Binding.js";
@@ -197,6 +198,23 @@ export class BindingMatcher {
 			);
 
 		})?.definition.action;
+
+	}
+
+	/**
+	 * Matches a gamepad analog control against the current layers and held requirements.
+	 *
+	 * @param input - The namespaced control.
+	 * @param state - The current input state.
+	 * @return The matching action, or `null` if there is no match.
+	 * @internal
+	 */
+
+	matchAnalog(input: GamepadAnalogInput, state: ReadonlyInputState): string | null {
+
+		return this.match(({ definition, held }) =>
+			definition.kind === "analog" && definition.input === input && state.matches(held)
+		)?.definition.action ?? null;
 
 	}
 

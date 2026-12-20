@@ -1,5 +1,6 @@
 export * from "./RegisteredBinding.js";
 export * from "./RegisteredBindingLists.js";
+export * from "./RegisteredAnalogBinding.js";
 export * from "./RegisteredClickBinding.js";
 export * from "./RegisteredHoldBinding.js";
 export * from "./RegisteredOrderedHoldBinding.js";
