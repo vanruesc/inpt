@@ -21,4 +21,4 @@ jobs:
       - name: Install Chromium
         run: pnpm exec playwright install --with-deps --no-shell chromium
       - name: Build and test
-        run: pnpm test
+        run: pnpm -r test

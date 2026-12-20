@@ -10,14 +10,14 @@ file-local helpers.
 
 Run `pnpm install` from the repository root. The published library lives in `src`, and the demo lives in `apps/demo`.
 
-- `pnpm dev` watches the library and demo and serves the demo locally.
-- `pnpm -r build` builds the library, API documentation, and demo. The demo output is in `apps/demo/dist`.
-- `pnpm run lint` checks the workspace. Use `pnpm run format` to apply ESLint fixes.
+- `pnpm dev` watches the library and serves the apps locally.
+- `pnpm -r build` builds the library, API documentation and apps.
+- `pnpm -r run lint` checks the workspace. Use `pnpm -r run format` to apply ESLint fixes.
 
 ## Testing
 
 Add or update tests for new or changed behavior. Unit tests live in `test/unit`, with helpers in `test/support`.
-Run `pnpm test` before opening a pull request. It builds the workspace, runs ESLint and TypeScript checks, and runs the
+Run `pnpm test` before opening a pull request. It builds the library, runs ESLint and TypeScript checks, and runs the
 unit tests followed by the Chromium tests. Install Chromium with `pnpm exec playwright install --no-shell chromium`.
 
 For focused checks, run `pnpm run test:unit` or pass a specific file to Node, such as
