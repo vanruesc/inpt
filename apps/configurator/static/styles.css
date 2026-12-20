@@ -58,10 +58,35 @@ input[type="checkbox"] {
 	outline-offset: 3px;
 }
 
-.workspace {
+.workspace, .page-footer {
 	width: min(100% - 3rem, 88rem);
 	margin-inline: auto;
-	padding-block: 3.25rem;
+}
+
+.workspace {
+	padding-block-start: 3.25rem;
+}
+
+.page-footer {
+	display: flex;
+	gap: 0.4rem;
+	padding-block: 1.1rem 2rem;
+}
+
+.page-footer a {
+	padding: 0.25rem;
+}
+
+.page-footer img {
+	display: block;
+	filter: brightness(0);
+	opacity: 0.65;
+	transition: opacity 0.2s;
+}
+
+.page-footer a:hover img,
+.page-footer a:focus-visible img {
+	opacity: 1;
 }
 
 .page-heading {
@@ -493,9 +518,12 @@ fieldset.form-grid,
 }
 
 @media (max-width: 65rem) {
-	.workspace {
+	.workspace, .page-footer {
 		width: calc(100% - 2rem);
-		padding-block: 1.75rem;
+	}
+
+	.workspace {
+		padding-block-start: 1.75rem;
 	}
 
 	.page-heading {
