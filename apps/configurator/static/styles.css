@@ -58,39 +58,43 @@ input[type="checkbox"] {
 	outline-offset: 3px;
 }
 
-.workspace, .page-footer {
+.workspace {
 	width: min(100% - 3rem, 88rem);
 	margin-inline: auto;
-}
-
-.workspace {
-	padding-block-start: 3.25rem;
-}
-
-.page-footer {
-	display: flex;
-	gap: 0.4rem;
-	padding-block: 1.1rem 2rem;
-}
-
-.page-footer a {
-	padding: 0.25rem;
-}
-
-.page-footer img {
-	display: block;
-	filter: brightness(0);
-	opacity: 0.65;
-	transition: opacity 0.2s;
-}
-
-.page-footer a:hover img,
-.page-footer a:focus-visible img {
-	opacity: 1;
+	padding-block: 3.25rem;
 }
 
 .page-heading {
 	margin-block-end: 2.5rem;
+}
+
+.page-title {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: end;
+	gap: 0.5rem 1rem;
+	justify-content: space-between;
+}
+
+.project-links {
+	display: flex;
+	gap: 0.4rem;
+}
+
+.project-links a {
+	padding: 0.25rem;
+}
+
+.project-links img {
+	display: block;
+	filter: brightness(0);
+	opacity: 0.25;
+	transition: opacity 0.2s;
+}
+
+.project-links a:hover img,
+.project-links a:focus-visible img {
+	opacity: 1;
 }
 
 .panel-link {
@@ -518,12 +522,9 @@ fieldset.form-grid,
 }
 
 @media (max-width: 65rem) {
-	.workspace, .page-footer {
-		width: calc(100% - 2rem);
-	}
-
 	.workspace {
-		padding-block-start: 1.75rem;
+		width: calc(100% - 2rem);
+		padding-block: 1.75rem;
 	}
 
 	.page-heading {
