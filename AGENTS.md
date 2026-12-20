@@ -10,6 +10,7 @@
 
 - Favor simple APIs and readable types. Use named interfaces for contracts and simple unions or generics where they
   clarify the API. Avoid `Pick` for collaborator contracts and complex mapped or conditional types.
+- Put each interface in its own file. Options and context interfaces may live with their related class.
 - Use classes for stateful behavior and plain objects for data such as options and event payloads. Reuse existing
   classes and hierarchies where they fit. Add a layer only when it has a distinct responsibility.
 - Use `null` for intentionally empty or cleared state. Avoid assigning `undefined` explicitly.
