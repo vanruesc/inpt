@@ -3,9 +3,10 @@ import type { Input } from "../../inputs/Input.js";
 import type { BindingBase } from "./BindingBase.js";
 
 /**
- * Triggers when the wheel scrolls in the configured direction.
+ * Emits a `wheel` event when the wheel scrolls in the configured direction.
  * Diagonal scrolls match the vertical and horizontal directions independently, in that order.
- * If both directions match the same action, it fires once. A match consumes the entire wheel event.
+ * When both directions match the same action, it receives both deltas in one event.
+ * A match consumes the entire native wheel event.
  *
  * @group Settings
  */

@@ -541,9 +541,10 @@ export class PointerSource extends InputSource {
 	 * @param manager - The manager receiving input.
 	 */
 
-	private onWheel(event: WheelEvent, manager: InputManager): void {
+	private onWheel(event: globalThis.WheelEvent, manager: InputManager): void {
 
-		const { deltaX, deltaY } = event;
+		// Access the unit first so browsers with compatibility behavior report deltas in that unit.
+		const { deltaMode, deltaX, deltaY } = event;
 		const vertical = deltaY === 0 ? undefined : manager.matchWheel(deltaY < 0 ? "up" : "down");
 		const horizontal = deltaX === 0 ? undefined : manager.matchWheel(deltaX < 0 ? "left" : "right");
 
@@ -558,14 +559,20 @@ export class PointerSource extends InputSource {
 
 		if(vertical !== undefined) {
 
-			manager.trigger(vertical);
+			manager.dispatchEvent({
+				type: "wheel",
+				action: vertical,
+				deltaX: horizontal === vertical ? deltaX : 0,
+				deltaY,
+				deltaMode
+			});
 
 		}
 
-		// A trigger listener can edit bindings or reset the manager during dispatch.
+		// A wheel listener can edit bindings or reset the manager during dispatch.
 		if(horizontal !== undefined && horizontal !== vertical && revision === manager.inputRevision) {
 
-			manager.trigger(horizontal);
+			manager.dispatchEvent({ type: "wheel", action: horizontal, deltaX, deltaY: 0, deltaMode });
 
 		}
 
@@ -628,7 +635,7 @@ export class PointerSource extends InputSource {
 				break;
 
 			case "wheel":
-				this.onWheel(event as WheelEvent, attachment.manager);
+				this.onWheel(event as globalThis.WheelEvent, attachment.manager);
 				break;
 
 		}

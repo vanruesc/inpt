@@ -1,3 +1,4 @@
+import { WheelDeltaMode } from "inpt";
 import type { InputManagerEventMap } from "inpt";
 
 /**
@@ -10,6 +11,7 @@ export const inputEventTypes = [
 	"deactivate",
 	"analog",
 	"move",
+	"wheel",
 	"scale",
 	"rotate",
 	"reset"
@@ -83,6 +85,14 @@ function describeEvent(event: InputEvent): EventLogEntry["details"] {
 			const { action, input, value } = event;
 			return typeof value === "number" ? [JSON.stringify(action), input, `value=${value.toFixed(4)}`] :
 				[JSON.stringify(action), input, `x=${value.x.toFixed(4)}`, `y=${value.y.toFixed(4)}`];
+
+		}
+
+		case "wheel": {
+
+			const { action, deltaX, deltaY, deltaMode } = event;
+			const unit = WheelDeltaMode[deltaMode]?.toLowerCase() ?? String(deltaMode);
+			return [JSON.stringify(action), `Δx=${deltaX.toFixed(2)}`, `Δy=${deltaY.toFixed(2)}`, `unit=${unit}`];
 
 		}
 

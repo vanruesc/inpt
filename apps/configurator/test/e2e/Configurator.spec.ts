@@ -165,6 +165,29 @@ test("edits analog bindings and inspects stick and trigger values", async({ page
 
 });
 
+test("inspects wheel deltas and their units", async({ page }) => {
+
+	const surface = page.getByRole("region", { name: "Input test surface" });
+	await surface.focus();
+	await surface.evaluate(element => {
+
+		element.dispatchEvent(new WheelEvent("wheel", {
+			bubbles: true,
+			cancelable: true,
+			deltaX: 3,
+			deltaY: -1.5,
+			deltaMode: WheelEvent.DOM_DELTA_LINE
+		}));
+
+	});
+
+	const log = page.getByRole("table", { name: "InputManager events" });
+	const row = log.getByRole("row").filter({ hasText: "scroll up" });
+	await expect(row.getByRole("cell", { name: "wheel", exact: true })).toBeVisible();
+	await expect(row).toContainText("Δx=0.00 Δy=-1.50 unit=line");
+
+});
+
 test("records a shortcut and tests it after Apply", async({ page }) => {
 
 	await page.getByRole("button", { name: "Add binding", exact: true }).click();

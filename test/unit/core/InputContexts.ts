@@ -297,10 +297,12 @@ describe("Input contexts", () => {
 		manager.settings.bindings.defineContext("modal", [], { mode: "modal" });
 		manager.pushContext("zoom");
 		const events = record(manager);
-		const wheel = { deltaX: 10, deltaY: -10 };
+		const deltas: number[][] = [];
+		manager.addEventListener("wheel", ({ deltaX, deltaY }) => deltas.push([deltaX, deltaY]));
+		const wheel = { deltaX: 10, deltaY: -10, deltaMode: 0 };
 		assert.equal(send(manager, "wheel", wheel).defaultPrevented, true);
 
-		manager.addEventListener("trigger", ({ action }) => {
+		manager.addEventListener("wheel", ({ action }) => {
 
 			if(action === "zoom") {
 
@@ -312,7 +314,8 @@ describe("Input contexts", () => {
 
 		assert.equal(send(manager, "wheel", wheel).defaultPrevented, true);
 		assert.equal(send(manager, "wheel", wheel).defaultPrevented, false);
-		assert.deepEqual(events, ["trigger:zoom", "trigger:pan", "trigger:zoom"]);
+		assert.deepEqual(events, ["wheel:zoom", "wheel:pan", "wheel:zoom"]);
+		assert.deepEqual(deltas, [[0, -10], [10, 0], [0, -10]]);
 
 	});
 

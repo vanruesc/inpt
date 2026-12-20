@@ -174,7 +174,7 @@ export function record(manager: InputManager): string[] {
 
 	const events: string[] = [];
 
-	for(const type of ["activate", "deactivate", "trigger"] as const) {
+	for(const type of ["activate", "deactivate", "trigger", "wheel"] as const) {
 
 		manager.addEventListener(type, ({ action }) => events.push(`${type}:${action}`));
 

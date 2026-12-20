@@ -120,10 +120,10 @@ test("matches both wheel axes and consumes the event when either matches", async
 	await page.mouse.wheel(-20, 10);
 	await expect.poll(() => page.evaluate(() => window.inputFixture.wheelPrevented)).toEqual([true, true, true, false]);
 	expect(await page.evaluate(() => window.inputFixture.events)).toEqual([
-		"trigger:zoom",
-		"trigger:horizontal",
-		"trigger:zoom",
-		"trigger:horizontal"
+		"wheel:zoom",
+		"wheel:horizontal",
+		"wheel:zoom",
+		"wheel:horizontal"
 	]);
 
 });

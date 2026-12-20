@@ -1,6 +1,6 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { InputManager, PointerButton, PointerSource } from "inpt";
+import { InputManager, PointerButton, PointerSource, WheelDeltaMode } from "inpt";
 import { closeTo } from "../../support/assert.ts";
 import {
 	createInputManager,
@@ -23,10 +23,14 @@ describe("InputManager", () => {
 		]);
 
 		const events = record(manager);
+		const deltas: number[][] = [];
+		manager.addEventListener("wheel", ({ deltaX, deltaY, deltaMode }) => deltas.push([deltaX, deltaY, deltaMode]));
 
-		assert.equal(send(manager, "wheel", { deltaX: 0, deltaY: 0 }).defaultPrevented, false);
-		assert.equal(send(manager, "wheel", { deltaX: -10, deltaY: 20 }).defaultPrevented, true);
-		assert.deepEqual(events, ["trigger:pan"]);
+		const deltaMode = WheelDeltaMode.LINE;
+		assert.equal(send(manager, "wheel", { deltaX: 0, deltaY: 0, deltaMode }).defaultPrevented, false);
+		assert.equal(send(manager, "wheel", { deltaX: -2.5, deltaY: 3, deltaMode }).defaultPrevented, true);
+		assert.deepEqual(events, ["wheel:pan"]);
+		assert.deepEqual(deltas, [[-2.5, 3, deltaMode]]);
 
 	});
 
@@ -39,10 +43,11 @@ describe("InputManager", () => {
 		]);
 
 		const events = record(manager);
-		manager.addEventListener("trigger", () => manager.settings.bindings.clear());
+		manager.addEventListener("wheel", () => manager.settings.bindings.clear());
 
-		assert.equal(send(manager, "wheel", { deltaX: 10, deltaY: -10 }).defaultPrevented, true);
-		assert.deepEqual(events, ["trigger:zoom"]);
+		const wheel = send(manager, "wheel", { deltaX: 10, deltaY: -10, deltaMode: WheelDeltaMode.PIXEL });
+		assert.equal(wheel.defaultPrevented, true);
+		assert.deepEqual(events, ["wheel:zoom"]);
 
 	});
 
@@ -52,9 +57,9 @@ describe("InputManager", () => {
 		manager.settings.bindings.bind({ action: "zoom", kind: "wheel", rotation: "up" });
 		const events = record(manager);
 
-		send(manager, "wheel", { deltaX: 0, deltaY: -10 });
+		send(manager, "wheel", { deltaX: 0, deltaY: -10, deltaMode: WheelDeltaMode.PIXEL });
 
-		assert.deepEqual(events, ["trigger:zoom"]);
+		assert.deepEqual(events, ["wheel:zoom"]);
 
 	});
 

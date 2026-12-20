@@ -74,6 +74,7 @@ bindings.bind({ action: "myAction", kind: "rotate", maxPointers: 3 });
 manager.addEventListener("trigger", ({ action }) => console.log("trigger", action));
 manager.addEventListener("activate", ({ action }) => console.log("activate", action));
 manager.addEventListener("deactivate", ({ action }) => console.log("deactivate", action));
+manager.addEventListener("wheel", ({ action, deltaX, deltaY, deltaMode }) => console.log(action, deltaX, deltaY, deltaMode));
 manager.addEventListener("scale", ({ action, scale }) => console.log(action, scale));
 manager.addEventListener("rotate", ({ action, rotation }) => console.log(action, rotation));
 ```

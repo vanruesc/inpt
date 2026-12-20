@@ -4,6 +4,7 @@ import type { AnalogEvent } from "../events/AnalogEvent.js";
 import { MovementEvent } from "../events/MovementEvent.js";
 import { RotateEvent } from "../events/RotateEvent.js";
 import { ScaleEvent } from "../events/ScaleEvent.js";
+import type { WheelEvent } from "../events/WheelEvent.js";
 
 /**
  * Events emitted by the input manager.
@@ -30,7 +31,7 @@ export interface InputManagerEventMap {
 	deactivate: ActionEvent<"deactivate">;
 
 	/**
-	 * Indicates that a one-shot action fired.
+	 * Indicates that a press, release, sequence, click, or tap action fired.
 	 */
 
 	trigger: ActionEvent<"trigger">;
@@ -47,6 +48,12 @@ export interface InputManagerEventMap {
 	 */
 
 	move: MovementEvent;
+
+	/**
+	 * Fires with signed deltas when a wheel binding matches.
+	 */
+
+	wheel: WheelEvent;
 
 	/**
 	 * Fires after movement when a pinch binding matches and its scale factor is available.
