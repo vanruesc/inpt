@@ -46,8 +46,8 @@ const modifierPairs: readonly ModifierPair[] = [
  * Indexes both sides of each pair so a release can check the opposite key directly.
  */
 
-const modifiersByKey: ReadonlyMap<string | number, ModifierKey> = new Map(
-	modifierPairs.flatMap(([modifier, left, right]) => [
+const modifiersByKey: ReadonlyMap<string | number, ModifierKey> = /* @__PURE__ */ new Map(
+	/* @__PURE__ */ modifierPairs.flatMap(([modifier, left, right]) => [
 		[left, { modifier, otherKey: right }],
 		[right, { modifier, otherKey: left }]
 	])

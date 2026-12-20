@@ -397,6 +397,7 @@ export class PointerMovement {
 		this.count = count;
 		this.centerX = count > 0 ? x / count : 0;
 		this.centerY = count > 0 ? y / count : 0;
+
 		// There are count * (count - 1) / 2 unordered pairs.
 		this.distance = count >= 2 ? (2 * pairDistanceSum) / (count * (count - 1)) : 0;
 		this.angle = null;

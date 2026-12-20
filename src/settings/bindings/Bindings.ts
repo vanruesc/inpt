@@ -13,11 +13,13 @@ interface BindingContext {
 	/**
 	 * The context's current and default bindings.
 	 */
+
 	readonly bindings: BindingSet;
 
 	/**
 	 * How the context affects lower layers.
 	 */
+
 	readonly mode: `${InputContextMode}`;
 
 }
@@ -190,6 +192,7 @@ export class Bindings extends BindingSet {
 	copy(bindings: Bindings): this {
 
 		const contexts = new Map<string, BindingContext>();
+
 		for(const [id, context] of bindings.contexts) {
 
 			contexts.set(id, { bindings: BindingSet.copyOf(context.bindings), mode: context.mode });
@@ -225,6 +228,7 @@ export class Bindings extends BindingSet {
 
 		const data = typeof json === "string" ? JSON.parse(json) as BindingsJSON : json;
 		const contextList = data?.contexts;
+
 		if(!Array.isArray(contextList)) {
 
 			throw new TypeError("Expected a list of binding contexts");
@@ -233,10 +237,12 @@ export class Bindings extends BindingSet {
 
 		const base = new BindingSet(data);
 		const contexts = new Map<string, BindingContext>();
+
 		for(const context of data.contexts) {
 
 			const { id, mode } = context;
 			validateContext(id, mode);
+
 			if(contexts.has(id)) {
 
 				throw new RangeError("Duplicate input context ID");
