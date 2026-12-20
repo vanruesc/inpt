@@ -188,6 +188,22 @@ test("inspects wheel deltas and their units", async({ page }) => {
 
 });
 
+test("clears the event log and returns focus to the input test surface", async({ page }) => {
+
+	const surface = page.getByRole("region", { name: "Input test surface" });
+	const log = page.getByRole("table", { name: "InputManager events" });
+	await surface.press("Space");
+	await expect(log).toContainText("\"confirm\"");
+
+	await page.getByRole("button", { name: "Clear", exact: true }).click();
+	await expect(surface).toBeFocused();
+	await expect(log.getByRole("row")).toHaveCount(1);
+
+	await page.keyboard.press("Space");
+	await expect(log).toContainText("\"confirm\"");
+
+});
+
 test("records a shortcut and tests it after Apply", async({ page }) => {
 
 	await page.getByRole("button", { name: "Add binding", exact: true }).click();

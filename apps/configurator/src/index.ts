@@ -23,7 +23,8 @@ const inspector = new EventInspector({
 	empty: document.querySelector<HTMLElement>("#log-empty")!,
 	filters: document.querySelector<HTMLFieldSetElement>("#event-filters")!,
 	follow: document.querySelector<HTMLInputElement>("#follow-latest")!,
-	clear: document.querySelector<HTMLButtonElement>("#clear-log")!
+	clear: document.querySelector<HTMLButtonElement>("#clear-log")!,
+	clearFocusTarget: document.querySelector<HTMLElement>("#test-surface")!
 });
 
 const tester = new LiveInputTest(settings, inspector, document.querySelector<HTMLElement>("#test-zone")!);

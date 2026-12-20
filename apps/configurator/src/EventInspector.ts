@@ -44,6 +44,12 @@ export interface EventInspectorElements {
 
 	readonly clear: HTMLButtonElement;
 
+	/**
+	 * The input test surface to focus after clearing the log.
+	 */
+
+	readonly clearFocusTarget: HTMLElement;
+
 }
 
 /**
@@ -120,6 +126,7 @@ export class EventInspector {
 
 			this.log.clear();
 			this.rebuild();
+			elements.clearFocusTarget.focus();
 
 		});
 
