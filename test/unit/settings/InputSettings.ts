@@ -25,6 +25,7 @@ describe("InputSettings", () => {
 			{ action: "confirm", kind: "release", input: "Enter" },
 			{ action: "repeat", kind: "sequence", inputs: ["KeyG", "KeyG"], maxGap: 800 },
 			{ action: "zoom", kind: "wheel", rotation: "up" },
+			{ action: "look", kind: "analog", input: "p1:RightStick", requires: ["p1:RightShoulder"] },
 			{ action: "select", kind: "click", exclusive: true },
 			{ action: "open", kind: "tap", pointers: 3, count: 2 }
 		]);
@@ -34,6 +35,8 @@ describe("InputSettings", () => {
 		settings.pointer.tapMaxDistance = 12;
 		settings.pointer.setLockBehavior(PointerButton.MAIN, "lock-hold");
 		settings.gamepad.pollingRateHz = 120;
+		settings.gamepad.stickDeadZone = 0.25;
+		settings.gamepad.triggerDeadZone = 0.1;
 		settings.bindings.defineContext("vehicle", [{ action: "accelerate", kind: "hold", input: "KeyW" }]);
 
 		const json = JSON.stringify(settings);
@@ -75,6 +78,14 @@ describe("InputSettings", () => {
 			minPointers: 2,
 			maxPointers: 2,
 			requires: ["Ctrl"],
+			priority: 0
+		});
+
+		assert.deepEqual(current.find(({ action }) => action === "look"), {
+			action: "look",
+			kind: "analog",
+			input: "p1:RightStick",
+			requires: ["p1:RightShoulder"],
 			priority: 0
 		});
 
@@ -168,8 +179,30 @@ describe("InputSettings", () => {
 		const json = JSON.stringify(settings);
 
 		assert.throws(() => settings.fromJSON("{\"version\":2}"), RangeError);
-		const invalid = { ...settings.toJSON(), gamepad: { pollingRateHz: -1 } };
-		assert.throws(() => settings.fromJSON(invalid), RangeError);
+		const data = settings.toJSON();
+		const { pollingRateHz, stickDeadZone, triggerDeadZone } = data.gamepad;
+
+		const gamepads = [
+			{ ...data.gamepad, pollingRateHz: -1 },
+			{ ...data.gamepad, stickDeadZone: -0.1 },
+			{ ...data.gamepad, triggerDeadZone: 1 },
+			{ pollingRateHz, stickDeadZone },
+			{ pollingRateHz, triggerDeadZone }
+		];
+
+		for(const gamepad of gamepads) {
+
+			assert.throws(() => settings.fromJSON(JSON.stringify({ ...data, gamepad })), RangeError);
+
+		}
+
+		for(const input of [":LeftStick", "p1:South", "p1:LeftStick:extra"]) {
+
+			const bindings = { ...data.bindings, current: [{ action: "look", kind: "analog", input }] };
+			assert.throws(() => settings.fromJSON(JSON.stringify({ ...data, bindings })), TypeError);
+
+		}
+
 		assert.equal(JSON.stringify(settings), json);
 
 	});

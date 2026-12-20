@@ -34,7 +34,8 @@ interface MockGamepad {
 	readonly id: string;
 	readonly mapping: string;
 	readonly connected: boolean;
-	readonly buttons: readonly { pressed: boolean }[];
+	axes: number[];
+	readonly buttons: readonly { pressed: boolean; value: number }[];
 
 }
 
@@ -100,8 +101,9 @@ export class MockGamepads {
 
 		}
 
-		const buttons = standardButtons.map(button => ({ pressed: pressed.includes(button) }));
-		this.slots[index] = { index, id, mapping, connected: true, buttons };
+		const buttons = standardButtons.map(() => ({ pressed: false, value: 0 }));
+		this.slots[index] = { index, id, mapping, connected: true, axes: [0, 0, 0, 0], buttons };
+		this.setPressed(index, ...pressed);
 
 	}
 
@@ -111,18 +113,53 @@ export class MockGamepads {
 
 	setPressed(index: number, ...pressed: GamepadButton[]): void {
 
+		const gamepad = this.get(index);
+
+		for(const [buttonIndex, button] of standardButtons.entries()) {
+
+			const down = pressed.includes(button);
+			gamepad.buttons[buttonIndex].pressed = down;
+			gamepad.buttons[buttonIndex].value = down ? 1 : 0;
+
+		}
+
+	}
+
+	/**
+	 * Sets the axes in standard mapping order.
+	 */
+
+	setAxes(index: number, ...axes: number[]): void {
+
+		this.get(index).axes = axes;
+
+	}
+
+	/**
+	 * Sets a button's analog travel independently of its pressed flag.
+	 */
+
+	setButtonValue(index: number, button: GamepadButton, value: number): void {
+
+		this.get(index).buttons[standardButtons.indexOf(button)].value = value;
+
+	}
+
+	/**
+	 * Reads a connected mock controller.
+	 */
+
+	private get(index: number): MockGamepad {
+
 		const gamepad = this.slots[index];
+
 		if(gamepad === null || gamepad === undefined) {
 
 			throw new Error(`No mock gamepad connected at index ${index}`);
 
 		}
 
-		for(const [buttonIndex, button] of standardButtons.entries()) {
-
-			gamepad.buttons[buttonIndex].pressed = pressed.includes(button);
-
-		}
+		return gamepad;
 
 	}
 
