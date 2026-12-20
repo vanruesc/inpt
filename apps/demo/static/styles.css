@@ -20,11 +20,6 @@ body {
 	height: 100%;
 }
 
-.viewport:focus-visible {
-	outline: 2px solid currentColor;
-	outline-offset: -2px;
-}
-
 main {
 	height: 100%;
 }
@@ -94,6 +89,49 @@ footer img:hover {
 
 .blue {
 	background-color: rgb(20, 60, 160);
+}
+
+.bindings {
+	background-color: rgb(44, 44, 44);
+	border-radius: 6px;
+	bottom: 60px;
+	color: rgb(224, 222, 216);
+	font-size: 0.875rem;
+	left: 5px;
+	line-height: 1.4;
+	max-height: calc(100% - 105px);
+	max-width: calc(100% - 10px);
+	overflow: auto;
+	position: absolute;
+}
+
+.bindings summary {
+	cursor: pointer;
+	font-weight: 600;
+	padding: 8px 12px;
+}
+
+.bindings dl {
+	display: grid;
+	gap: 6px 12px;
+	grid-template-columns: auto minmax(0, 1fr);
+	margin: 0 12px 10px;
+}
+
+.bindings dd {
+	margin: 0;
+}
+
+.bindings kbd {
+	background-color: rgb(65, 65, 65);
+	border-radius: 3px;
+	padding: 1px 4px;
+}
+
+.bindings p {
+	color: rgb(195, 190, 182);
+	font-size: 0.75rem;
+	margin: 0 12px 10px;
 }
 
 .tp {
