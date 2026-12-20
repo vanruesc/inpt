@@ -1,3 +1,4 @@
+import { GamepadAnalogControl } from "inpt";
 import type { Binding, Input, WheelRotation } from "inpt";
 import { formatInputs, parseInputs } from "./Controls.js";
 import type { InputSeparator } from "./Controls.js";
@@ -14,11 +15,23 @@ export const kindLabels: Record<Binding["kind"], string> = {
 	hold: "Hold",
 	orderedHold: "Ordered hold",
 	sequence: "Sequence",
+	analog: "Analog",
 	wheel: "Wheel",
 	click: "Click",
 	tap: "Tap",
 	pinch: "Pinch",
 	rotate: "Rotate"
+};
+
+/**
+ * Labels for the standard analog controls in the binding picker.
+ */
+
+const analogControlLabels: Record<GamepadAnalogControl, string> = {
+	[GamepadAnalogControl.LEFT_STICK]: "Left stick",
+	[GamepadAnalogControl.RIGHT_STICK]: "Right stick",
+	[GamepadAnalogControl.LEFT_TRIGGER]: "Left trigger",
+	[GamepadAnalogControl.RIGHT_TRIGGER]: "Right trigger"
 };
 
 /**
@@ -44,6 +57,18 @@ export class BindingDialog {
 	 */
 
 	private readonly kind: HTMLSelectElement;
+
+	/**
+	 * The standard gamepad control selector for analog bindings.
+	 */
+
+	private readonly analogControl: HTMLSelectElement;
+
+	/**
+	 * Supplies the test namespace for new analog bindings.
+	 */
+
+	private readonly tester: RecordingTarget;
 
 	/**
 	 * Inline validation errors.
@@ -75,13 +100,22 @@ export class BindingDialog {
 		this.dialog = dialog;
 		this.form = dialog.querySelector("form")!;
 		this.kind = dialog.querySelector<HTMLSelectElement>("#binding-kind")!;
+		this.analogControl = dialog.querySelector<HTMLSelectElement>("#analog-control")!;
 		this.error = dialog.querySelector<HTMLElement>("#binding-error")!;
+		this.tester = tester;
+
 		this.recorder = new InputRecorder(tester, dialog.querySelector<HTMLElement>("#recording")!);
 		this.saveBinding = null;
 
 		for(const [kind, label] of Object.entries(kindLabels)) {
 
 			this.kind.add(new Option(label, kind));
+
+		}
+
+		for(const [control, label] of Object.entries(analogControlLabels)) {
+
+			this.analogControl.add(new Option(label, control));
 
 		}
 
@@ -149,9 +183,17 @@ export class BindingDialog {
 		this.field("priority").value = String(binding?.priority ?? 0);
 
 		const requires = binding !== null && "requires" in binding ? binding.requires ?? [] : [];
-		const shortcut = binding !== null && "input" in binding ? [...requires, binding.input] : [];
+		const shortcut = binding !== null && binding.kind !== "analog" && "input" in binding ?
+			[...requires, binding.input] : [];
+
 		this.field("shortcut").value = formatInputs(shortcut, "+");
 		this.field("heldInputs").value = formatInputs(requires, "+");
+
+		const [namespace, control] = binding?.kind === "analog" ? binding.input.split(":") :
+			[this.tester.namespace, GamepadAnalogControl.LEFT_STICK];
+
+		this.field("analogNamespace").value = namespace;
+		this.analogControl.value = control;
 
 		const ordered = binding !== null && "inputs" in binding ? binding.inputs : [];
 		this.field("orderedInputs").value = formatInputs(ordered, ">");
@@ -312,6 +354,14 @@ export class BindingDialog {
 		const requires = this.readInputs("heldInputs", "+", "Ctrl + Middle button");
 
 		switch(kind) {
+
+			case "analog": {
+
+				const namespace = this.field("analogNamespace").value;
+				const control = this.analogControl.value as GamepadAnalogControl;
+				return { ...common, kind, input: `${namespace}:${control}`, requires };
+
+			}
 
 			case "wheel": {
 

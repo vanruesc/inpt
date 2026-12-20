@@ -39,9 +39,12 @@ test("imports a draft and exports applied settings with contextual bindings", as
 	const imported: InputSettingsJSON = {
 		...initial,
 		pointer: { ...initial.pointer, sensitivityX: -1.5, lockBehavior: [[2, "none"], [0, "lock-hold"]] },
-		gamepad: { pollingRateHz: 0 },
+		gamepad: { pollingRateHz: 0, stickDeadZone: 0.125, triggerDeadZone: 0.1875 },
 		bindings: {
-			current: [{ kind: "press", action: "imported action", input: "KeyY", requires: [], priority: 0 }],
+			current: [
+				{ kind: "press", action: "imported action", input: "KeyY", requires: [], priority: 0 },
+				{ kind: "analog", action: "imported stick", input: "p2:LeftStick", requires: [], priority: 0 }
+			],
 			defaults: initial.bindings.defaults,
 			contexts: [{
 				id: "menu",
@@ -64,6 +67,9 @@ test("imports a draft and exports applied settings with contextual bindings", as
 
 	await expect(page.locator("#configuration-status")).toHaveText("Imported draft. Apply to test.");
 	await expect(page.locator("#binding-rows")).toContainText("imported action");
+	await expect(page.locator("#binding-rows")).toContainText("Analog · p2:LeftStick");
+	await expect(page.getByLabel("Stick dead zone")).toHaveValue("0.125");
+	await expect(page.getByLabel("Trigger dead zone")).toHaveValue("0.1875");
 	expect(await exportSettings(page)).toEqual(initial);
 
 	const invalid = { ...imported, pointer: { ...imported.pointer, sensitivityX: "invalid" } };
@@ -78,6 +84,84 @@ test("imports a draft and exports applied settings with contextual bindings", as
 	await page.getByRole("button", { name: "Apply", exact: true }).click();
 	await expect(page.locator("#configuration-status")).toHaveText("Settings applied");
 	expect(await exportSettings(page)).toEqual(imported);
+
+});
+
+test("edits analog bindings and inspects stick and trigger values", async({ page }) => {
+
+	await page.evaluate(() => {
+
+		const buttons = Array.from({ length: 17 }, () => ({ pressed: false, value: 0 }));
+		const pad = { buttons, axes: [0, 0, 0, 0], index: 0, id: "Test controller", connected: true, mapping: "standard" };
+		Object.defineProperty(navigator, "getGamepads", { value: () => [pad] });
+
+	});
+
+	await page.getByText("Device settings", { exact: true }).click();
+	await page.getByLabel("Polling rate (Hz)").fill("0");
+	await page.getByLabel("Stick dead zone").fill("0.2");
+	await page.getByLabel("Trigger dead zone").fill("0.25");
+	await page.getByLabel("Test namespace").fill("p1");
+	const apply = page.getByRole("button", { name: "Apply", exact: true });
+	await apply.click();
+
+	for(const [action, control] of [["steer", "RightStick"], ["brake", "LeftTrigger"]]) {
+
+		await page.getByRole("button", { name: "Add binding", exact: true }).click();
+		const dialog = page.getByRole("dialog", { name: "Add binding" });
+		await dialog.getByLabel("Action", { exact: true }).fill(action);
+		await dialog.getByRole("combobox", { name: "Kind", exact: true }).selectOption("analog");
+		await expect(dialog.getByLabel("Gamepad namespace")).toHaveValue("p1");
+		await dialog.getByRole("combobox", { name: "Control", exact: true }).selectOption(control);
+		await dialog.getByRole("button", { name: "Save binding" }).click();
+		await expect(dialog).toBeHidden();
+
+	}
+
+	await page.getByRole("button", { name: "Edit steer", exact: true }).click();
+	const edit = page.getByRole("dialog", { name: "Edit binding" });
+	await expect(edit.getByLabel("Gamepad namespace")).toHaveValue("p1");
+	await expect(edit.getByRole("combobox", { name: "Control", exact: true })).toHaveValue("RightStick");
+	await edit.getByRole("textbox", { name: "Held requirements" }).fill("p1:South");
+	await edit.getByRole("button", { name: "Save binding" }).click();
+	await apply.click();
+	await expect(page.locator("#configuration-status")).toHaveText("Settings applied");
+
+	await page.evaluate(() => {
+
+		const pad = navigator.getGamepads()[0]!;
+		Object.assign(pad.axes, { 2: -0.6 });
+		Object.assign(pad.buttons[0], { pressed: true });
+		Object.assign(pad.buttons[6], { value: 0.625 });
+
+	});
+
+	const poll = page.getByRole("button", { name: "Poll gamepad once" });
+	await poll.click();
+	const log = page.getByRole("table", { name: "InputManager events" });
+	const steer = log.getByRole("row").filter({ hasText: "p1:RightStick" });
+	const brake = log.getByRole("row").filter({ hasText: "p1:LeftTrigger" });
+	await expect(steer.last()).toContainText("\"steer\" p1:RightStick x=-0.5000 y=0.0000");
+	await expect(brake.last()).toContainText("\"brake\" p1:LeftTrigger value=0.5000");
+
+	await page.evaluate(() => {
+
+		const pad = navigator.getGamepads()[0]!;
+		Object.assign(pad.axes, { 2: 0 });
+		Object.assign(pad.buttons[6], { value: 0 });
+
+	});
+
+	await poll.click();
+	await expect(steer.last()).toContainText("x=0.0000 y=0.0000");
+	await expect(brake.last()).toContainText("value=0.0000");
+	const analogFilter = page.getByRole("checkbox", { name: "analog", exact: true });
+	await analogFilter.uncheck();
+	await expect(steer).toHaveCount(0);
+	await expect(brake).toHaveCount(0);
+	await analogFilter.check();
+	await expect(steer).toHaveCount(2);
+	await expect(brake).toHaveCount(2);
 
 });
 

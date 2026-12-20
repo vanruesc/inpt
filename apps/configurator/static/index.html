@@ -58,8 +58,11 @@
 								<legend>Gamepad</legend>
 								<label>Polling rate (Hz)<input type="number" name="pollingRateHz" min="0" max="9007199254740991" step="1" required aria-describedby="polling-hint"></label>
 								<label>Test namespace<input type="text" name="testNamespace" spellcheck="false" pattern="[^:]+" required aria-describedby="namespace-hint"></label>
+								<label>Stick dead zone<input type="number" name="stickDeadZone" min="0" max="1" step="any" required aria-describedby="dead-zone-hint"></label>
+								<label>Trigger dead zone<input type="number" name="triggerDeadZone" min="0" max="1" step="any" required aria-describedby="dead-zone-hint"></label>
 								<p id="polling-hint" class="form-hint">Set 0 Hz to poll the controller manually from the test area.</p>
-								<p id="namespace-hint" class="form-hint">A namespace of <code>p1</code> tests buttons such as <code>p1:South</code>.</p>
+								<p id="namespace-hint" class="form-hint">A namespace of <code>p1</code> tests controls such as <code>p1:South</code>.</p>
+								<p id="dead-zone-hint" class="form-hint">Use a dead zone below 1. Set 0 to disable it.</p>
 							</fieldset>
 						</form>
 					</details>
@@ -169,6 +172,12 @@
 					<legend>Sequence timing</legend>
 					<label>Maximum gap (ms)<input name="maxGap" type="number" min="0" step="any" value="1000" required></label>
 				</fieldset>
+				<fieldset data-kinds="analog" class="form-grid">
+					<legend>Analog input</legend>
+					<label>Gamepad namespace<input type="text" name="analogNamespace" spellcheck="false" pattern="[^:]+" required aria-describedby="analog-namespace-hint"></label>
+					<label>Control<select id="analog-control" required></select></label>
+					<p id="analog-namespace-hint" class="form-hint">Use the same namespace in Device settings to test this binding.</p>
+				</fieldset>
 				<fieldset data-kinds="wheel" class="form-grid">
 					<legend>Wheel direction</legend>
 					<label>Direction<select id="wheel-direction"><option>up</option><option>down</option><option>left</option><option>right</option></select></label>
@@ -187,7 +196,7 @@
 					<label>Minimum contacts<input name="minPointers" type="number" min="2" max="9007199254740991" step="1" value="2" required></label>
 					<label>Maximum contacts<input name="maxPointers" type="number" min="2" max="9007199254740991" step="1" placeholder="No upper limit"></label>
 				</fieldset>
-				<fieldset data-kinds="wheel click tap pinch rotate" class="input-fields">
+				<fieldset data-kinds="analog wheel click tap pinch rotate" class="input-fields">
 					<legend>Held requirements</legend>
 					<div class="input-slot">
 						<input type="text" name="heldInputs" aria-label="Held requirements" aria-describedby="held-hint"

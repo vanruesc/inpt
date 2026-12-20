@@ -178,7 +178,7 @@ export class SettingsEditor {
 
 	private loadDraft(data: InputSettingsJSON): void {
 
-		const { pointer } = data;
+		const { pointer, gamepad } = data;
 		this.draftLocks = new Map(pointer.lockBehavior);
 
 		const numericFields = [
@@ -202,7 +202,9 @@ export class SettingsEditor {
 
 		}
 
-		this.field("pollingRateHz").value = String(data.gamepad.pollingRateHz);
+		this.field("pollingRateHz").value = String(gamepad.pollingRateHz);
+		this.field("stickDeadZone").value = String(gamepad.stickDeadZone);
+		this.field("triggerDeadZone").value = String(gamepad.triggerDeadZone);
 		this.bindings.load(data.bindings);
 
 	}
@@ -340,7 +342,11 @@ export class SettingsEditor {
 				version: this.settings.toJSON().version,
 				bindings: this.bindings.toJSON(),
 				pointer: this.readPointer(),
-				gamepad: { pollingRateHz: this.field("pollingRateHz").valueAsNumber }
+				gamepad: {
+					pollingRateHz: this.field("pollingRateHz").valueAsNumber,
+					stickDeadZone: this.field("stickDeadZone").valueAsNumber,
+					triggerDeadZone: this.field("triggerDeadZone").valueAsNumber
+				}
 			});
 
 			this.tester.configure(namespace);

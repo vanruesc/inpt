@@ -4,7 +4,16 @@ import type { InputManagerEventMap } from "inpt";
  * The event types shown by the inspector, in filter order.
  */
 
-export const inputEventTypes = ["trigger", "activate", "deactivate", "move", "scale", "rotate", "reset"] as const;
+export const inputEventTypes = [
+	"trigger",
+	"activate",
+	"deactivate",
+	"analog",
+	"move",
+	"scale",
+	"rotate",
+	"reset"
+] as const;
 
 /**
  * An event name from the InputManager.
@@ -66,6 +75,14 @@ function describeEvent(event: InputEvent): EventLogEntry["details"] {
 		case "trigger": {
 
 			return JSON.stringify(event.action);
+
+		}
+
+		case "analog": {
+
+			const { action, input, value } = event;
+			return typeof value === "number" ? [JSON.stringify(action), input, `value=${value.toFixed(4)}`] :
+				[JSON.stringify(action), input, `x=${value.x.toFixed(4)}`, `y=${value.y.toFixed(4)}`];
 
 		}
 
