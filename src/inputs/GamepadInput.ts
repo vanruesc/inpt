@@ -1,9 +1,9 @@
 import { GamepadButton } from "./enums/GamepadButton.js";
 
 /**
- * A standard gamepad button and its source namespace, such as `gamepad:South`.
+ * A namespaced button using a standard {@link GamepadButton} name, such as `gamepad:South` or `touch:South`.
  *
- * @group Core
+ * @group Inputs
  */
 
 export type GamepadInput = `${string}:${GamepadButton}`;

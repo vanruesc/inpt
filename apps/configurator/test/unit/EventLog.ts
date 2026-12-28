@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import type { MovementEvent, RotateEvent, ScaleEvent } from "inpt";
+import type { MovementEvent, RotateActionEvent, ScaleActionEvent } from "inpt";
 import { EventLog } from "../../src/EventLog.ts";
 
 describe("Configurator event log", () => {
@@ -41,8 +41,8 @@ describe("Configurator event log", () => {
 			centroidY: 30
 		};
 
-		const scale: ScaleEvent = { type: "scale", action: "pinch", scale: 1.25 };
-		const rotate: RotateEvent = { type: "rotate", action: "rotate", rotation: -0.5 };
+		const scale: ScaleActionEvent = { type: "scale", action: "pinch", scale: 1.25 };
+		const rotate: RotateActionEvent = { type: "rotate", action: "rotate", rotation: -0.5 };
 		log.append(move, 1);
 		log.append(scale, 2);
 		log.append(rotate, 3);

@@ -202,21 +202,16 @@ export class PointerMovement {
 	 * Updates eligibility and sets a fresh reference on a pointer lock transition.
 	 *
 	 * @param locked - Whether the pointer is locked.
-	 * @return Whether the number of eligible pointers changed.
 	 */
 
-	setLocked(locked: boolean): boolean {
+	setLocked(locked: boolean): void {
 
-		if(locked === this.locked) {
+		if(locked !== this.locked) {
 
-			return false;
+			this.locked = locked;
+			this.measure();
 
 		}
-
-		const count = this.count;
-		this.locked = locked;
-		this.measure();
-		return count !== this.count;
 
 	}
 

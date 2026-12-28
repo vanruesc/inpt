@@ -2,7 +2,7 @@ import type { PointerGestureBindingBase } from "./PointerGestureBindingBase.js";
 
 /**
  * Activates when the pointer count is within the rotation bounds.
- * While the binding matches, usable rotation updates emit a {@link RotateEvent}.
+ * While the binding matches, usable rotation updates emit a {@link RotateActionEvent}.
  *
  * @group Settings
  */

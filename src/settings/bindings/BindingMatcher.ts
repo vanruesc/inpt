@@ -51,7 +51,8 @@ export class BindingMatcher {
 		this.layers = layers;
 		this.layerMatches = new Map();
 
-		const sequences: SequenceBinding[] = [];
+		// A context can be pushed more than once. Its sequence still advances once per press.
+		const sequences = new Set<SequenceBinding>();
 
 		for(const layer of this.layers) {
 
@@ -59,7 +60,7 @@ export class BindingMatcher {
 
 				if(definition.kind === "sequence") {
 
-					sequences.push(definition);
+					sequences.add(definition);
 
 				}
 
@@ -67,7 +68,7 @@ export class BindingMatcher {
 
 		}
 
-		this.sequenceBindings = sequences;
+		this.sequenceBindings = Array.from(sequences);
 
 	}
 
@@ -82,6 +83,7 @@ export class BindingMatcher {
 	matchHeld(state: ReadonlyInputState, matches: Map<BindingPrimary, RegisteredBinding>): void {
 
 		matches.clear();
+
 		const layerMatches = this.layerMatches;
 		const pointerCount = state.activePointerCount;
 

@@ -73,63 +73,6 @@ test("uses a new context for later buttons in the same gamepad sample", async({ 
 
 });
 
-test("uses edited base bindings for later buttons in the same gamepad sample", async({ page }) => {
-
-	const result = await page.evaluate(() => {
-
-		const { GamepadButton, GamepadSource, InputManager, MockGamepads, pollGamepads, record } = window.inputFixture;
-		const firstController = 0;
-		const secondController = 1;
-		const p1 = new GamepadSource({ index: firstController, namespace: "p1" });
-		const p2 = new GamepadSource({ index: secondController, namespace: "p2" });
-		const sources = [p1, p2];
-
-		const manager = new InputManager({ sources });
-		manager.settings.gamepad.pollingRateHz = 0;
-		manager.settings.bindings.bind({ action: "rebind", kind: "press", input: "p1:South" });
-
-		const events = record(manager);
-		manager.addEventListener("trigger", ({ action }) => {
-
-			if(action === "rebind") {
-
-				manager.settings.bindings.set([
-					{ action: "back", kind: "press", input: "p1:East" },
-					{ action: "select-held", kind: "hold", input: "p2:South" },
-					{ action: "select", kind: "press", input: "p2:South" }
-				]);
-
-			}
-
-		});
-
-		const gamepads = new MockGamepads();
-		gamepads.connect(firstController, { pressed: [GamepadButton.SOUTH, GamepadButton.EAST] });
-		gamepads.connect(secondController, { pressed: [GamepadButton.SOUTH] });
-		const initial = pollGamepads(sources, events);
-		const held = pollGamepads(sources, events);
-
-		gamepads.setPressed(firstController, GamepadButton.SOUTH);
-		gamepads.setPressed(secondController);
-		const released = pollGamepads(sources, events);
-
-		gamepads.setPressed(firstController, GamepadButton.SOUTH, GamepadButton.EAST);
-		gamepads.setPressed(secondController, GamepadButton.SOUTH);
-		const pressedAgain = pollGamepads(sources, events);
-
-		return { initial, held, released, pressedAgain };
-
-	});
-
-	expect(result).toEqual({
-		initial: ["trigger:rebind", "trigger:back", "activate:select-held", "trigger:select"],
-		held: [],
-		released: ["deactivate:select-held"],
-		pressedAgain: ["trigger:back", "activate:select-held", "trigger:select"]
-	});
-
-});
-
 test("switches from walking to menu navigation and back while D-pad Down stays pressed", async({ page }) => {
 
 	const ticks = await page.evaluate(() => {
@@ -235,7 +178,7 @@ test("shares automatic polling and follows the manager lifecycle and rate", asyn
 			{ action: "p2-jump", kind: "hold", input: "p2:South" }
 		]);
 
-		return { manager, gamepads, events: record(manager) };
+		return { manager, gamepads, p1, p2, events: record(manager) };
 
 	});
 
@@ -260,8 +203,12 @@ test("shares automatic polling and follows the manager lifecycle and rate", asyn
 	await expectGamepadReadsAfter(page, gamepads, 100, 4);
 	await input.evaluate(({ manager }) => { manager.enabled = true; });
 	await expectGamepadReadsAfter(page, gamepads, 50, 5);
+	await input.evaluate(({ p1 }) => p1.dispose());
+	await expectGamepadReadsAfter(page, gamepads, 50, 6);
+	await input.evaluate(({ p2 }) => p2.dispose());
+	await expectGamepadReadsAfter(page, gamepads, 100, 6);
 	await input.evaluate(({ manager }) => manager.dispose());
-	await expectGamepadReadsAfter(page, gamepads, 100, 5);
+	await expectGamepadReadsAfter(page, gamepads, 100, 6);
 
 });
 
@@ -333,6 +280,49 @@ test("polls one standard gamepad, rearms after reset, and clears disconnected bu
 		"trigger:down",
 		"deactivate:held"
 	]);
+
+});
+
+test("interrupts sequences using a disconnected controller's buttons", async({ page }) => {
+
+	const events = await page.evaluate(() => {
+
+		const { GamepadButton, GamepadSource, InputManager, MockGamepads, record } = window.inputFixture;
+		const first = new GamepadSource({ index: 0, namespace: "p1" });
+		const second = new GamepadSource({ index: 1, namespace: "p2" });
+		const manager = new InputManager({ sources: [first, second] });
+		manager.settings.gamepad.pollingRateHz = 0;
+		manager.settings.bindings.set([
+			{ action: "first-leading", kind: "sequence", inputs: ["p1:South", "p2:South"] },
+			{ action: "first-trailing", kind: "sequence", inputs: ["p2:South", "p1:South"] }
+		]);
+
+		const events = record(manager);
+		const gamepads = new MockGamepads();
+		gamepads.connect(0, { pressed: [GamepadButton.SOUTH] });
+		gamepads.connect(1);
+		first.update(0);
+		gamepads.setPressed(0);
+		first.update(1);
+		gamepads.disconnect(0);
+		gamepads.setPressed(1, GamepadButton.SOUTH);
+		second.update(2);
+
+		gamepads.connect(0);
+		first.assign(0);
+		first.update(3);
+		gamepads.setPressed(1);
+		second.update(4);
+		gamepads.disconnect(0);
+		gamepads.connect(0, { pressed: [GamepadButton.SOUTH] });
+		first.assign(0);
+		first.update(5);
+
+		return events;
+
+	});
+
+	expect(events).toEqual([]);
 
 });
 

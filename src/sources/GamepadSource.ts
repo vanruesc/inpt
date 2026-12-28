@@ -1,6 +1,5 @@
 import { Disposable } from "../core/Disposable.js";
-import type { InputManager } from "../core/InputManager.js";
-import type { AnalogEvent } from "../events/AnalogEvent.js";
+import type { AnalogInputEvent } from "../events/AnalogInputEvent.js";
 import type { GamepadStickValue } from "../events/GamepadStickValue.js";
 import { GamepadAnalogControl } from "../inputs/enums/GamepadAnalogControl.js";
 import { GamepadButton } from "../inputs/enums/GamepadButton.js";
@@ -8,32 +7,13 @@ import type { GamepadAnalogInput } from "../inputs/GamepadAnalogInput.js";
 import { GamepadInput } from "../inputs/GamepadInput.js";
 import type { GamepadSettings } from "../settings/GamepadSettings.js";
 import { InputSource } from "./InputSource.js";
+import type { InputSourceManager } from "./InputSourceManager.js";
 
 /**
  * Standard button names indexed by their browser button index.
  */
 
 const standardButtons = /* @__PURE__ */ Object.values(GamepadButton);
-
-/**
- * The last non-neutral value sent for a control.
- */
-
-interface AnalogOutput {
-
-	/**
-	 * The action that received the value.
-	 */
-
-	readonly action: string;
-
-	/**
-	 * The absolute value sent to that action.
-	 */
-
-	readonly value: AnalogEvent["value"];
-
-}
 
 /**
  * Rescales a magnitude above its dead zone to the full output range.
@@ -91,7 +71,8 @@ function readStick(axes: readonly number[], index: number, deadZone: number): Ga
  * @return The filtered position or travel.
  */
 
-function readAnalog(gamepad: Gamepad, control: GamepadAnalogControl, settings: GamepadSettings): AnalogEvent["value"] {
+function readAnalog(gamepad: Gamepad, control: GamepadAnalogControl,
+	settings: GamepadSettings): AnalogInputEvent["value"] {
 
 	switch(control) {
 
@@ -111,36 +92,6 @@ function readAnalog(gamepad: Gamepad, control: GamepadAnalogControl, settings: G
 			throw new TypeError("Invalid gamepad analog control");
 
 	}
-
-}
-
-/**
- * Compares two samples of the same control by value.
- *
- * @param first - The previously reported value.
- * @param second - The new value.
- * @return Whether both have the same scalar or components.
- */
-
-function sameAnalogValue(first: AnalogEvent["value"], second: AnalogEvent["value"]): boolean {
-
-	return typeof first === "number" || typeof second === "number" ? first === second :
-		first.x === second.x && first.y === second.y;
-
-}
-
-/**
- * Ends one control's contribution with the neutral value for its type.
- *
- * @param manager - The manager that received the previous value.
- * @param input - The namespaced control.
- * @param output - The previous action and value.
- */
-
-function endAnalogOutput(manager: InputManager, input: GamepadAnalogInput, output: AnalogOutput): void {
-
-	const value = typeof output.value === "number" ? 0 : { x: 0, y: 0 };
-	manager.dispatchEvent({ type: "analog", action: output.action, input, value });
 
 }
 
@@ -187,7 +138,7 @@ function isStandardGamepad(gamepad: Gamepad | null | undefined): gamepad is Game
 /**
  * Options for a gamepad input source.
  *
- * @group Core
+ * @group Input Sources
  */
 
 export interface GamepadSourceOptions {
@@ -212,26 +163,22 @@ export interface GamepadSourceOptions {
 /**
  * Reports standard gamepad buttons and continuous stick and trigger input. The manager polls its gamepads together.
  *
- * Set `manager.settings.gamepad.pollingRateHz` to `0` to poll with {@link update} or {@link updateAll}.
+ * Set `manager.settings.gamepad.pollingRateHz` to `0` to poll manually with {@link update} or {@link updateAll}.
  * Polling skips hidden documents. On return, held buttons need a fresh press and displaced analog controls must
  * return to neutral before contributing again. Each transition uses the bindings active when it is processed.
  *
- * @group Core
+ * @group Input Sources
  */
 
 export class GamepadSource extends InputSource implements Disposable {
 
 	/**
-	 * Distinguishes sources that share a binding namespace.
+	 * The controller's binding namespace, used to identify interrupted sequences when its assignment ends.
+	 *
+	 * @internal
 	 */
 
-	private readonly id: symbol;
-
-	/**
-	 * The source namespace with its separator.
-	 */
-
-	private readonly prefix: `${string}:`;
+	readonly namespace: string;
 
 	/**
 	 * Namespaced controls in standard button index order.
@@ -246,28 +193,22 @@ export class GamepadSource extends InputSource implements Disposable {
 	private readonly analogInputs: ReadonlyMap<GamepadAnalogControl, GamepadAnalogInput>;
 
 	/**
-	 * Previous non-neutral contributions, or `null` while their neutral events are being dispatched.
-	 */
-
-	private analogOutputs: Map<GamepadAnalogInput, AnalogOutput> | null;
-
-	/**
 	 * Controls that must report neutral after the page was hidden.
 	 */
 
 	private readonly waitingForNeutral: Set<GamepadAnalogInput>;
 
 	/**
-	 * Changes when a new sample or a lifecycle reset supersedes an in-progress analog update.
+	 * Whether the current synchronous sample can continue delivering input.
 	 */
 
-	private analogRevision: number;
+	private sampling: boolean;
 
 	/**
 	 * The manager receiving this source's input.
 	 */
 
-	private manager: InputManager | null;
+	private manager: InputSourceManager | null;
 
 	/**
 	 * Button indices that were pressed in the last sample.
@@ -329,17 +270,14 @@ export class GamepadSource extends InputSource implements Disposable {
 
 		}
 
-		this.id = Symbol(namespace);
-		this.prefix = `${namespace}:`;
-
-		this.buttons = standardButtons.map<GamepadInput>(button => `${this.prefix}${button}`);
+		this.namespace = namespace;
+		this.buttons = standardButtons.map<GamepadInput>(button => `${namespace}:${button}`);
 		this.analogInputs = new Map<GamepadAnalogControl, GamepadAnalogInput>(
-			Object.values(GamepadAnalogControl).map(x => [x, `${this.prefix}${x}`])
+			Object.values(GamepadAnalogControl).map(x => [x, `${namespace}:${x}`])
 		);
 
-		this.analogOutputs = new Map();
 		this.waitingForNeutral = new Set();
-		this.analogRevision = 0;
+		this.sampling = false;
 		this.manager = null;
 		this.pressed = new Set();
 		this.ignoreHeldOnNextSample = false;
@@ -363,7 +301,7 @@ export class GamepadSource extends InputSource implements Disposable {
 	 * @param manager - The manager receiving input.
 	 */
 
-	override attach(manager: InputManager): void {
+	override attach(manager: InputSourceManager): void {
 
 		if(!this.disposed) {
 
@@ -381,12 +319,12 @@ export class GamepadSource extends InputSource implements Disposable {
 
 	/**
 	 * Stops polling and removes the disconnect listener.
-	 * Sends neutral values for this source's active analog controls.
+	 * Ends this source's digital holds and sends neutral values for its active analog controls.
 	 */
 
 	override detach(): void {
 
-		const manager = this.manager;
+		const { manager } = this;
 
 		// A caller can disable the manager before its visibility listener runs.
 		if(this.view?.document.hidden === true) {
@@ -396,10 +334,14 @@ export class GamepadSource extends InputSource implements Disposable {
 		}
 
 		this.manager = null;
+		this.sampling = false;
 		this.observeDisconnect(null);
 
-		manager?.stopGamepadPollingIfIdle();
-		this.clearAnalogOutputs(manager);
+		if(manager !== null) {
+
+			this.dispatchEvent({ type: "cancel" });
+
+		}
 
 	}
 
@@ -438,14 +380,14 @@ export class GamepadSource extends InputSource implements Disposable {
 	}
 
 	/**
-	 * Clears reported analog values as part of a manager reset.
+	 * Ends any gamepad sample being delivered when the manager resets input.
 	 *
 	 * @internal
 	 */
 
 	override resetInputState(): void {
 
-		this.clearAnalogOutputs(this.manager);
+		this.sampling = false;
 
 	}
 
@@ -516,7 +458,7 @@ export class GamepadSource extends InputSource implements Disposable {
 	 * @param timeStamp - The sample time in milliseconds on the same clock as DOM events.
 	 */
 
-	update(timeStamp = performance.now()): void {
+	update(timeStamp?: number): void {
 
 		if(this.manager === null) {
 
@@ -528,7 +470,8 @@ export class GamepadSource extends InputSource implements Disposable {
 
 		if(view?.document.hidden !== true) {
 
-			this.sample(readGamepads(view?.navigator ?? globalThis.navigator), view, timeStamp);
+			const time = timeStamp ?? (view?.performance ?? globalThis.performance).now();
+			this.sample(readGamepads(view?.navigator ?? globalThis.navigator), view, time);
 
 		}
 
@@ -541,7 +484,7 @@ export class GamepadSource extends InputSource implements Disposable {
 	 * @param timeStamp - The sample time in milliseconds on the same clock as DOM events.
 	 */
 
-	static updateAll(sources: readonly GamepadSource[], timeStamp = performance.now()): void {
+	static updateAll(sources: readonly GamepadSource[], timeStamp?: number): void {
 
 		let first: GamepadSource | null = null;
 
@@ -570,11 +513,12 @@ export class GamepadSource extends InputSource implements Disposable {
 
 		}
 
+		const time = timeStamp ?? (view?.performance ?? globalThis.performance).now();
 		const gamepads = readGamepads(view?.navigator ?? globalThis.navigator);
 
 		for(const source of sources) {
 
-			source.sample(gamepads, view, timeStamp);
+			source.sample(gamepads, view, time);
 
 		}
 
@@ -590,7 +534,7 @@ export class GamepadSource extends InputSource implements Disposable {
 
 	private sample(gamepads: readonly (Gamepad | null)[], view: Window | null, timeStamp: number): void {
 
-		if(this.manager === null) {
+		if(this.manager === null || this.sampling) {
 
 			return;
 
@@ -635,14 +579,23 @@ export class GamepadSource extends InputSource implements Disposable {
 
 		}
 
-		if(gamepad !== null && this.gamepad === gamepad) {
+		if(gamepad !== null && this.gamepad === gamepad && this.manager !== null) {
 
-			const revision = ++this.analogRevision;
-			this.updateButtons(gamepad, timeStamp, ignoreHeldButtons);
+			this.sampling = true;
 
-			if(this.manager !== null && revision === this.analogRevision) {
+			try {
 
-				this.updateAnalog(this.manager, gamepad, revision);
+				this.updateButtons(gamepad, timeStamp, ignoreHeldButtons);
+
+				if(this.sampling) {
+
+					this.updateAnalog(gamepad, this.manager.settings.gamepad);
+
+				}
+
+			} finally {
+
+				this.sampling = false;
 
 			}
 
@@ -695,14 +648,6 @@ export class GamepadSource extends InputSource implements Disposable {
 
 	private updateButtons(gamepad: Gamepad, timeStamp: number, ignoreHeldButtons: boolean): void {
 
-		const manager = this.manager;
-
-		if(manager === null) {
-
-			return;
-
-		}
-
 		if(ignoreHeldButtons) {
 
 			this.pressed.clear();
@@ -714,10 +659,10 @@ export class GamepadSource extends InputSource implements Disposable {
 			if(gamepad.buttons[index]?.pressed !== true) {
 
 				this.pressed.delete(index);
-				manager.releaseInput(this.buttons[index], this.id);
+				this.dispatchEvent({ type: "release", input: this.buttons[index] });
 
 				// Action listeners can synchronously reassign or dispose the source.
-				if(this.gamepad !== gamepad || this.manager !== manager) {
+				if(!this.sampling) {
 
 					return;
 
@@ -739,9 +684,9 @@ export class GamepadSource extends InputSource implements Disposable {
 
 				}
 
-				manager.pressInput(this.buttons[index], timeStamp, this.id);
+				this.dispatchEvent({ type: "press", input: this.buttons[index], timeStamp });
 
-				if(this.gamepad !== gamepad || this.manager !== manager) {
+				if(!this.sampling) {
 
 					return;
 
@@ -754,35 +699,27 @@ export class GamepadSource extends InputSource implements Disposable {
 	}
 
 	/**
-	 * Reports changed values after button transitions have applied any context and requirement changes.
+	 * Reports filtered analog samples after button transitions have applied any context and requirement changes.
 	 *
-	 * @param manager - The manager receiving the sample.
 	 * @param gamepad - The current sample.
-	 * @param revision - The revision identifying this sample.
+	 * @param settings - The configured dead zones.
 	 */
 
-	private updateAnalog(manager: InputManager, gamepad: Gamepad, revision: number): void {
-
-		const outputs = this.analogOutputs;
-
-		if(outputs === null) {
-
-			return;
-
-		}
+	private updateAnalog(gamepad: Gamepad, settings: GamepadSettings): void {
 
 		for(const [control, input] of this.analogInputs) {
 
-			if(revision !== this.analogRevision) {
+			if(!this.sampling) {
 
 				return;
 
 			}
 
-			const value = readAnalog(gamepad, control, manager.settings.gamepad);
-			const neutral = typeof value === "number" ? value === 0 : value.x === 0 && value.y === 0;
+			const value = readAnalog(gamepad, control, settings);
 
 			if(this.waitingForNeutral.has(input)) {
+
+				const neutral = typeof value === "number" ? value === 0 : value.x === 0 && value.y === 0;
 
 				if(neutral) {
 
@@ -794,100 +731,26 @@ export class GamepadSource extends InputSource implements Disposable {
 
 			}
 
-			let action = neutral ? null : manager.matchAnalog(input);
-			const previous = outputs.get(input);
-
-			if(previous?.action === action && sameAnalogValue(previous.value, value)) {
-
-				continue;
-
-			}
-
-			if(previous !== undefined && previous.action !== action) {
-
-				outputs.delete(input);
-				endAnalogOutput(manager, input, previous);
-
-				if(revision !== this.analogRevision) {
-
-					return;
-
-				}
-
-				// A neutral-event listener may change the winning binding before the new value is dispatched.
-				action = neutral ? null : manager.matchAnalog(input);
-
-			}
-
-			if(action !== null) {
-
-				outputs.set(input, { action, value });
-
-				// Keep the cached value independent of the event payload.
-				manager.dispatchEvent({
-					type: "analog",
-					action,
-					input,
-					value: (typeof value === "number") ? value : { ...value }
-				});
-
-			}
+			this.dispatchEvent({ type: "analog", input, value });
 
 		}
 
 	}
 
 	/**
-	 * Clears this source's analog contributions before another sample can publish new values.
-	 *
-	 * @param manager - The manager that received the previous values, if attached.
+	 * Cancels the previous controller's digital and analog contributions.
 	 */
 
-	private clearAnalogOutputs(manager: InputManager | null): void {
-
-		++this.analogRevision;
-		const outputs = this.analogOutputs;
-
-		if(outputs === null || outputs.size === 0) {
-
-			return;
-
-		}
-
-		this.analogOutputs = null;
-
-		try {
-
-			if(manager !== null) {
-
-				for(const [input, output] of outputs) {
-
-					endAnalogOutput(manager, input, output);
-
-				}
-
-			}
-
-		} finally {
-
-			outputs.clear();
-			this.analogOutputs = outputs;
-
-		}
-
-	}
-
-	/**
-	 * Clears analog values and pressed buttons without firing digital release bindings.
-	 *
-	 * @param manager - The manager whose input state held the buttons.
-	 */
-
-	private clearInputs(manager = this.manager): void {
+	private clearInputs(): void {
 
 		this.pressed.clear();
-		this.clearAnalogOutputs(manager);
-		manager?.resetGamepadInputs(this.id, this.prefix, this.buttons);
+		this.sampling = false;
+
+		if(this.manager !== null) {
+
+			this.dispatchEvent({ type: "cancel" });
+
+		}
 
 	}
 
@@ -897,12 +760,11 @@ export class GamepadSource extends InputSource implements Disposable {
 
 	dispose(): void {
 
-		const manager = this.manager;
 		this.disposed = true;
 		this.assignment = null;
 		this.gamepad = null;
+		this.pressed.clear();
 		this.detach();
-		this.clearInputs(manager);
 
 	}
 

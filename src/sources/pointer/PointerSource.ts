@@ -1,18 +1,15 @@
-import type { InputManager } from "../../core/InputManager.js";
+import type { ContextMenuInputEvent } from "../../events/ContextMenuInputEvent.js";
+import type { DigitalInputEvent } from "../../events/DigitalInputEvent.js";
 import { MovementEvent } from "../../events/MovementEvent.js";
-import { RotateEvent } from "../../events/RotateEvent.js";
-import { ScaleEvent } from "../../events/ScaleEvent.js";
+import type { PointerStateEvent } from "../../events/PointerStateEvent.js";
+import type { WheelInputEvent } from "../../events/WheelInputEvent.js";
 import { PointerButton } from "../../inputs/enums/PointerButton.js";
+import type { PointerSettings } from "../../settings/PointerSettings.js";
 import { InputSource } from "../InputSource.js";
+import type { InputSourceManager } from "../InputSourceManager.js";
 import { PointerGestures } from "./PointerGestures.js";
 import { PointerLock } from "./PointerLock.js";
 import { PointerMovement } from "./PointerMovement.js";
-
-/**
- * Identifies mouse button input, which has no contact ID.
- */
-
-const mouseSource = Symbol("mouse");
 
 /**
  * The resources associated with one attached pointer target.
@@ -21,10 +18,10 @@ const mouseSource = Symbol("mouse");
 interface PointerAttachment {
 
 	/**
-	 * The manager receiving pointer input.
+	 * The pointer settings for this attachment.
 	 */
 
-	readonly manager: InputManager;
+	readonly settings: PointerSettings;
 
 	/**
 	 * The element receiving pointer events.
@@ -39,7 +36,7 @@ interface PointerAttachment {
 	readonly touchAction: string;
 
 	/**
-	 * Recognizes clicks and taps against the current manager's bindings.
+	 * Recognizes native clicks and taps.
 	 */
 
 	readonly gestures: PointerGestures;
@@ -49,7 +46,7 @@ interface PointerAttachment {
 /**
  * Listens for mouse, touch, pen and wheel input.
  *
- * @group Core
+ * @group Input Sources
  */
 
 export class PointerSource extends InputSource {
@@ -67,6 +64,12 @@ export class PointerSource extends InputSource {
 	private readonly movement: PointerMovement;
 
 	/**
+	 * The contacts holding each button. The mouse uses `null` because it reports buttons separately from contacts.
+	 */
+
+	private readonly buttonContacts: Map<PointerButton, Set<number | null>>;
+
+	/**
 	 * The pointer lock handler.
 	 */
 
@@ -79,18 +82,6 @@ export class PointerSource extends InputSource {
 	private readonly movementEvent: MovementEvent;
 
 	/**
-	 * The reusable scale event.
-	 */
-
-	private readonly scaleEvent: ScaleEvent;
-
-	/**
-	 * The reusable rotation event.
-	 */
-
-	private readonly rotateEvent: RotateEvent;
-
-	/**
 	 * Constructs a new pointer source.
 	 */
 
@@ -100,6 +91,7 @@ export class PointerSource extends InputSource {
 
 		this.attachment = null;
 		this.movement = new PointerMovement();
+		this.buttonContacts = new Map();
 		this.pointerLock = new PointerLock(this);
 
 		this.movementEvent = {
@@ -112,32 +104,29 @@ export class PointerSource extends InputSource {
 			y: 0
 		};
 
-		this.scaleEvent = { type: "scale", action: "", scale: 1 };
-		this.rotateEvent = { type: "rotate", action: "", rotation: 0 };
-
 	}
 
 	/**
 	 * Subscribes to pointer events for the current target.
 	 *
 	 * @param manager - The manager receiving input.
+	 * @param element - The DOM element assigned to this source.
 	 */
 
-	override attach(manager: InputManager): void {
+	override attach(manager: InputSourceManager, element = manager.domElement): void {
 
-		const element = manager.domElement;
-
-		if(element === null || !manager.isPrimaryDOMSource(this)) {
+		if(element === null) {
 
 			return;
 
 		}
 
+		const { pointer } = manager.settings;
 		this.attachment = {
-			manager,
+			settings: pointer,
 			element,
 			touchAction: element.style.touchAction,
-			gestures: new PointerGestures(manager)
+			gestures: new PointerGestures(pointer)
 		};
 
 		element.style.touchAction = "none";
@@ -165,7 +154,7 @@ export class PointerSource extends InputSource {
 
 	override detach(): void {
 
-		const attachment = this.attachment;
+		const { attachment } = this;
 
 		if(attachment === null) {
 
@@ -191,6 +180,7 @@ export class PointerSource extends InputSource {
 
 		this.attachment = null;
 		this.clearPointerState(attachment);
+		this.dispatchEvent({ type: "cancel" });
 
 	}
 
@@ -207,18 +197,6 @@ export class PointerSource extends InputSource {
 	}
 
 	/**
-	 * The number of contacts eligible for gesture bindings.
-	 *
-	 * @internal
-	 */
-
-	get gesturePointerCount(): number {
-
-		return this.movement.gesturePointerCount;
-
-	}
-
-	/**
 	 * Reports a logical mouse release, including after a failed pointer lock request.
 	 *
 	 * @param button - The mouse button no longer held.
@@ -227,7 +205,58 @@ export class PointerSource extends InputSource {
 
 	releasePointerButton(button: PointerButton): void {
 
-		this.attachment?.manager.releaseInput(button, mouseSource);
+		if(this.trackRelease(button, null)) {
+
+			this.dispatchEvent({ type: "release", input: button });
+
+		}
+
+	}
+
+	/**
+	 * Adds a contact to the group holding a button.
+	 *
+	 * @param button - The button being pressed.
+	 * @param contact - The touch or pen contact ID, or `null` for the mouse.
+	 * @return Whether this is the source's first contact for the button.
+	 */
+
+	private trackPress(button: PointerButton, contact: number | null): boolean {
+
+		const contacts = this.buttonContacts.get(button);
+
+		if(contacts !== undefined) {
+
+			contacts.add(contact);
+			return false;
+
+		}
+
+		this.buttonContacts.set(button, new Set([contact]));
+		return true;
+
+	}
+
+	/**
+	 * Removes a contact from the group holding a button.
+	 *
+	 * @param button - The button being released.
+	 * @param contact - The touch or pen contact ID, or `null` for the mouse.
+	 * @return Whether this was the last contact holding the button.
+	 */
+
+	private trackRelease(button: PointerButton, contact: number | null): boolean {
+
+		const contacts = this.buttonContacts.get(button);
+
+		if(contacts === undefined || !contacts.delete(contact) || contacts.size > 0) {
+
+			return false;
+
+		}
+
+		this.buttonContacts.delete(button);
+		return true;
 
 	}
 
@@ -272,6 +301,7 @@ export class PointerSource extends InputSource {
 		const pointerIds = Array.from(this.movement.ids());
 
 		// Native capture and lock changes can arrive while resetting the source.
+		this.buttonContacts.clear();
 		this.movement.clear();
 		gestures.clear();
 		this.pointerLock.clear(element);
@@ -294,14 +324,14 @@ export class PointerSource extends InputSource {
 	 * @param attachment - The current pointer attachment.
 	 */
 
-	private onPointerLockChange({ manager, gestures }: PointerAttachment): void {
+	private onPointerLockChange({ gestures }: PointerAttachment): void {
 
 		const locked = this.pointerLock.locked;
-		const changed = this.movement.setLocked(locked);
+		this.movement.setLocked(locked);
 
 		if(this.pointerLock.lost) {
 
-			manager.resetInputState();
+			this.dispatchEvent({ type: "reset" });
 			return;
 
 		}
@@ -312,11 +342,12 @@ export class PointerSource extends InputSource {
 
 		}
 
-		if(changed) {
-
-			manager.reconcileActions();
-
-		}
+		this.dispatchEvent({
+			type: "pointerstate",
+			count: this.movement.gesturePointerCount,
+			tap: null,
+			cancelTaps: locked ? 0 : null
+		});
 
 	}
 
@@ -327,8 +358,9 @@ export class PointerSource extends InputSource {
 	 * @param attachment - The current pointer attachment.
 	 */
 
-	private onMouseDown(event: MouseEvent, { manager, gestures }: PointerAttachment): void {
+	private onMouseDown(event: MouseEvent, attachment: PointerAttachment): void {
 
+		const { settings, gestures } = attachment;
 		const button = event.button as PointerButton;
 
 		if(button === PointerButton.MAIN) {
@@ -337,8 +369,21 @@ export class PointerSource extends InputSource {
 
 		}
 
-		this.pointerLock.press(button, manager.settings.pointer.getLockBehavior(button));
-		manager.pressInput(button, event.timeStamp, mouseSource, event);
+		this.pointerLock.press(button, settings.getLockBehavior(button));
+
+		// A pointer lock request can synchronously change the active target.
+		if(this.attachment === attachment && this.trackPress(button, null)) {
+
+			const press: DigitalInputEvent<"press"> = { type: "press", input: button, timeStamp: event.timeStamp };
+			this.dispatchEvent(press);
+
+			if(press.handled === true) {
+
+				event.preventDefault();
+
+			}
+
+		}
 
 	}
 
@@ -367,12 +412,19 @@ export class PointerSource extends InputSource {
 	 * @param attachment - The current pointer attachment.
 	 */
 
-	private onPointerDown(event: PointerEvent, { manager, element, gestures }: PointerAttachment): void {
+	private onPointerDown(event: PointerEvent, attachment: PointerAttachment): void {
 
+		if(this.movement.has(event.pointerId)) {
+
+			return;
+
+		}
+
+		const { settings, element, gestures } = attachment;
 		const { button, isMouse } = this.movement.press(event);
 
 		if(event.isTrusted && !this.pointerLock.locked && (!isMouse ||
-			manager.settings.pointer.getLockBehavior(button) === "none" ||
+			settings.getLockBehavior(button) === "none" ||
 			!this.pointerLock.supported)) {
 
 			element.setPointerCapture?.(event.pointerId);
@@ -380,19 +432,23 @@ export class PointerSource extends InputSource {
 		}
 
 		// Prevent compatibility mouse events for touch and pen. Their click events are filtered separately.
-		if(!isMouse) {
+		if(!isMouse && this.attachment === attachment) {
 
 			event.preventDefault();
 
-			const pointerCount = this.movement.gesturePointerCount;
+			const count = this.movement.gesturePointerCount;
+			const cancelTaps = count > 0 ? gestures.pointerDown(event, count) : null;
+			const pointerState: PointerStateEvent = { type: "pointerstate", count, tap: null, cancelTaps };
 
-			if(pointerCount > 0) {
+			if(this.trackPress(button, event.pointerId)) {
 
-				gestures.pointerDown(event, pointerCount);
+				this.dispatchEvent({ type: "press", input: button, timeStamp: event.timeStamp, pointerState });
+
+			} else {
+
+				this.dispatchEvent(pointerState);
 
 			}
-
-			manager.pressInput(button, event.timeStamp, event.pointerId);
 
 		}
 
@@ -405,18 +461,26 @@ export class PointerSource extends InputSource {
 	 * @param attachment - The current pointer attachment.
 	 */
 
-	private onPointerUp(event: PointerEvent, { manager, gestures }: PointerAttachment): void {
+	private onPointerUp(event: PointerEvent, { gestures }: PointerAttachment): void {
 
 		const press = this.movement.release(event.pointerId);
 
 		if(press !== undefined && !press.isMouse) {
 
-			const revision = manager.inputRevision;
-			manager.releaseInput(press.button, event.pointerId);
+			const pointerState: PointerStateEvent = {
+				type: "pointerstate",
+				count: this.movement.gesturePointerCount,
+				tap: gestures.pointerUp(event),
+				cancelTaps: null
+			};
 
-			if(revision === manager.inputRevision) {
+			if(this.trackRelease(press.button, event.pointerId)) {
 
-				gestures.pointerUp(event);
+				this.dispatchEvent({ type: "release", input: press.button, pointerState });
+
+			} else {
+
+				this.dispatchEvent(pointerState);
 
 			}
 
@@ -431,7 +495,7 @@ export class PointerSource extends InputSource {
 	 * @param attachment - The current pointer attachment.
 	 */
 
-	private onPointerMove(event: PointerEvent, { manager, gestures }: PointerAttachment): void {
+	private onPointerMove(event: PointerEvent, { settings, gestures }: PointerAttachment): void {
 
 		const pointers = this.movement;
 		const locked = this.pointerLock.locked;
@@ -454,41 +518,14 @@ export class PointerSource extends InputSource {
 
 		}
 
-		const scale = gesture?.scale ?? null;
-		const rotation = gesture?.rotation ?? null;
-		const reconciliation = manager.matchRevision;
-		movement.deltaX *= manager.settings.pointer.sensitivityX;
-		movement.deltaY *= manager.settings.pointer.sensitivityY;
-		manager.dispatchEvent(movement);
-
-		// A listener can reset input or change the matching bindings before the gesture events fire.
-		if(gesture === undefined || reconciliation !== manager.matchRevision) {
-
-			return;
-
-		}
-
-		const pinchAction = manager.getHeldAction("pinch");
-
-		if(scale !== null && pinchAction !== undefined) {
-
-			const scaleEvent = this.scaleEvent;
-			scaleEvent.action = pinchAction;
-			scaleEvent.scale = scale;
-			manager.dispatchEvent(scaleEvent);
-
-		}
-
-		const rotateAction = manager.getHeldAction("rotate");
-
-		if(rotation !== null && rotateAction !== undefined && reconciliation === manager.matchRevision) {
-
-			const rotateEvent = this.rotateEvent;
-			rotateEvent.action = rotateAction;
-			rotateEvent.rotation = rotation;
-			manager.dispatchEvent(rotateEvent);
-
-		}
+		movement.deltaX *= settings.sensitivityX;
+		movement.deltaY *= settings.sensitivityY;
+		this.dispatchEvent({
+			type: "pointermove",
+			movement,
+			scale: gesture?.scale ?? null,
+			rotation: gesture?.rotation ?? null
+		});
 
 	}
 
@@ -496,10 +533,9 @@ export class PointerSource extends InputSource {
 	 * Resets input when a tracked pointer is interrupted.
 	 *
 	 * @param event - A pointer cancellation or capture loss.
-	 * @param manager - The manager receiving input.
 	 */
 
-	private onPointerInterrupted(event: PointerEvent, manager: InputManager): void {
+	private onPointerInterrupted(event: PointerEvent): void {
 
 		// Pointer lock can release capture while the input is still active.
 		if(event.type === "lostpointercapture" && this.pointerLock.locked) {
@@ -511,22 +547,24 @@ export class PointerSource extends InputSource {
 		// A browser can cancel each contact in turn after the first one has already reset input.
 		if(this.movement.has(event.pointerId)) {
 
-			manager.resetInputState();
+			this.dispatchEvent({ type: "reset" });
 
 		}
 
 	}
 
 	/**
-	 * Suppresses the native context menu if a binding uses the secondary button.
+	 * Reports a native context menu request to the manager.
 	 *
 	 * @param event - The context menu event.
-	 * @param manager - The manager receiving input.
 	 */
 
-	private onContextMenu(event: MouseEvent, manager: InputManager): void {
+	private onContextMenu(event: MouseEvent): void {
 
-		if(manager.matchesContextMenu()) {
+		const input: ContextMenuInputEvent = { type: "contextmenu" };
+		this.dispatchEvent(input);
+
+		if(input.handled === true) {
 
 			event.preventDefault();
 
@@ -535,44 +573,46 @@ export class PointerSource extends InputSource {
 	}
 
 	/**
-	 * Fires the distinct actions matched by both axes of a wheel event.
+	 * Reports raw wheel deltas and applies the manager's cancellation decision.
 	 *
 	 * @param event - The native wheel event.
-	 * @param manager - The manager receiving input.
 	 */
 
-	private onWheel(event: globalThis.WheelEvent, manager: InputManager): void {
+	private onWheel(event: globalThis.WheelEvent): void {
 
 		// Access the unit first so browsers with compatibility behavior report deltas in that unit.
 		const { deltaMode, deltaX, deltaY } = event;
-		const vertical = deltaY === 0 ? undefined : manager.matchWheel(deltaY < 0 ? "up" : "down");
-		const horizontal = deltaX === 0 ? undefined : manager.matchWheel(deltaX < 0 ? "left" : "right");
+		const input: WheelInputEvent = { type: "wheel", deltaX, deltaY, deltaMode };
+		this.dispatchEvent(input);
 
-		if(vertical === undefined && horizontal === undefined) {
+		if(input.handled === true) {
 
-			return;
-
-		}
-
-		event.preventDefault();
-		const revision = manager.inputRevision;
-
-		if(vertical !== undefined) {
-
-			manager.dispatchEvent({
-				type: "wheel",
-				action: vertical,
-				deltaX: horizontal === vertical ? deltaX : 0,
-				deltaY,
-				deltaMode
-			});
+			event.preventDefault();
 
 		}
 
-		// A wheel listener can edit bindings or reset the manager during dispatch.
-		if(horizontal !== undefined && horizontal !== vertical && revision === manager.inputRevision) {
+	}
 
-			manager.dispatchEvent({ type: "wheel", action: horizontal, deltaX, deltaY: 0, deltaMode });
+	/**
+	 * Reports an eligible native click.
+	 *
+	 * @param event - The native click event.
+	 * @param gestures - The current gesture recognizer.
+	 */
+
+	private onClick(event: MouseEvent, gestures: PointerGestures): void {
+
+		const click = gestures.click(event);
+
+		if(click !== null) {
+
+			this.dispatchEvent(click);
+
+			if(click.handled === true) {
+
+				event.preventDefault();
+
+			}
 
 		}
 
@@ -589,7 +629,7 @@ export class PointerSource extends InputSource {
 
 		const attachment = this.attachment;
 
-		if(attachment === null || !attachment.manager.enabled) {
+		if(attachment === null) {
 
 			return;
 
@@ -619,7 +659,7 @@ export class PointerSource extends InputSource {
 
 			case "pointercancel":
 			case "lostpointercapture":
-				this.onPointerInterrupted(event as PointerEvent, attachment.manager);
+				this.onPointerInterrupted(event as PointerEvent);
 				break;
 
 			case "pointerlockchange":
@@ -627,15 +667,15 @@ export class PointerSource extends InputSource {
 				break;
 
 			case "contextmenu":
-				this.onContextMenu(event as MouseEvent, attachment.manager);
+				this.onContextMenu(event as MouseEvent);
 				break;
 
 			case "click":
-				attachment.gestures.click(event as MouseEvent);
+				this.onClick(event as MouseEvent, attachment.gestures);
 				break;
 
 			case "wheel":
-				this.onWheel(event as globalThis.WheelEvent, attachment.manager);
+				this.onWheel(event as globalThis.WheelEvent);
 				break;
 
 		}

@@ -1,49 +1,13 @@
+import type { PointerGestureInputEvent } from "../../events/PointerGestureInputEvent.js";
 import { PointerButton } from "../../inputs/enums/PointerButton.js";
-import { ClickMatch } from "../../settings/bindings/ClickMatch.js";
-import { ClickTriggerEvent } from "../../settings/bindings/ClickTriggerEvent.js";
-import { InputSettings } from "../../settings/InputSettings.js";
+import type { PointerSettings } from "../../settings/PointerSettings.js";
 import { distance } from "./ClientPosition.js";
-import { GestureChannel } from "./GestureChannel.js";
-import { PendingGesture } from "./PendingGesture.js";
 import { TapGroup } from "./TapGroup.js";
 import { TapGroupType } from "./TapGroupType.js";
 import { TapSeries } from "./TapSeries.js";
 
 /**
- * Provides the settings, input state and action dispatch for pointer gestures.
- */
-
-interface PointerGesturesContext {
-
-	/**
-	 * The settings used to recognize gestures.
-	 */
-
-	readonly settings: InputSettings;
-
-	/**
-	 * Matches a completed gesture against the eligible bindings.
-	 *
-	 * @param event - The kind of gesture.
-	 * @param count - The number of consecutive gestures.
-	 * @param pointers - The number of simultaneous contacts.
-	 * @return The matching trigger, if any.
-	 */
-
-	matchClick(event: ClickTriggerEvent, count: number, pointers: number): ClickMatch | undefined;
-
-	/**
-	 * Emits a one-shot action.
-	 *
-	 * @param action - The triggered action.
-	 */
-
-	trigger(action: string): void;
-
-}
-
-/**
- * Recognizes completed pointer gestures and resolves exclusive multi-click matches.
+ * Recognizes native mouse clicks and groups touch and pen contacts into taps.
  *
  * @internal
  */
@@ -51,10 +15,10 @@ interface PointerGesturesContext {
 export class PointerGestures {
 
 	/**
-	 * The context used to match and emit actions.
+	 * The settings used to qualify tap gestures.
 	 */
 
-	private readonly context: PointerGesturesContext;
+	private readonly settings: PointerSettings;
 
 	/**
 	 * The active tap group, or `null` when no tap is in progress.
@@ -69,52 +33,24 @@ export class PointerGestures {
 	private readonly taps: Map<TapGroupType, TapSeries>;
 
 	/**
-	 * A pending exclusive action for each gesture channel.
-	 */
-
-	private readonly pending: Map<GestureChannel, PendingGesture>;
-
-	/**
 	 * Whether a mouse press has started a fresh click.
 	 */
 
 	private mousePressed: boolean;
 
 	/**
-	 * The most recent native mouse click count.
-	 */
-
-	private lastDetail: number;
-
-	/**
-	 * Clicks from the current native series that occurred before the last reset.
-	 */
-
-	private clickOffset: number;
-
-	/**
-	 * Changes when a listener resets gesture recognition during dispatch.
-	 */
-
-	private revision: number;
-
-	/**
 	 * Constructs a pointer gesture recognizer.
 	 *
-	 * @param context - The settings, input state and action dispatch.
+	 * @param settings - The pointer settings.
 	 */
 
-	constructor(context: PointerGesturesContext) {
+	constructor(settings: PointerSettings) {
 
 		this.group = null;
 		this.taps = new Map();
-		this.pending = new Map();
 		this.mousePressed = false;
-		this.lastDetail = 0;
-		this.clickOffset = 0;
-		this.revision = 0;
 
-		this.context = context;
+		this.settings = settings;
 
 	}
 
@@ -132,35 +68,22 @@ export class PointerGestures {
 	 * Completes a native primary mouse click.
 	 *
 	 * @param event - The native click event.
+	 * @return The native click observation, or `null` if it is ineligible.
 	 */
 
-	click(event: MouseEvent): void {
+	click(event: MouseEvent): PointerGestureInputEvent | null {
 
 		const pointerType = (event as PointerEvent).pointerType;
 
 		if(!this.mousePressed || (event.button as PointerButton) !== PointerButton.MAIN || event.detail < 1 ||
 			(pointerType && pointerType !== "mouse")) {
 
-			return;
+			return null;
 
 		}
 
 		this.mousePressed = false;
-
-		if(this.lastDetail === 0 || event.detail <= this.lastDetail) {
-
-			// A browser can keep its native click series across a manager reset.
-			this.clickOffset = event.detail - 1;
-
-		}
-
-		this.lastDetail = event.detail;
-
-		if(this.complete("click", event.detail - this.clickOffset)) {
-
-			event.preventDefault();
-
-		}
+		return { type: "pointergesture", channel: "click", count: event.detail, pointers: 1 };
 
 	}
 
@@ -169,9 +92,10 @@ export class PointerGestures {
 	 *
 	 * @param event - The pointer press.
 	 * @param pointerCount - The number of eligible pointers, including this press.
+	 * @return Zero to cancel all waiting taps, one to cancel single-contact taps, or `null` to keep them.
 	 */
 
-	pointerDown(event: PointerEvent, pointerCount: number): void {
+	pointerDown(event: PointerEvent, pointerCount: number): number | null {
 
 		const type = event.pointerType;
 		const main = (event.button as PointerButton) === PointerButton.MAIN;
@@ -185,58 +109,41 @@ export class PointerGestures {
 
 			}
 
-			return;
+			return null;
 
 		}
 
 		// Every contact must land before the first release so that they all overlap.
 		if(type === "touch" && group?.type === "touch" && !group.releasing && main) {
 
-			this.cancelSingleTaps();
+			for(const type of ["touch", "pen"] as const) {
+
+				if(this.taps.get(type)?.pointers === 1) {
+
+					this.taps.delete(type);
+
+				}
+
+			}
+
 			group.starts.set(event.pointerId, event);
-
-		} else {
-
-			this.cancelTaps();
+			return 1;
 
 		}
+
+		this.cancelTaps();
+		return 0;
 
 	}
 
 	/**
-	 * Cancels touch and pen tap candidates, series and exclusive timers.
+	 * Clears touch and pen tap candidates and series.
 	 */
 
 	cancelTaps(): void {
 
 		this.group = null;
 		this.taps.clear();
-		this.cancelPending("touch");
-		this.cancelPending("pen");
-
-	}
-
-	/**
-	 * Discards single-contact tap series and timers when contacts overlap.
-	 */
-
-	private cancelSingleTaps(): void {
-
-		for(const type of ["touch", "pen"] as const) {
-
-			if(this.taps.get(type)?.pointers === 1) {
-
-				this.taps.delete(type);
-
-			}
-
-			if(this.pending.get(type)?.pointers === 1) {
-
-				this.cancelPending(type);
-
-			}
-
-		}
 
 	}
 
@@ -250,7 +157,7 @@ export class PointerGestures {
 
 		const group = this.group;
 		const start = group?.starts.get(event.pointerId);
-		const { tapMaxDistance } = this.context.settings.pointer;
+		const { tapMaxDistance } = this.settings;
 
 		if(group !== null && start !== undefined && distance(start, event) > tapMaxDistance) {
 
@@ -264,26 +171,27 @@ export class PointerGestures {
 	 * Records a release and completes the tap when all contacts have lifted.
 	 *
 	 * @param event - The pointer release.
+	 * @return The completed tap, or `null` while the group is incomplete or invalid.
 	 */
 
-	pointerUp(event: PointerEvent): void {
+	pointerUp(event: PointerEvent): PointerGestureInputEvent | null {
 
 		const group = this.group;
 		const start = group?.starts.get(event.pointerId);
 
 		if(group === null || start === undefined) {
 
-			return;
+			return null;
 
 		}
 
-		const { pointer } = this.context.settings;
+		const pointer = this.settings;
 
 		if((event.timeStamp - group.timeStamp > pointer.tapMaxDuration) ||
 			(distance(start, event) > pointer.tapMaxDistance)) {
 
 			this.discardTap(group.type);
-			return;
+			return null;
 
 		}
 
@@ -291,7 +199,7 @@ export class PointerGestures {
 
 		if(tap === undefined) {
 
-			return;
+			return null;
 
 		}
 
@@ -307,7 +215,7 @@ export class PointerGestures {
 		}
 
 		this.taps.set(group.type, tap);
-		this.complete(group.type, tap.count, tap.pointers);
+		return { type: "pointergesture", channel: group.type, count: tap.count, pointers: tap.pointers };
 
 	}
 
@@ -325,125 +233,13 @@ export class PointerGestures {
 	}
 
 	/**
-	 * Clears and returns an exclusive action waiting in a gesture channel.
-	 *
-	 * @param channel - The gesture series.
-	 * @return The canceled action and timer, if any.
-	 */
-
-	private cancelPending(channel: GestureChannel): PendingGesture | undefined {
-
-		const pending = this.pending.get(channel);
-
-		if(pending !== undefined) {
-
-			clearTimeout(pending.timer);
-			this.pending.delete(channel);
-
-		}
-
-		return pending;
-
-	}
-
-	/**
-	 * Starts an exclusive wait for a higher count in the same gesture series.
-	 *
-	 * @param channel - The gesture series.
-	 * @param action - The action to fire if the wait expires.
-	 * @param pointers - The number of simultaneous contacts in the gesture.
-	 */
-
-	private defer(channel: GestureChannel, action: string, pointers: number): void {
-
-		const timer = setTimeout(() => {
-
-			this.pending.delete(channel);
-
-			if(channel === "click") {
-
-				// The exclusive wait can end before the browser's native click series.
-				this.lastDetail = 0;
-
-			}
-
-			this.context.trigger(action);
-
-		}, this.context.settings.pointer.multiClickInterval);
-
-		this.pending.set(channel, { action, pointers, timer });
-
-	}
-
-	/**
-	 * Resolves a completed gesture and any lower-count action waiting on it.
-	 *
-	 * @param channel - The gesture series.
-	 * @param count - The number of consecutive gestures.
-	 * @param pointers - The number of simultaneous contacts in the gesture.
-	 * @return Whether the gesture matched a binding.
-	 */
-
-	private complete(channel: GestureChannel, count: number, pointers = 1): boolean {
-
-		const pending = this.cancelPending(channel);
-
-		if(pending !== undefined && count === 1) {
-
-			// A new series means the browser or tap recognizer ended the old one.
-			const revision = this.revision;
-			this.context.trigger(pending.action);
-
-			if(revision !== this.revision) {
-
-				return false;
-
-			}
-
-		}
-
-		const type = channel === "click" ? "click" : "tap";
-		const match = this.context.matchClick(type, count, pointers);
-
-		if(match === undefined) {
-
-			// An unbound intermediate count can still lead to a higher-count match.
-			if(count > 1 && pending !== undefined) {
-
-				this.defer(channel, pending.action, pointers);
-
-			}
-
-			return false;
-
-		}
-
-		if(match.defer) {
-
-			this.defer(channel, match.action, pointers);
-
-		} else {
-
-			this.context.trigger(match.action);
-
-		}
-
-		return true;
-
-	}
-
-	/**
-	 * Clears unfinished gestures and cancels pending exclusive actions.
+	 * Clears all click and tap recognition state.
 	 */
 
 	clear(): void {
 
-		++this.revision;
-
 		this.mousePressed = false;
-		this.lastDetail = 0;
 		this.cancelTaps();
-		this.cancelPending("click");
 
 	}
 

@@ -1,4 +1,4 @@
-import { ActionEvent } from "./ActionEvent.js";
+import type { ActionEvent } from "./ActionEvent.js";
 
 /**
  * A scale update for the matching pinch binding.
@@ -6,7 +6,7 @@ import { ActionEvent } from "./ActionEvent.js";
  * @group Events
  */
 
-export interface ScaleEvent extends ActionEvent<"scale"> {
+export interface ScaleActionEvent extends ActionEvent<"scale"> {
 
 	/**
 	 * The ratio of current to previous mean distance between pairs of eligible pointers.

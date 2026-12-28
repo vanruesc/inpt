@@ -100,12 +100,14 @@ describe("InputSettings", () => {
 
 		send(manager, "keydown", { code: "KeyA" });
 		loaded.bindings.applyDefault();
+		send(manager, "keyup", { code: "KeyA" });
+		send(manager, "keydown", { code: "KeyA" });
 
-		assert.deepEqual(events, ["current-first", "default-first"]);
+		assert.deepEqual(events, ["reset", "current-first", "reset", "default-first"]);
 
 	});
 
-	it("publishes one complete settings change and rematches held controls for each bulk edit", () => {
+	it("publishes one complete settings change and resets held controls for each bulk edit", () => {
 
 		const input = { kind: "hold", input: "KeyA" } as const;
 		const source = new InputSettings();
@@ -146,7 +148,10 @@ describe("InputSettings", () => {
 			}
 
 			assert.deepEqual(snapshots, [[2, 120, "new"]]);
-			assert.deepEqual(events, ["activate:old", "deactivate:old", "activate:new"]);
+			assert.deepEqual(events, ["activate:old", "deactivate:old", "reset"]);
+			send(manager, "keyup", { code: "KeyA" });
+			send(manager, "keydown", { code: "KeyA" });
+			assert.equal(events.at(-1), "activate:new");
 
 		}
 

@@ -1,7 +1,7 @@
 /**
  * An enumeration of pointer buttons.
  *
- * @group Core
+ * @group Inputs
  */
 
 export enum PointerButton {

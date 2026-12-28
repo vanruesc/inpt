@@ -4,7 +4,7 @@ import { KeyCode } from "./KeyCode.js";
  * Generic modifier keys. A modifier stays held while either physical key is down.
  * Use a physical key code such as `ControlLeft` to match one side.
  *
- * @group Core
+ * @group Inputs
  */
 
 export type Modifier = "Alt" | "Ctrl" | "Meta" | "Shift";

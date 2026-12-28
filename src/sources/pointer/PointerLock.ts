@@ -57,10 +57,10 @@ export class PointerLock {
 	private _movementAllowed: boolean;
 
 	/**
-	 * Whether a pointer lock request is pending.
+	 * The pending browser request. An abandoned request can still grant a lock and must be released.
 	 */
 
-	private requestPending: boolean;
+	private pendingRequest: { abandoned: boolean } | null;
 
 	/**
 	 * Whether this instance is using the current pointer lock.
@@ -80,7 +80,7 @@ export class PointerLock {
 		this.mouseButtons = new Set();
 		this.lockButtons = new Map();
 		this._movementAllowed = true;
-		this.requestPending = false;
+		this.pendingRequest = null;
 		this.ownsLock = false;
 
 	}
@@ -140,7 +140,10 @@ export class PointerLock {
 
 		const element = this.context.domElement;
 
-		if(behavior === "none" || element?.requestPointerLock === undefined) {
+		// Use ordinary button behavior until a request invalidated by a reset has settled.
+		const interrupted = this.pendingRequest?.abandoned === true;
+
+		if(interrupted || behavior === "none" || element?.requestPointerLock === undefined) {
 
 			this._movementAllowed ||= this.lockButtons.has(button);
 			return;
@@ -209,6 +212,12 @@ export class PointerLock {
 
 	clear(element = this.context.domElement): void {
 
+		if(this.pendingRequest !== null) {
+
+			this.pendingRequest.abandoned = true;
+
+		}
+
 		this.mouseButtons.clear();
 		this.lockButtons.clear();
 		this._movementAllowed = true;
@@ -225,7 +234,7 @@ export class PointerLock {
 
 	private async request(element: HTMLElement): Promise<void> {
 
-		if(this.requestPending) {
+		if(this.pendingRequest !== null) {
 
 			return;
 
@@ -240,7 +249,8 @@ export class PointerLock {
 
 		}
 
-		this.requestPending = true;
+		const request = { abandoned: false };
+		this.pendingRequest = request;
 
 		try {
 
@@ -252,12 +262,12 @@ export class PointerLock {
 
 		}
 
-		this.requestPending = false;
-		const currentElement = this.context.domElement === element;
+		this.pendingRequest = null;
+		const current = !request.abandoned && this.context.domElement === element;
 
 		if(document.pointerLockElement === element) {
 
-			if(currentElement && this.lockButtons.size > 0) {
+			if(current && this.lockButtons.size > 0) {
 
 				this.ownsLock = true;
 
@@ -271,7 +281,7 @@ export class PointerLock {
 
 		}
 
-		if(!currentElement) {
+		if(!current) {
 
 			return;
 

@@ -1,7 +1,9 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { InputManager, PointerButton, PointerSource, WheelDeltaMode } from "inpt";
+import { InputManager, InputSource, KeyboardSource, PointerButton, PointerSource, WheelDeltaMode } from "inpt";
+import type { DigitalInputEvent, InputSourceManager, PhysicalInput } from "inpt";
 import { closeTo } from "../../support/assert.ts";
+
 import {
 	createInputManager,
 	createInputTarget,
@@ -11,6 +13,39 @@ import {
 	send,
 	touchTap
 } from "../../support/inputEvents.ts";
+
+class VirtualSource extends InputSource {
+
+	press(input: PhysicalInput, timeStamp?: number): boolean {
+
+		const event: DigitalInputEvent<"press"> = timeStamp === undefined ?
+			{ type: "press", input } : { type: "press", input, timeStamp };
+		this.dispatchEvent(event);
+		return event.handled === true;
+
+	}
+
+	release(input: PhysicalInput): boolean {
+
+		const event: DigitalInputEvent<"release"> = { type: "release", input };
+		this.dispatchEvent(event);
+		return event.handled === true;
+
+	}
+
+	cancel(): void {
+
+		this.dispatchEvent({ type: "cancel" });
+
+	}
+
+	override detach(): void {
+
+		assert.equal(this.press("KeyZ"), false);
+
+	}
+
+}
 
 describe("InputManager", () => {
 
@@ -31,23 +66,6 @@ describe("InputManager", () => {
 		assert.equal(send(manager, "wheel", { deltaX: -2.5, deltaY: 3, deltaMode }).defaultPrevented, true);
 		assert.deepEqual(events, ["wheel:pan"]);
 		assert.deepEqual(deltas, [[-2.5, 3, deltaMode]]);
-
-	});
-
-	it("discards a pending horizontal wheel action if the vertical action changes bindings", () => {
-
-		const manager = createInputManager();
-		manager.settings.bindings.set([
-			{ action: "zoom", kind: "wheel", rotation: "up" },
-			{ action: "pan", kind: "wheel", rotation: "right" }
-		]);
-
-		const events = record(manager);
-		manager.addEventListener("wheel", () => manager.settings.bindings.clear());
-
-		const wheel = send(manager, "wheel", { deltaX: 10, deltaY: -10, deltaMode: WheelDeltaMode.PIXEL });
-		assert.equal(wheel.defaultPrevented, true);
-		assert.deepEqual(events, ["wheel:zoom"]);
 
 	});
 
@@ -84,52 +102,242 @@ describe("InputManager", () => {
 
 	});
 
-	it("matches gamepad buttons with keyboard modifiers and shares holds across sources", () => {
+	it("matches a custom control with held requirements and active contexts", () => {
 
-		const manager = createInputManager();
-		const button = "gamepad:South";
-		const first = Symbol();
-		const second = Symbol();
+		const touch = new VirtualSource();
+		const manager = createInputManager({ sources: [new KeyboardSource(), touch] });
+		const input: PhysicalInput = "touch:South";
+		const bindings = manager.settings.bindings;
 
-		manager.settings.bindings.set([
-			{ action: "jump", kind: "hold", input: button },
-			{ action: "down", kind: "press", input: button, requires: ["Ctrl"] },
-			{ action: "up", kind: "release", input: button, requires: ["Ctrl"] }
-		]);
+		bindings.bind({ action: "jump", kind: "press", input, requires: ["Ctrl"] });
+		bindings.defineContext("menu", [
+			{ action: "select", kind: "hold", input, requires: ["Ctrl"] },
+			{ action: "confirm", kind: "release", input, requires: ["Ctrl"] }
+		], { mode: "modal" });
 
 		manager.settings.fromJSON(JSON.stringify(manager.settings));
-
 		const events = record(manager);
-		send(manager, "keydown", { code: "ControlLeft" });
-		manager.pressInput(button, 0, first);
-		manager.pressInput(button, 1, second);
-		manager.resetGamepadInputs(first, "gamepad:", [button]);
-		assert.deepEqual(events, ["activate:jump", "trigger:down"]);
 
-		manager.releaseInput(button, second);
-		assert.deepEqual(events, ["activate:jump", "trigger:down", "deactivate:jump", "trigger:up"]);
+		assert.equal(touch.press(input), false);
+		assert.equal(touch.release(input), false);
+		send(manager, "keydown", { code: "ControlLeft" });
+		assert.equal(touch.press(input), true);
+		touch.release(input);
+		manager.pushContext("menu");
+		assert.equal(touch.press(input), true);
+		assert.equal(touch.release(input), true);
+		assert.deepEqual(events, ["trigger:jump", "activate:select", "deactivate:select", "trigger:confirm"]);
 
 	});
 
-	it("clears gamepad sequence progress on disconnection", () => {
+	it("cancels its own contributions without firing release actions or ending shared holds", () => {
 
-		const manager = createInputManager();
-		const button = "gamepad:South";
-		const source = Symbol();
-		manager.settings.bindings.bind({ action: "combo", kind: "sequence", inputs: [button, "KeyA"] });
+		const first = new VirtualSource();
+		const second = new VirtualSource();
+		const manager = new InputManager({ sources: [first, second] });
+		const input = "touch:South";
+
+		manager.settings.bindings.set([
+			{ action: "jump", kind: "hold", input },
+			{ action: "up", kind: "release", input },
+			{ action: "up", kind: "release", input: "touch:East" },
+			{ action: "run", kind: "hold", input: "touch:East" }
+		]);
 
 		const events = record(manager);
-		manager.pressInput(button, 0, source);
-		manager.releaseInput(button, source);
-		manager.resetGamepadInputs(source, "gamepad:", [button]);
-		send(manager, "keydown", { code: "KeyA", timeStamp: 1 });
-		send(manager, "keyup", { code: "KeyA" });
+
+		assert.equal(first.press(input), true);
+		assert.equal(second.press(input), false);
+		first.press("touch:East");
+		first.cancel();
+		assert.equal(first.release(input), false);
+		assert.deepEqual(events, ["activate:jump", "activate:run", "deactivate:run"]);
+
+		assert.equal(second.release(input), true);
+		assert.deepEqual(events.splice(3), ["deactivate:jump", "trigger:up"]);
+		assert.equal(first.press(input), true);
+		assert.equal(first.release(input), true);
+
+	});
+
+	it("keeps a physical and virtual key held until the last release in either order", () => {
+
+		const source = new VirtualSource();
+		const manager = createInputManager({ sources: [new KeyboardSource(), source] });
+		manager.settings.bindings.set([
+			{ action: "move", kind: "hold", input: "KeyW" },
+			{ action: "down", kind: "press", input: "KeyW" },
+			{ action: "up", kind: "release", input: "KeyW" }
+		]);
+
+		const events = record(manager);
+
+		send(manager, "keydown", { code: "KeyW" });
+		source.press("KeyW");
+		assert.equal(source.release("KeyW"), false);
+		assert.deepEqual(events, ["activate:move", "trigger:down"]);
+		assert.equal(send(manager, "keyup", { code: "KeyW" }).defaultPrevented, true);
+		assert.deepEqual(events.splice(0), ["activate:move", "trigger:down", "deactivate:move", "trigger:up"]);
+
+		source.press("KeyW");
+		send(manager, "keydown", { code: "KeyW" });
+		assert.equal(send(manager, "keyup", { code: "KeyW" }).defaultPrevented, false);
+		assert.deepEqual(events, ["activate:move", "trigger:down"]);
+		assert.equal(source.release("KeyW"), true);
+		assert.deepEqual(events, ["activate:move", "trigger:down", "deactivate:move", "trigger:up"]);
+
+	});
+
+	it("derives generic modifiers from both sides and shared ownership of one side", () => {
+
+		const source = new VirtualSource();
+		const manager = createInputManager({ sources: [new KeyboardSource(), source] });
+		manager.settings.bindings.set([
+			{ action: "shift", kind: "hold", input: "Shift" },
+			{ action: "up", kind: "release", input: "Shift" }
+		]);
+
+		const events = record(manager);
+
+		send(manager, "keydown", { code: "ShiftLeft" });
+		source.press("ShiftLeft");
+		source.press("ShiftRight");
+		send(manager, "keyup", { code: "ShiftLeft" });
+		source.release("ShiftRight");
+		assert.deepEqual(events, ["activate:shift"]);
+		source.release("ShiftLeft");
+		assert.deepEqual(events, ["activate:shift", "deactivate:shift", "trigger:up"]);
+
+	});
+
+	it("discards released sequence steps from a cancelled source", () => {
+
+		const source = new VirtualSource();
+		const other = new VirtualSource();
+		const manager = new InputManager({ sources: [source, other] });
+		const input = "touch:South";
+		manager.settings.bindings.bind({ action: "combo", kind: "sequence", inputs: [input, "KeyA", "KeyB"] });
+
+		const events = record(manager);
+		source.press(input, 0);
+		source.release(input);
+		other.press("KeyA", 1);
+		other.release("KeyA");
+		source.cancel();
+		other.press("KeyB", 2);
+		other.release("KeyB");
 		assert.deepEqual(events, []);
 
-		manager.pressInput(button, 2, source);
-		manager.releaseInput(button, source);
-		send(manager, "keydown", { code: "KeyA", timeStamp: 3 });
+		other.press(input, 3);
+		other.release(input);
+		source.cancel();
+		other.press("KeyA", 4);
+		other.release("KeyA");
+		other.press("KeyB", 5);
 		assert.deepEqual(events, ["trigger:combo"]);
+
+	});
+
+	it("clears input from all sources when an attached source requests a reset", () => {
+
+		const first = new VirtualSource();
+		const second = new VirtualSource();
+		const manager = new InputManager({ sources: [first, second] });
+		manager.settings.bindings.set([
+			{ action: "jump", kind: "hold", input: "touch:South" },
+			{ action: "run", kind: "hold", input: "touch:East" },
+			{ action: "stop", kind: "release", input: "touch:East" }
+		]);
+
+		const events = record(manager);
+
+		first.press("touch:South");
+		second.press("touch:East");
+		first.dispatchEvent({ type: "reset" });
+
+		assert.equal(second.release("touch:East"), false);
+		assert.deepEqual(events, ["activate:jump", "activate:run", "deactivate:jump", "deactivate:run", "reset"]);
+
+	});
+
+	it("ignores events while detached and listens again after reattaching", () => {
+
+		const source = new VirtualSource();
+		const manager = new InputManager({ sources: [source] });
+		const input = "touch:South";
+		manager.settings.bindings.set([
+			{ action: "jump", kind: "hold", input },
+			{ action: "up", kind: "release", input },
+			{ action: "late", kind: "press", input: "KeyZ" },
+			{ action: "combo", kind: "sequence", inputs: ["touch:East", "KeyA"] }
+		]);
+
+		const events = record(manager);
+
+		source.press(input);
+		manager.enabled = false;
+		assert.deepEqual(events.splice(0), ["activate:jump", "deactivate:jump", "reset"]);
+		assert.equal(source.hasEventListener("press", manager), false);
+		assert.equal(source.hasEventListener("reset", manager), false);
+		assert.equal(source.press(input), false);
+		manager.enabled = true;
+		assert.equal(source.hasEventListener("press", manager), true);
+		assert.equal(source.press(input), true);
+		assert.deepEqual(events, ["activate:jump"]);
+
+		source.press("touch:East");
+		source.release("touch:East");
+		manager.domElement = createInputTarget().element;
+		source.press("KeyA");
+		assert.deepEqual(events, ["activate:jump", "deactivate:jump", "reset"]);
+		assert.equal(source.press(input), true);
+
+	});
+
+	it("accepts reports during a source's attach hook", () => {
+
+		const input = "touch:South";
+		let attachedManager: InputSourceManager | null = null;
+
+		class ReportingSource extends VirtualSource {
+
+			override attach(manager: InputSourceManager): void {
+
+				attachedManager = manager;
+				this.dispatchEvent({ type: "press", input });
+
+			}
+
+		}
+
+		const source = new ReportingSource();
+		const manager = new InputManager({ sources: [source] });
+		assert.equal(attachedManager, manager);
+		manager.settings.bindings.bind({ action: "jump", kind: "hold", input });
+		manager.enabled = false;
+		const events = record(manager);
+
+		manager.enabled = true;
+		source.release(input);
+		assert.deepEqual(events, ["activate:jump", "deactivate:jump"]);
+
+	});
+
+	it("uses the target window's event clock for default input timestamps", ({ mock }) => {
+
+		const { document, element } = createInputTarget();
+		const source = new VirtualSource();
+		const manager = new InputManager({ domElement: element, sources: [new KeyboardSource(), source] });
+		const now = mock.fn(() => 1010);
+		Object.assign(document.defaultView, { performance: { now } });
+		manager.settings.bindings.bind({ action: "combo", kind: "sequence", inputs: ["KeyA", "touch:South"], maxGap: 20 });
+		const events = record(manager);
+
+		send(manager, "keydown", { code: "KeyA", timeStamp: 1000 });
+		send(manager, "keyup", { code: "KeyA" });
+		source.press("touch:South");
+		assert.deepEqual(events, ["trigger:combo"]);
+		assert.equal(now.mock.callCount(), 1);
 
 	});
 
@@ -222,6 +430,7 @@ describe("InputManager", () => {
 			{ action: "plain", kind: "release", input: "KeyS" },
 			{ action: "save", kind: "release", input: "KeyS", requires: ["Ctrl"] }
 		]);
+
 		const events = record(manager);
 
 		assert.equal(send(manager, "keyup", { code: "KeyS" }).defaultPrevented, false);
@@ -285,7 +494,37 @@ describe("InputManager", () => {
 
 	});
 
-	it("rematches a held control after a bulk edit", () => {
+	it("rematches a gesture when a virtual source already holds the contacts' button", () => {
+
+		const source = new VirtualSource();
+		const pointer = new PointerSource();
+		const manager = createInputManager({ sources: [pointer, source] });
+		const input = PointerButton.MAIN;
+		manager.settings.bindings.set([
+			{ action: "hold", kind: "hold", input },
+			{ action: "zoom", kind: "pinch" }
+		]);
+
+		const events = record(manager);
+		const transitions: string[] = [];
+		pointer.addEventListener("press", ({ type }) => transitions.push(type));
+		pointer.addEventListener("release", ({ type }) => transitions.push(type));
+		const first = point(1, 0, 0);
+		const second = point(2, 20, 0);
+
+		source.press(input);
+		send(manager, "pointerdown", first);
+		send(manager, "pointerdown", second);
+		send(manager, "pointerup", first);
+		send(manager, "pointerup", second);
+		assert.deepEqual(events, ["activate:hold", "activate:zoom", "deactivate:zoom"]);
+		assert.deepEqual(transitions, ["press", "release"]);
+		source.release(input);
+		assert.equal(events.at(-1), "deactivate:hold");
+
+	});
+
+	it("clears a held control after a bulk edit and waits for a new press", () => {
 
 		const manager = createInputManager();
 		manager.settings.bindings.bind({ action: "old", kind: "hold", input: "KeyA" });
@@ -298,36 +537,41 @@ describe("InputManager", () => {
 			{ action: "other", kind: "hold", input: "KeyB" }
 		]);
 
-		assert.deepEqual(events, ["activate:old", "deactivate:old", "activate:new"]);
+		assert.deepEqual(events, ["activate:old", "deactivate:old", "reset"]);
 		send(manager, "keyup", { code: "KeyA" });
+		send(manager, "keydown", { code: "KeyA" });
 
-		assert.equal(events.at(-1), "deactivate:new");
+		assert.deepEqual(events, ["activate:old", "deactivate:old", "reset", "activate:new"]);
 
 	});
 
-	it("stops a held-action switch if a listener edits bindings during dispatch", () => {
+	it("matches held actions again after a deactivation listener changes context", () => {
 
 		const manager = createInputManager();
+
 		manager.settings.bindings.set([
 			{ action: "plain", kind: "hold", input: "KeyA" },
 			{ action: "modified", kind: "hold", input: "KeyA", requires: ["Ctrl"] }
 		]);
 
+		manager.settings.bindings.defineContext("modal", [
+			{ action: "modal-hold", kind: "hold", input: "KeyA" }
+		], { mode: "modal" });
+
 		const events = record(manager);
 
-		manager.addEventListener("deactivate", () => manager.settings.bindings.clear());
+		manager.addEventListener("deactivate", () => manager.pushContext("modal"));
 		send(manager, "keydown", { code: "KeyA" });
 		send(manager, "keydown", { code: "ControlLeft" });
 
-		assert.deepEqual(events, ["activate:plain", "deactivate:plain"]);
+		assert.deepEqual(events, ["activate:plain", "deactivate:plain", "activate:modal-hold"]);
 
 	});
 
 	it("requires released sequence steps and clears progress after a gap, unrelated press, or blur", () => {
 
 		const manager = createInputManager();
-		manager.settings.bindings
-			.bind({ action: "sequence", kind: "sequence", inputs: ["KeyG", "KeyX"], maxGap: 100 });
+		manager.settings.bindings.bind({ action: "sequence", kind: "sequence", inputs: ["KeyG", "KeyX"], maxGap: 100 });
 
 		const events = record(manager);
 
@@ -794,23 +1038,28 @@ describe("InputManager", () => {
 
 	});
 
-	it("drops remaining gesture events when a listener clears their bindings", () => {
+	it("matches each pointer gesture in the context active when it is emitted", () => {
 
 		for(const type of ["move", "scale"] as const) {
 
 			const manager = createInputManager();
 			manager.settings.bindings.bind({ action: "zoom", kind: "pinch" }).bind({ action: "rotate", kind: "rotate" });
+			manager.settings.bindings.defineContext("modal", [
+				{ action: "modal-zoom", kind: "pinch" },
+				{ action: "modal-rotate", kind: "rotate" }
+			], { mode: "modal" });
+
 			const updates: string[] = [];
-			manager.addEventListener("scale", event => updates.push(event.type));
-			manager.addEventListener("rotate", event => updates.push(event.type));
-			manager.addEventListener(type, () => manager.settings.bindings.clear());
+			manager.addEventListener("scale", ({ action }) => updates.push(action));
+			manager.addEventListener("rotate", ({ action }) => updates.push(action));
+			manager.addEventListener(type, () => manager.pushContext("modal"));
 
 			send(manager, "pointerdown", point(1, 0, 0));
 			send(manager, "pointerdown", point(2, 20, 0));
 			send(manager, "pointerdown", point(3, 0, 20));
 			send(manager, "pointermove", point(3, 10, 30));
 
-			assert.deepEqual(updates, type === "move" ? [] : ["scale"]);
+			assert.deepEqual(updates, [type === "move" ? "modal-zoom" : "zoom", "modal-rotate"]);
 
 		}
 
@@ -892,6 +1141,30 @@ describe("InputManager", () => {
 		await request.promise;
 
 		assert.equal(document.pointerLockElement, null);
+
+	});
+
+	it("exits a late lock after reattaching to the same target", async() => {
+
+		const request = Promise.withResolvers<void>();
+		const { document, element } = createPointerLockTarget(() => request.promise);
+		const manager = new InputManager({ domElement: element });
+		const button = PointerButton.MAIN;
+		manager.settings.pointer.setLockBehavior(button, "lock");
+		manager.settings.bindings.bind({ action: "look", kind: "hold", input: button });
+
+		send(manager, "mousedown", { button });
+		manager.enabled = false;
+		manager.enabled = true;
+		const events = record(manager);
+		send(manager, "mousedown", { button });
+		document.pointerLockElement = element;
+		request.resolve();
+		await request.promise;
+		assert.equal(document.pointerLockElement, null);
+		assert.deepEqual(events, ["activate:look"]);
+		send(manager, "mouseup", { button });
+		assert.deepEqual(events, ["activate:look", "deactivate:look"]);
 
 	});
 

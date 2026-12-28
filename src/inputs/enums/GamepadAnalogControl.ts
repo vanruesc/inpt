@@ -1,7 +1,7 @@
 /**
  * Continuous controls in the Gamepad API's standard mapping.
  *
- * @group Core
+ * @group Inputs
  */
 
 export enum GamepadAnalogControl {

@@ -2,7 +2,7 @@
  * An enumeration of input keys.
  *
  * @see https://developer.mozilla.org/en-US/docs/Web/API/KeyboardEvent/code
- * @group Core
+ * @group Inputs
  */
 
 export type KeyCode = (

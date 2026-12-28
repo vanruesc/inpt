@@ -1,6 +1,5 @@
 export * from "./ClientPosition.js";
 export * from "./GestureChannel.js";
-export * from "./PendingGesture.js";
 export * from "./PointerGestures.js";
 export * from "./PointerLock.js";
 export * from "./PointerMovement.js";

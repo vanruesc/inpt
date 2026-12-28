@@ -1,21 +1,16 @@
-import type { InputManager } from "../core/InputManager.js";
+import type { DigitalInputEvent } from "../events/DigitalInputEvent.js";
 import { KeyCode } from "../inputs/enums/KeyCode.js";
 import { InputSource } from "./InputSource.js";
+import type { InputSourceManager } from "./InputSourceManager.js";
 
 /**
  * Listens for key presses and releases on the manager's DOM element and its focused descendants.
  * Make the element focusable, for example with `tabindex="0"`. Leaving the element's focus subtree resets input.
  *
- * @group Core
+ * @group Input Sources
  */
 
 export class KeyboardSource extends InputSource {
-
-	/**
-	 * The manager receiving key transitions.
-	 */
-
-	private manager: InputManager | null;
 
 	/**
 	 * The element receiving keyboard and focus events.
@@ -31,7 +26,6 @@ export class KeyboardSource extends InputSource {
 
 		super();
 
-		this.manager = null;
 		this.element = null;
 
 	}
@@ -40,19 +34,17 @@ export class KeyboardSource extends InputSource {
 	 * Subscribes to keyboard and focus events for the current target.
 	 *
 	 * @param manager - The manager receiving input.
+	 * @param target - The DOM element assigned to this source.
 	 */
 
-	override attach(manager: InputManager): void {
+	override attach(manager: InputSourceManager, target = manager.domElement): void {
 
-		const element = manager.domElement;
+		if(target !== null) {
 
-		if(element !== null && manager.isPrimaryDOMSource(this)) {
-
-			this.manager = manager;
-			this.element = element;
-			element.addEventListener("keydown", this);
-			element.addEventListener("keyup", this);
-			element.addEventListener("focusout", this);
+			this.element = target;
+			target.addEventListener("keydown", this);
+			target.addEventListener("keyup", this);
+			target.addEventListener("focusout", this);
 
 		}
 
@@ -72,7 +64,7 @@ export class KeyboardSource extends InputSource {
 			element.removeEventListener("keyup", this);
 			element.removeEventListener("focusout", this);
 			this.element = null;
-			this.manager = null;
+			this.dispatchEvent({ type: "cancel" });
 
 		}
 
@@ -92,7 +84,7 @@ export class KeyboardSource extends InputSource {
 		// The manager already handles window blur.
 		if(element !== null && element.ownerDocument.hasFocus() && !element.contains(next)) {
 
-			this.manager?.resetInputState();
+			this.dispatchEvent({ type: "reset" });
 
 		}
 
@@ -115,15 +107,23 @@ export class KeyboardSource extends InputSource {
 		}
 
 		const keyEvent = event as KeyboardEvent;
+
+		if(event.type === "keydown" && keyEvent.repeat) {
+
+			return;
+
+		}
+
 		const input = keyEvent.code as KeyCode;
+		const change: DigitalInputEvent = event.type === "keyup" ?
+			{ type: "release", input } :
+			{ type: "press", input, timeStamp: keyEvent.timeStamp };
 
-		if(event.type === "keyup") {
+		this.dispatchEvent(change);
 
-			this.manager?.releaseInput(input, null, keyEvent);
+		if(change.handled === true) {
 
-		} else if(event.type === "keydown" && !keyEvent.repeat) {
-
-			this.manager?.pressInput(input, keyEvent.timeStamp, null, keyEvent);
+			keyEvent.preventDefault();
 
 		}
 

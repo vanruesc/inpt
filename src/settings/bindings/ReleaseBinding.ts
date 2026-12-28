@@ -13,7 +13,7 @@ import type { BindingBase } from "./BindingBase.js";
 export type ReleaseInput = KeyCode | Modifier | GamepadInput;
 
 /**
- * Triggers when a held key, modifier, or gamepad button is released.
+ * Triggers when the last owner releases a held key, modifier, or namespaced button.
  * The action fires after the manager updates held actions for that release.
  *
  * @typeParam TInput - The control that can trigger the binding.

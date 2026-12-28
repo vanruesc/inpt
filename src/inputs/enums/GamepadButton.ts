@@ -1,7 +1,7 @@
 /**
  * Digital buttons in the Gamepad API's standard mapping order.
  *
- * @group Core
+ * @group Inputs
  */
 
 export enum GamepadButton {

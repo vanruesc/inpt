@@ -22,22 +22,16 @@ export class InputState implements ReadonlyInputState {
 	private readonly indices: Map<Input, number>;
 
 	/**
-	 * The pointers or external sources holding each shared control.
+	 * The source attachments holding each control.
 	 */
 
-	private readonly sources: Map<PhysicalInput, Set<number | symbol>>;
+	private readonly owners: Map<PhysicalInput, Set<number>>;
 
 	/**
 	 * The progress of each sequence in the registry.
 	 */
 
 	private readonly sequences: Map<SequenceBinding, SequenceProgress>;
-
-	/**
-	 * The sequences completed by the most recent fresh press.
-	 */
-
-	private readonly completedSequences: Set<SequenceBinding>;
 
 	/**
 	 * The most recent press index.
@@ -58,9 +52,8 @@ export class InputState implements ReadonlyInputState {
 	constructor() {
 
 		this.indices = new Map();
-		this.sources = new Map();
+		this.owners = new Map();
 		this.sequences = new Map();
-		this.completedSequences = new Set();
 		this.pressIndex = 0;
 		this.activePointerCount = 0;
 
@@ -108,7 +101,21 @@ export class InputState implements ReadonlyInputState {
 
 	matchesSequence(sequence: SequenceBinding): boolean {
 
-		return this.completedSequences.has(sequence);
+		return this.sequences.get(sequence)?.step === sequence.inputs.length - 1;
+
+	}
+
+	/**
+	 * Checks whether a source still holds an input after action listeners have run.
+	 *
+	 * @param input - The physical input.
+	 * @param source - The source attachment ID.
+	 * @return Whether that source still owns the hold.
+	 */
+
+	heldBy(input: PhysicalInput, source: number): boolean {
+
+		return this.owners.get(input)?.has(source) === true;
 
 	}
 
@@ -116,46 +123,31 @@ export class InputState implements ReadonlyInputState {
 	 * Records a press and returns whether the input was newly held.
 	 *
 	 * @param input - The physical input.
-	 * @param source - The pointer ID or external source token. Keyboard input omits the source.
+	 * @param source - The source attachment ID.
 	 * @return Whether the input transitioned to held.
 	 */
 
-	press(input: PhysicalInput, source: number | symbol | null = null): boolean {
+	press(input: PhysicalInput, source: number): boolean {
 
-		if(source !== null) {
+		const owners = this.owners.get(input);
 
-			let sources = this.sources.get(input);
+		if(owners !== undefined) {
 
-			if(sources === undefined) {
-
-				sources = new Set();
-				this.sources.set(input, sources);
-
-			}
-
-			sources.add(source);
-
-		}
-
-		if(this.indices.has(input)) {
-
+			owners.add(source);
 			return false;
 
 		}
 
+		this.owners.set(input, new Set([source]));
 		const index = ++this.pressIndex;
 		this.indices.set(input, index);
 
-		if(source === null) {
+		const modifier = getModifierKey(input)?.modifier;
 
-			const modifier = getModifierKey(input)?.modifier;
+		if(modifier !== undefined && !this.indices.has(modifier)) {
 
-			if(modifier !== undefined && !this.indices.has(modifier)) {
-
-				// Give the modifier one index for the entire time either side is held.
-				this.indices.set(modifier, index);
-
-			}
+			// Give the modifier one index for the entire time either side is held.
+			this.indices.set(modifier, index);
 
 		}
 
@@ -167,74 +159,72 @@ export class InputState implements ReadonlyInputState {
 	 * Records a release and returns whether the input is no longer held.
 	 *
 	 * @param input - The physical input.
-	 * @param source - The pointer ID or external source token. Keyboard input omits the source.
+	 * @param source - The source attachment ID.
 	 * @return Whether the input transitioned to released.
 	 */
 
-	release(input: PhysicalInput, source: number | symbol | null = null): boolean {
+	release(input: PhysicalInput, source: number): boolean {
 
-		if(source !== null) {
+		const owners = this.owners.get(input);
 
-			const sources = this.sources.get(input);
+		if(owners === undefined || !owners.delete(source) || owners.size > 0) {
 
-			if(sources === undefined || !sources.delete(source) || sources.size > 0) {
-
-				return false;
-
-			}
-
-			this.sources.delete(input);
+			return false;
 
 		}
 
-		const released = this.indices.delete(input);
+		this.owners.delete(input);
+		this.indices.delete(input);
 
-		if(source === null) {
+		const modifierKey = getModifierKey(input);
 
-			const modifierKey = getModifierKey(input);
+		if(modifierKey !== undefined && !this.indices.has(modifierKey.otherKey)) {
 
-			if(modifierKey !== undefined && !this.indices.has(modifierKey.otherKey)) {
-
-				this.indices.delete(modifierKey.modifier);
-
-			}
+			this.indices.delete(modifierKey.modifier);
 
 		}
 
-		return released;
+		return true;
 
 	}
 
 	/**
-	 * Releases a disconnected source's controls and discards sequences using its namespace.
+	 * Removes a source's holds and discards interrupted sequences.
 	 *
-	 * @param source - The source's runtime identity.
-	 * @param prefix - Its namespace with the separating colon.
-	 * @param buttons - The source's namespaced buttons.
-	 * @return Whether any logical controls were released.
+	 * @param source - The source attachment ID.
+	 * @param controllerPrefix - The controller namespace and separator, or `null` to cancel only by attachment.
+	 * @return Whether any holds or sequence progress were removed.
 	 */
 
-	resetSource(source: symbol, prefix: string, buttons: readonly GamepadInput[]): boolean {
+	cancelSource(source: number, controllerPrefix: string | null): boolean {
 
-		let released = false;
+		let changed = false;
 
-		for(const input of buttons) {
+		for(const [input, owners] of this.owners) {
 
-			released = this.release(input, source) || released;
+			if(owners.has(source)) {
 
-		}
-
-		for(const sequence of this.sequences.keys()) {
-
-			if(sequence.inputs.some(input => typeof input === "string" && input.startsWith(prefix))) {
-
-				this.sequences.delete(sequence);
+				this.release(input, source);
+				changed = true;
 
 			}
 
 		}
 
-		return released;
+		for(const [sequence, progress] of this.sequences) {
+
+			// Controller replacement also interrupts sequences awaiting a step from that controller.
+			if(progress.sources.has(source) || (controllerPrefix !== null &&
+				sequence.inputs.some(input => typeof input === "string" && input.startsWith(controllerPrefix)))) {
+
+				this.sequences.delete(sequence);
+				changed = true;
+
+			}
+
+		}
+
+		return changed;
 
 	}
 
@@ -244,19 +234,14 @@ export class InputState implements ReadonlyInputState {
 	 * @param sequences - The current sequence bindings.
 	 * @param input - The physical input that was pressed.
 	 * @param time - The time of the press, in milliseconds.
+	 * @param source - The source attachment ID.
 	 */
 
-	advanceSequences(sequences: readonly SequenceBinding[], input: PhysicalInput, time: number): void {
-
-		this.completedSequences.clear();
+	advanceSequences(sequences: readonly SequenceBinding[], input: PhysicalInput, time: number, source: number): void {
 
 		for(const sequence of sequences) {
 
-			if(this.advanceSequence(sequence, input, time)) {
-
-				this.completedSequences.add(sequence);
-
-			}
+			this.advanceSequence(sequence, input, time, source);
 
 		}
 
@@ -270,38 +255,40 @@ export class InputState implements ReadonlyInputState {
 	 * @param sequence - The sequence binding.
 	 * @param input - The physical input that was pressed.
 	 * @param time - The time of the press, in milliseconds.
-	 * @return Whether the sequence just completed.
+	 * @param source - The source attachment ID.
 	 */
 
-	private advanceSequence(sequence: SequenceBinding, input: PhysicalInput, time: number): boolean {
+	private advanceSequence(sequence: SequenceBinding, input: PhysicalInput, time: number, source: number): void {
 
 		const { inputs, maxGap = defaultSequenceGap } = sequence;
 		const progress = this.sequences.get(sequence);
-		let step = 0;
 
 		if(progress !== undefined &&
-			time - progress.time <= maxGap &&
+			progress.step < inputs.length - 1 &&
+			time - progress.timeStamp <= maxGap &&
 			this.indices.get(inputs[progress.step]) !== progress.pressIndex &&
 			this.matchesPress(inputs[progress.step + 1], input)) {
 
-			step = progress.step + 1;
+			++progress.step;
 
-		} else if(!this.matchesPress(inputs[0], input)) {
+			progress.pressIndex = this.pressIndex;
+			progress.timeStamp = time;
+			progress.sources.add(source);
+
+		} else if(this.matchesPress(inputs[0], input)) {
+
+			this.sequences.set(sequence, {
+				step: 0,
+				pressIndex: this.pressIndex,
+				timeStamp: time,
+				sources: new Set([source])
+			});
+
+		} else {
 
 			this.sequences.delete(sequence);
-			return false;
 
 		}
-
-		if(step === inputs.length - 1) {
-
-			this.sequences.delete(sequence);
-			return true;
-
-		}
-
-		this.sequences.set(sequence, { step, pressIndex: this.pressIndex, time });
-		return false;
 
 	}
 
@@ -312,7 +299,6 @@ export class InputState implements ReadonlyInputState {
 	clearSequences(): void {
 
 		this.sequences.clear();
-		this.completedSequences.clear();
 
 	}
 
@@ -323,7 +309,7 @@ export class InputState implements ReadonlyInputState {
 	clear(): void {
 
 		this.indices.clear();
-		this.sources.clear();
+		this.owners.clear();
 		this.clearSequences();
 		this.pressIndex = 0;
 		this.activePointerCount = 0;

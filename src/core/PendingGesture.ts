@@ -1,5 +1,5 @@
 /**
- * An exclusive gesture waiting for a possible higher count.
+ * An exclusive action waiting for a possible higher gesture count.
  *
  * @internal
  */

@@ -4,9 +4,9 @@ import { PointerButton } from "./enums/PointerButton.js";
 import { GamepadInput } from "./GamepadInput.js";
 
 /**
- * A key, generic modifier, pointer button, or gamepad button used in a binding.
+ * A key, generic modifier, pointer button, or namespaced button used in a binding.
  *
- * @group Core
+ * @group Inputs
  */
 
 export type Input = KeyCode | Modifier | PointerButton | GamepadInput;

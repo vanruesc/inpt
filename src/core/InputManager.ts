@@ -1,7 +1,15 @@
 import { Event, EventTarget } from "synthetic-event";
-import { WheelRotation } from "../inputs/enums/WheelRotation.js";
+import type { AnalogActionEvent } from "../events/AnalogActionEvent.js";
+import type { AnalogInputEvent } from "../events/AnalogInputEvent.js";
+import type { ContextMenuInputEvent } from "../events/ContextMenuInputEvent.js";
+import type { DigitalInputEvent } from "../events/DigitalInputEvent.js";
+import type { PointerGestureInputEvent } from "../events/PointerGestureInputEvent.js";
+import type { PointerMovementInputEvent } from "../events/PointerMovementInputEvent.js";
+import type { PointerStateEvent } from "../events/PointerStateEvent.js";
+import type { RotateActionEvent } from "../events/RotateActionEvent.js";
+import type { ScaleActionEvent } from "../events/ScaleActionEvent.js";
+import type { WheelInputEvent } from "../events/WheelInputEvent.js";
 import type { GamepadAnalogInput } from "../inputs/GamepadAnalogInput.js";
-import { GamepadInput } from "../inputs/GamepadInput.js";
 import { PhysicalInput } from "../inputs/PhysicalInput.js";
 import { BindingMatcher } from "../settings/bindings/BindingMatcher.js";
 import { BindingPrimary } from "../settings/bindings/BindingPrimary.js";
@@ -11,11 +19,31 @@ import type { RegisteredBinding } from "../settings/bindings/registration/Regist
 import { InputSettings } from "../settings/InputSettings.js";
 import { GamepadSource } from "../sources/GamepadSource.js";
 import { InputSource } from "../sources/InputSource.js";
+import type { InputSourceEventMap } from "../sources/InputSourceEventMap.js";
+import type { InputSourceManager } from "../sources/InputSourceManager.js";
 import { KeyboardSource } from "../sources/KeyboardSource.js";
 import { PointerSource } from "../sources/pointer/PointerSource.js";
 import { Disposable } from "./Disposable.js";
+import { GestureActions } from "./GestureActions.js";
 import { InputManagerEventMap } from "./InputManagerEventMap.js";
 import { InputState } from "./InputState.js";
+
+/**
+ * Events read from each attached source.
+ */
+
+const sourceEvents: readonly (keyof InputSourceEventMap)[] = [
+	"press",
+	"release",
+	"cancel",
+	"reset",
+	"analog",
+	"wheel",
+	"contextmenu",
+	"pointerstate",
+	"pointermove",
+	"pointergesture"
+];
 
 /**
  * Input manager options.
@@ -49,13 +77,13 @@ export interface InputManagerOptions {
 }
 
 /**
- * Matches keyboard, pointer and gamepad controls against bindings and emits action and movement events.
+ * Matches input from attached sources against bindings and emits action and movement events.
  *
  * @see {@link InputManagerEventMap}
  * @group Core
  */
 
-export class InputManager extends EventTarget<InputManagerEventMap> implements Disposable {
+export class InputManager extends EventTarget<InputManagerEventMap> implements Disposable, InputSourceManager {
 
 	/**
 	 * @see {@link domElement}
@@ -100,10 +128,16 @@ export class InputManager extends EventTarget<InputManagerEventMap> implements D
 	private readonly pointerSource: PointerSource | null;
 
 	/**
-	 * Whether sources are attached to the current target.
+	 * The source IDs for the current attachment, or `null` while detached.
 	 */
 
-	private sourcesAttached: boolean;
+	private sourceIds: Map<InputSource, number> | null;
+
+	/**
+	 * The next source attachment ID, retained across input resets.
+	 */
+
+	private nextSourceId: number;
 
 	/**
 	 * The held inputs and sequence progress.
@@ -144,16 +178,28 @@ export class InputManager extends EventTarget<InputManagerEventMap> implements D
 	private matcher: BindingMatcher;
 
 	/**
-	 * Invalidates pending actions when bindings are rebuilt or input is cleared.
+	 * The last non-neutral analog output for each attachment and control.
 	 */
 
-	private revision: number;
+	private readonly analogOutputs: Map<number, Map<GamepadAnalogInput, AnalogActionEvent>>;
 
 	/**
-	 * Changes when a reset or a newer reconciliation invalidates the current matches.
+	 * The click and tap binding resolver.
 	 */
 
-	private reconciliation: number;
+	private readonly gestureActions: GestureActions;
+
+	/**
+	 * The reusable pinch output event.
+	 */
+
+	private readonly scaleEvent: ScaleActionEvent;
+
+	/**
+	 * The reusable rotation output event.
+	 */
+
+	private readonly rotateEvent: RotateActionEvent;
 
 	/**
 	 * The settings.
@@ -183,7 +229,8 @@ export class InputManager extends EventTarget<InputManagerEventMap> implements D
 		this.gamepadSources = this.sources.filter(source => source instanceof GamepadSource);
 		this.keyboardSource = this.sources.find(source => source instanceof KeyboardSource) ?? null;
 		this.pointerSource = this.sources.find(source => source instanceof PointerSource) ?? null;
-		this.sourcesAttached = false;
+		this.sourceIds = null;
+		this.nextSourceId = 1;
 
 		this.settings = settings;
 		this.inputState = new InputState();
@@ -192,8 +239,10 @@ export class InputManager extends EventTarget<InputManagerEventMap> implements D
 		this.matchedActions = new Set();
 		this.activeContexts = [];
 		this.matcher = new BindingMatcher([settings.bindings.registeredBindings]);
-		this.revision = 0;
-		this.reconciliation = 0;
+		this.analogOutputs = new Map();
+		this.gestureActions = new GestureActions(this);
+		this.scaleEvent = { type: "scale", action: "", scale: 1 };
+		this.rotateEvent = { type: "rotate", action: "", rotation: 0 };
 
 		settings.bindings.addEventListener("change", this);
 		this.attachSources();
@@ -223,7 +272,7 @@ export class InputManager extends EventTarget<InputManagerEventMap> implements D
 		this.detachSources();
 		this._domElement = value;
 
-		if(this.enabled && previous !== null) {
+		if(this.enabled) {
 
 			this.resetInputState();
 
@@ -255,7 +304,7 @@ export class InputManager extends EventTarget<InputManagerEventMap> implements D
 
 		if(value) {
 
-			this.onBindingsChange();
+			this.matcher = new BindingMatcher(this.resolveBindingLayers());
 			this.settings.bindings.addEventListener("change", this);
 			this.attachSources();
 
@@ -294,7 +343,7 @@ export class InputManager extends EventTarget<InputManagerEventMap> implements D
 		}
 
 		this.activeContexts.push(id);
-		this.onBindingsChange();
+		this.onContextsChange();
 
 	}
 
@@ -316,7 +365,7 @@ export class InputManager extends EventTarget<InputManagerEventMap> implements D
 		}
 
 		this.activeContexts.splice(index, 1);
-		this.onBindingsChange();
+		this.onContextsChange();
 		return true;
 
 	}
@@ -358,10 +407,10 @@ export class InputManager extends EventTarget<InputManagerEventMap> implements D
 	}
 
 	/**
-	 * Rebuilds the matcher after a binding edit or stack change and rematches the held controls.
+	 * Applies a context stack change and rematches held controls.
 	 */
 
-	private onBindingsChange(): void {
+	private onContextsChange(): void {
 
 		if(!this.enabled) {
 
@@ -371,9 +420,8 @@ export class InputManager extends EventTarget<InputManagerEventMap> implements D
 
 		this.matcher = new BindingMatcher(this.resolveBindingLayers());
 
-		++this.revision;
-
 		this.inputState.clearSequences();
+		this.gestureActions.clear();
 		this.pointerSource?.clearGestures();
 		this.reconcileActions();
 
@@ -392,86 +440,6 @@ export class InputManager extends EventTarget<InputManagerEventMap> implements D
 	}
 
 	/**
-	 * Selects a single listener for each DOM input kind, even when several instances are configured.
-	 *
-	 * @param source - The keyboard or pointer source attaching to the manager.
-	 * @return Whether this instance handles that kind of DOM input.
-	 * @internal
-	 */
-
-	isPrimaryDOMSource(source: KeyboardSource | PointerSource): boolean {
-
-		return source === this.keyboardSource || source === this.pointerSource;
-
-	}
-
-	/**
-	 * The version used to discard pending input work after a binding change or reset.
-	 *
-	 * @internal
-	 */
-
-	get inputRevision(): number {
-
-		return this.revision;
-
-	}
-
-	/**
-	 * The version of the held binding matches, used to discard stale gesture updates.
-	 *
-	 * @internal
-	 */
-
-	get matchRevision(): number {
-
-		return this.reconciliation;
-
-	}
-
-	/**
-	 * Reads the action of the winning held binding for a control or gesture.
-	 *
-	 * @param primary - The control or gesture to look up.
-	 * @return The matching action, if any.
-	 * @internal
-	 */
-
-	getHeldAction(primary: BindingPrimary): string | undefined {
-
-		return this.heldMatches.get(primary)?.definition.action;
-
-	}
-
-	/**
-	 * Matches a wheel direction in the eligible binding layers.
-	 *
-	 * @param rotation - The scroll direction.
-	 * @return The matching action, if any.
-	 * @internal
-	 */
-
-	matchWheel(rotation: WheelRotation): string | undefined {
-
-		return this.matcher.matchWheel(rotation, this.inputState);
-
-	}
-
-	/**
-	 * Matches an analog gamepad control in the eligible binding layers.
-	 *
-	 * @param input - The namespaced control.
-	 * @return The matching action, if any.
-	 * @internal
-	 */
-
-	matchAnalog(input: GamepadAnalogInput): string | null {
-
-		return this.matcher.matchAnalog(input, this.inputState);
-
-	}
-
-	/**
 	 * Matches a completed click or tap in the eligible binding layers.
 	 *
 	 * @param event - The kind of gesture.
@@ -483,50 +451,15 @@ export class InputManager extends EventTarget<InputManagerEventMap> implements D
 
 	matchClick(event: ClickTriggerEvent, count: number, pointers: number): ClickMatch | undefined {
 
-		return this.matcher.matchClick(event, count, this.inputState, pointers);
-
-	}
-
-	/**
-	 * Checks for a secondary button binding that suppresses the native context menu.
-	 *
-	 * @return Whether an eligible binding suppresses the menu.
-	 * @internal
-	 */
-
-	matchesContextMenu(): boolean {
-
-		return this.matcher.matchesContextMenu(this.inputState);
-
-	}
-
-	/**
-	 * Clears a gamepad's held buttons and pending sequences without firing release bindings.
-	 *
-	 * @param source - The gamepad source's runtime identity.
-	 * @param prefix - Its namespace with the separating colon.
-	 * @param buttons - The source's namespaced buttons.
-	 * @internal
-	 */
-
-	resetGamepadInputs(source: symbol, prefix: string, buttons: readonly GamepadInput[]): void {
-
-		if(this.inputState.resetSource(source, prefix, buttons)) {
-
-			++this.revision;
-			this.reconcileActions();
-
-		}
+		return this.enabled ? this.matcher.matchClick(event, count, this.inputState, pointers) : undefined;
 
 	}
 
 	/**
 	 * Stops the shared interval when the last gamepad source detaches.
-	 *
-	 * @internal
 	 */
 
-	stopGamepadPollingIfIdle(): void {
+	private stopGamepadPollingIfIdle(): void {
 
 		if(this.gamepadTimer !== null && !this.gamepadSources.some(source => source.attached)) {
 
@@ -562,7 +495,7 @@ export class InputManager extends EventTarget<InputManagerEventMap> implements D
 		this.stopGamepadPolling();
 		const rate = this.settings.gamepad.pollingRateHz;
 
-		if(!this.sourcesAttached || rate === 0 || !this.gamepadSources.some(source => source.attached)) {
+		if(rate === 0 || this.sourceIds === null || !this.gamepadSources.some(source => source.attached)) {
 
 			return;
 
@@ -608,7 +541,7 @@ export class InputManager extends EventTarget<InputManagerEventMap> implements D
 
 	private attachSources(): void {
 
-		if(!this.enabled || this.sourcesAttached) {
+		if(!this.enabled || this.sourceIds !== null) {
 
 			return;
 
@@ -616,7 +549,8 @@ export class InputManager extends EventTarget<InputManagerEventMap> implements D
 
 		const visibilityDocument = this.visibilityDocument;
 		const hidden = visibilityDocument?.hidden === true;
-		this.sourcesAttached = true;
+		const sourceIds = new Map<InputSource, number>();
+		this.sourceIds = sourceIds;
 		visibilityDocument?.addEventListener("visibilitychange", this);
 
 		if(this.keyboardSource !== null || this.pointerSource !== null) {
@@ -628,11 +562,24 @@ export class InputManager extends EventTarget<InputManagerEventMap> implements D
 		for(const source of this.sources) {
 
 			source.setPageHidden?.(hidden);
-			source.attach(this);
+			sourceIds.set(source, this.nextSourceId++);
+
+			for(const type of sourceEvents) {
+
+				source.addEventListener(type, this);
+
+			}
+
+			const skipDomTarget = (
+				source instanceof KeyboardSource && source !== this.keyboardSource ||
+				source instanceof PointerSource && source !== this.pointerSource
+			);
+
+			source.attach(this, skipDomTarget ? null : this.domElement);
 
 		}
 
-		if(this.sourcesAttached && this.gamepadSources.length > 0) {
+		if(this.gamepadSources.length > 0) {
 
 			this.settings.gamepad.addEventListener("change", this);
 			this.restartGamepadPolling();
@@ -647,13 +594,26 @@ export class InputManager extends EventTarget<InputManagerEventMap> implements D
 
 	private detachSources(): void {
 
-		if(!this.sourcesAttached) {
+		const sourceIds = this.sourceIds;
+
+		if(sourceIds === null) {
 
 			return;
 
 		}
 
-		this.sourcesAttached = false;
+		this.sourceIds = null;
+
+		for(const source of this.sources) {
+
+			for(const type of sourceEvents) {
+
+				source.removeEventListener(type, this);
+
+			}
+
+		}
+
 		this.stopGamepadPolling();
 		this.settings.gamepad.removeEventListener("change", this);
 		this.visibilityDocument?.removeEventListener("visibilitychange", this);
@@ -667,7 +627,16 @@ export class InputManager extends EventTarget<InputManagerEventMap> implements D
 		// Restore source-owned DOM state in reverse attachment order.
 		for(let i = this.sources.length - 1; i >= 0; --i) {
 
-			this.sources[i].detach();
+			const source = this.sources[i];
+			source.detach();
+
+			const id = sourceIds.get(source);
+
+			if(id !== undefined) {
+
+				this.clearAnalogOutputs(id);
+
+			}
 
 		}
 
@@ -675,14 +644,13 @@ export class InputManager extends EventTarget<InputManagerEventMap> implements D
 
 	/**
 	 * Clears shared and source-owned input, ends active actions, then emits one reset.
-	 *
-	 * @internal
 	 */
 
-	resetInputState(): void {
+	private resetInputState(): void {
 
-		++this.revision;
-		++this.reconciliation;
+		const analog = Array.from(this.analogOutputs.values());
+		this.analogOutputs.clear();
+		this.gestureActions.clear();
 
 		const actions = Array.from(this.activeActions);
 
@@ -694,6 +662,16 @@ export class InputManager extends EventTarget<InputManagerEventMap> implements D
 		for(const source of this.sources) {
 
 			source.resetInputState?.();
+
+		}
+
+		for(const outputs of analog) {
+
+			for(const output of outputs.values()) {
+
+				this.endAnalogOutput(output);
+
+			}
 
 		}
 
@@ -721,164 +699,520 @@ export class InputManager extends EventTarget<InputManagerEventMap> implements D
 	}
 
 	/**
-	 * Applies the matching held actions, ending old actions before starting new ones.
+	 * Applies one held action change. End old actions before starting new ones.
 	 *
-	 * @param input - The pressed input, if any.
-	 * @return Whether an action changed or the pressed input matched a binding.
-	 * @internal
+	 * @return Whether an action change event was emitted.
 	 */
 
-	reconcileActions(input?: PhysicalInput): boolean {
+	private updateActiveAction(): boolean {
 
-		const reconciliation = ++this.reconciliation;
-		const matches = this.heldMatches;
-		const actions = this.matchedActions;
-
-		this.inputState.activePointerCount = this.pointerSource?.gesturePointerCount ?? 0;
-		this.matcher.matchHeld(this.inputState, matches);
-		actions.clear();
-
-		for(const binding of matches.values()) {
-
-			actions.add(binding.definition.action);
-
-		}
-
-		let matched = input !== undefined && matches.has(input);
-
-		// End old actions first. Update the active set before dispatch so listeners see the transition.
 		for(const action of this.activeActions) {
 
-			if(actions.has(action)) {
+			if(!this.matchedActions.has(action)) {
 
-				continue;
-
-			}
-
-			this.activeActions.delete(action);
-			this.dispatchEvent({ type: "deactivate", action });
-			matched = true;
-
-			// A listener can reset state or refill the reused match collections synchronously.
-			if(reconciliation !== this.reconciliation) {
-
+				this.activeActions.delete(action);
+				this.dispatchEvent({ type: "deactivate", action });
 				return true;
 
 			}
 
 		}
 
-		for(const action of actions) {
+		for(const action of this.matchedActions) {
 
-			if(this.activeActions.has(action)) {
+			if(!this.activeActions.has(action)) {
 
-				continue;
-
-			}
-
-			this.activeActions.add(action);
-			this.dispatchEvent({ type: "activate", action });
-			matched = true;
-
-			if(reconciliation !== this.reconciliation) {
-
+				this.activeActions.add(action);
+				this.dispatchEvent({ type: "activate", action });
 				return true;
 
 			}
 
 		}
 
-		return matched;
+		return false;
 
 	}
 
 	/**
-	 * Reconciles held actions and evaluates one-shot triggers for a fresh press.
+	 * Rematches held actions after each notification so listeners may switch contexts.
 	 *
-	 * @param input - The pressed control.
-	 * @param timeStamp - The press time in milliseconds.
-	 * @param source - The touch or pen contact ID, or a token for another device.
-	 * @param event - The native event to consume when a binding matches.
-	 * @internal
+	 * @param input - The pressed input, if any.
+	 * @return Whether an action changed or the pressed input matched a binding.
 	 */
 
-	pressInput(input: PhysicalInput, timeStamp: number, source: number | symbol | null = null,
-		event: globalThis.Event | null = null): void {
+	private reconcileActions(input?: PhysicalInput): boolean {
 
-		if(!this.enabled) {
+		let changed = false;
 
-			return;
+		while(this.enabled) {
 
-		}
+			this.matcher.matchHeld(this.inputState, this.heldMatches);
+			this.matchedActions.clear();
 
-		const pressed = this.inputState.press(input, source);
+			for(const binding of this.heldMatches.values()) {
 
-		// A second contact can change gesture matches while the logical button stays held.
-		if(!pressed && typeof source !== "number") {
+				this.matchedActions.add(binding.definition.action);
 
-			return;
+			}
 
-		}
+			if(!this.updateActiveAction()) {
 
-		const revision = this.revision;
-		let trigger: string | null = null;
+				return changed || (input !== undefined && this.heldMatches.has(input));
 
-		if(pressed) {
+			}
 
-			this.inputState.advanceSequences(this.matcher.sequenceBindings, input, timeStamp);
-			trigger = this.matcher.matchPress(input, this.inputState) ?? null;
+			changed = true;
 
 		}
 
-		if(this.reconcileActions(input) || trigger !== null) {
+		return changed;
 
-			event?.preventDefault();
+	}
+
+	/**
+	 * Matches a logical press after held actions have been updated.
+	 *
+	 * @param input - The pressed control.
+	 * @param source - The source attachment ID.
+	 * @param timeStamp - The press time in milliseconds, or omitted to use the current DOM event clock.
+	 * @param countChanged - Whether gesture eligibility also requires rematching.
+	 * @return Whether a binding matched or a held action changed.
+	 */
+
+	private pressInput(input: PhysicalInput, source: number, timeStamp?: number, countChanged = false): boolean {
+
+		if(!this.inputState.press(input, source)) {
+
+			return countChanged && this.reconcileActions();
 
 		}
 
-		if(trigger !== null && revision === this.revision) {
+		const time = timeStamp ?? (this.domElement?.ownerDocument.defaultView?.performance ?? globalThis.performance).now();
+		const matched = this.reconcileActions(input);
+
+		if(!this.inputState.heldBy(input, source)) {
+
+			return matched;
+
+		}
+
+		this.inputState.advanceSequences(this.matcher.sequenceBindings, input, time, source);
+		const trigger = this.matcher.matchPress(input, this.inputState);
+
+		if(trigger !== undefined) {
 
 			this.trigger(trigger);
 
 		}
 
+		return matched || trigger !== undefined;
+
 	}
 
 	/**
-	 * Releases a control and evaluates one-shot release bindings for keys and gamepad buttons.
+	 * Releases a control and matches release bindings after held actions have been updated.
 	 *
 	 * @param input - The released control.
-	 * @param source - The touch or pen contact ID, or a token for another device.
-	 * @param event - The native event to consume when a binding matches.
-	 * @internal
+	 * @param source - The source attachment ID.
+	 * @param countChanged - Whether gesture eligibility also requires rematching.
+	 * @return Whether a release binding triggered.
 	 */
 
-	releaseInput(input: PhysicalInput, source: number | symbol | null = null,
-		event: globalThis.Event | null = null): void {
-
-		if(!this.enabled) {
-
-			return;
-
-		}
+	private releaseInput(input: PhysicalInput, source: number, countChanged = false): boolean {
 
 		const released = this.inputState.release(input, source);
 
-		// A contact can change gesture eligibility before the last pointer releases the button.
-		if(!released && typeof source !== "number") {
+		if(released || countChanged) {
+
+			this.reconcileActions();
+
+		}
+
+		if(!released || !this.enabled || typeof input === "number") {
+
+			return false;
+
+		}
+
+		const action = this.matcher.matchRelease(input, this.inputState);
+
+		if(action === undefined) {
+
+			return false;
+
+		}
+
+		this.trigger(action);
+		return true;
+
+	}
+
+	/**
+	 * Handles a press or release together with any accompanying pointer state.
+	 *
+	 * @param event - The source's button transition.
+	 * @param id - The source attachment ID.
+	 */
+
+	private onDigitalInput(event: DigitalInputEvent, id: number): void {
+
+		if(event.pointerState === undefined) {
+
+			event.handled = event.type === "press" ? this.pressInput(event.input, id, event.timeStamp) :
+				this.releaseInput(event.input, id);
+
+		} else {
+
+			this.onPointerState(event.pointerState, id, event);
+
+		}
+
+	}
+
+	/**
+	 * Matches a scroll sample. A shared action receives both axes together.
+	 *
+	 * @param event - The source wheel sample.
+	 */
+
+	private onWheel(event: WheelInputEvent): void {
+
+		const { deltaX, deltaY, deltaMode } = event;
+		const vertical = deltaY === 0 ? undefined : this.matcher.matchWheel(deltaY < 0 ? "up" : "down", this.inputState);
+		const horizontal = deltaX < 0 ? "left" : "right";
+
+		if(vertical !== undefined) {
+
+			const combined = deltaX !== 0 && this.matcher.matchWheel(horizontal, this.inputState) === vertical;
+			event.handled = true;
+			this.dispatchEvent({ type: "wheel", action: vertical, deltaX: combined ? deltaX : 0, deltaY, deltaMode });
+
+			if(combined || !this.enabled) {
+
+				return;
+
+			}
+
+		}
+
+		const action = deltaX === 0 ? undefined : this.matcher.matchWheel(horizontal, this.inputState);
+
+		if(action !== undefined) {
+
+			event.handled = true;
+			this.dispatchEvent({ type: "wheel", action, deltaX, deltaY: 0, deltaMode });
+
+		}
+
+	}
+
+	/**
+	 * Checks whether the current bindings suppress the native context menu.
+	 *
+	 * @param event - The source's context menu request.
+	 */
+
+	private onContextMenu(event: ContextMenuInputEvent): void {
+
+		event.handled = this.matcher.matchesContextMenu(this.inputState);
+
+	}
+
+	/**
+	 * Applies contact eligibility and the button edge from the same observation before matching any completed tap.
+	 *
+	 * @param event - The source's contact update.
+	 * @param id - The source attachment ID.
+	 * @param button - The associated button transition, if any.
+	 */
+
+	private onPointerState(event: PointerStateEvent, id: number, button?: DigitalInputEvent): void {
+
+		const { count, tap, cancelTaps } = event;
+		const countChanged = count !== this.inputState.activePointerCount;
+		this.inputState.activePointerCount = count;
+
+		if(cancelTaps !== null) {
+
+			this.gestureActions.cancelTaps(cancelTaps);
+
+		}
+
+		if(button?.type === "press") {
+
+			button.handled = this.pressInput(button.input, id, button.timeStamp, countChanged);
+
+		} else if(button?.type === "release") {
+
+			button.handled = this.releaseInput(button.input, id, countChanged);
+
+		} else if(countChanged) {
+
+			this.reconcileActions();
+
+		}
+
+		if(tap !== null && this.enabled) {
+
+			this.gestureActions.complete(tap);
+
+		}
+
+	}
+
+	/**
+	 * Publishes movement and resolves the remaining gesture measurements against the current held bindings.
+	 *
+	 * @param event - The source's movement observation.
+	 */
+
+	private onPointerMove(event: PointerMovementInputEvent): void {
+
+		const { movement, scale, rotation } = event;
+		this.dispatchEvent(movement);
+
+		const pinch = this.heldMatches.get("pinch")?.definition.action;
+
+		if(scale !== null && pinch !== undefined) {
+
+			this.scaleEvent.action = pinch;
+			this.scaleEvent.scale = scale;
+			this.dispatchEvent(this.scaleEvent);
+
+		}
+
+		const rotate = this.heldMatches.get("rotate")?.definition.action;
+
+		if(rotation !== null && rotate !== undefined) {
+
+			this.rotateEvent.action = rotate;
+			this.rotateEvent.rotation = rotation;
+			this.dispatchEvent(this.rotateEvent);
+
+		}
+
+	}
+
+	/**
+	 * Matches a completed click or tap and reports whether it was consumed.
+	 *
+	 * @param event - The completed gesture from the source.
+	 */
+
+	private onPointerGesture(event: PointerGestureInputEvent): void {
+
+		event.handled = this.gestureActions.complete(event);
+
+	}
+
+	/**
+	 * Matches an analog sample and ends any previous action before publishing its replacement.
+	 *
+	 * @param event - The normalized sample.
+	 * @param id - The source attachment ID.
+	 */
+
+	private onAnalog(event: AnalogInputEvent, id: number): void {
+
+		const { input, value } = event;
+		const neutral = typeof value === "number" ? value === 0 : value.x === 0 && value.y === 0;
+		let action = neutral ? null : this.matcher.matchAnalog(input, this.inputState);
+		let outputs = this.analogOutputs.get(id);
+		const previous = outputs?.get(input);
+
+		if(previous !== undefined) {
+
+			if(previous.action === action && this.sameAnalogValue(previous.value, value)) {
+
+				return;
+
+			}
+
+			if(previous.action !== action) {
+
+				outputs?.delete(input);
+				this.endAnalogOutput(previous);
+
+				// Reset, detach, or cancellation can retire this source's outputs during notification.
+				if(this.analogOutputs.get(id) !== outputs) {
+
+					return;
+
+				}
+
+				action = neutral ? null : this.matcher.matchAnalog(input, this.inputState);
+
+			}
+
+		}
+
+		if(action !== null) {
+
+			if(outputs === undefined) {
+
+				outputs = new Map();
+				this.analogOutputs.set(id, outputs);
+
+			}
+
+			const output: AnalogActionEvent = {
+				type: "analog",
+				input,
+				action,
+				value: typeof value === "number" ? value : { ...value }
+			};
+
+			outputs.set(input, output);
+			this.dispatchEvent({ ...output, value: typeof value === "number" ? value : { ...value } });
+
+		}
+
+	}
+
+	/**
+	 * Compares two analog values by scalar or stick components.
+	 *
+	 * @param first - The previously reported value.
+	 * @param second - The new value.
+	 * @return Whether both values are equal.
+	 */
+
+	private sameAnalogValue(first: AnalogActionEvent["value"], second: AnalogActionEvent["value"]): boolean {
+
+		return typeof first === "number" || typeof second === "number" ?
+			first === second :
+			first.x === second.x && first.y === second.y;
+
+	}
+
+	/**
+	 * Emits the neutral value for a previous analog contribution.
+	 *
+	 * @param output - The output being ended.
+	 */
+
+	private endAnalogOutput(output: AnalogActionEvent): void {
+
+		const value = typeof output.value === "number" ? 0 : { x: 0, y: 0 };
+		this.dispatchEvent({ ...output, value });
+
+	}
+
+	/**
+	 * Clears one attachment's analog contributions.
+	 *
+	 * @param id - The source attachment ID.
+	 */
+
+	private clearAnalogOutputs(id: number): void {
+
+		const outputs = this.analogOutputs.get(id);
+
+		if(outputs !== undefined) {
+
+			this.analogOutputs.delete(id);
+
+			for(const output of outputs.values()) {
+
+				this.endAnalogOutput(output);
+
+			}
+
+		}
+
+	}
+
+	/**
+	 * Clears one source's contributions and rematches held actions if needed.
+	 *
+	 * @param source - The source requesting cancellation.
+	 * @param id - The source attachment ID.
+	 */
+
+	private onSourceCancel(source: InputSource, id: number): void {
+
+		const prefix = source instanceof GamepadSource ? `${source.namespace}:` : null;
+		const countChanged = source === this.pointerSource && this.inputState.activePointerCount !== 0;
+
+		if(source instanceof GamepadSource) {
+
+			this.stopGamepadPollingIfIdle();
+
+		}
+
+		if(source === this.pointerSource) {
+
+			this.inputState.activePointerCount = 0;
+			this.gestureActions.clear();
+
+		}
+
+		this.clearAnalogOutputs(id);
+
+		if(this.inputState.cancelSource(id, prefix) || countChanged) {
+
+			this.reconcileActions();
+
+		}
+
+	}
+
+	/**
+	 * Routes input and reset requests from attached sources.
+	 *
+	 * @param event - The event dispatched by an input source.
+	 */
+
+	private onSourceInput(event: InputSourceEventMap[keyof InputSourceEventMap]): void {
+
+		const source = event.target as InputSource;
+		const id = this.sourceIds?.get(source);
+
+		if(id === undefined) {
 
 			return;
 
 		}
 
-		const revision = this.revision;
-		const action = typeof input === "number" ? undefined : this.matcher.matchRelease(input, this.inputState);
-		this.reconcileActions();
+		switch(event.type) {
 
-		if(action !== undefined && revision === this.revision) {
+			case "press":
+			case "release":
+				this.onDigitalInput(event, id);
+				break;
 
-			event?.preventDefault();
-			this.trigger(action);
+			case "reset":
+				this.resetInputState();
+				break;
+
+			case "cancel":
+				this.onSourceCancel(source, id);
+				break;
+
+			case "analog":
+				this.onAnalog(event, id);
+				break;
+
+			case "wheel":
+				this.onWheel(event);
+				break;
+
+			case "contextmenu":
+				this.onContextMenu(event);
+				break;
+
+			case "pointerstate":
+				this.onPointerState(event, id);
+				break;
+
+			case "pointermove":
+				this.onPointerMove(event);
+				break;
+
+			case "pointergesture":
+				this.onPointerGesture(event);
+				break;
 
 		}
 
@@ -930,14 +1264,15 @@ export class InputManager extends EventTarget<InputManagerEventMap> implements D
 
 		} else {
 
-			this.onBindingsChange();
+			this.matcher = new BindingMatcher(this.resolveBindingLayers());
+			this.resetInputState();
 
 		}
 
 	}
 
 	/**
-	 * Routes shared lifecycle and settings events.
+	 * Routes digital input, lifecycle, and settings events.
 	 *
 	 * @param event - The event.
 	 * @internal
@@ -963,6 +1298,10 @@ export class InputManager extends EventTarget<InputManagerEventMap> implements D
 
 			case "blur":
 				this.resetInputState();
+				break;
+
+			default:
+				this.onSourceInput(event as InputSourceEventMap[keyof InputSourceEventMap]);
 				break;
 
 		}

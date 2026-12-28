@@ -19,9 +19,15 @@ export interface SequenceProgress {
 	pressIndex: number;
 
 	/**
-	 * The time of the last matched press, in milliseconds.
+	 * The attachments that supplied the matched presses, including released steps.
 	 */
 
-	time: number;
+	readonly sources: Set<number>;
+
+	/**
+	 * The timestamp of the last matched press, in milliseconds.
+	 */
+
+	timeStamp: number;
 
 }

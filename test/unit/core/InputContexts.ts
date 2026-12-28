@@ -105,7 +105,7 @@ describe("Input contexts", () => {
 
 	});
 
-	it("discards a press trigger when a held action switches the context", () => {
+	it("matches a press trigger in the context opened by its held action", () => {
 
 		const manager = createInputManager();
 		manager.settings.bindings.set([
@@ -113,13 +113,36 @@ describe("Input contexts", () => {
 			{ action: "stale", kind: "press", input: "KeyA" }
 		]);
 
-		manager.settings.bindings.defineContext("modal", [], { mode: "modal" });
+		manager.settings.bindings.defineContext("modal", [
+			{ action: "select", kind: "press", input: "KeyA" }
+		], { mode: "modal" });
 		const events = record(manager);
 		manager.addEventListener("activate", () => manager.pushContext("modal"));
 
 		send(manager, "keydown", { code: "KeyA" });
 
-		assert.deepEqual(events, ["activate:held", "deactivate:held"]);
+		assert.deepEqual(events, ["activate:held", "deactivate:held", "trigger:select"]);
+
+	});
+
+	it("matches a release trigger in the context opened by deactivation", () => {
+
+		const manager = createInputManager();
+
+		manager.settings.bindings.set([
+			{ action: "held", kind: "hold", input: "KeyA" },
+			{ action: "exit", kind: "release", input: "KeyA" }
+		]);
+
+		manager.settings.bindings.defineContext("modal", [
+			{ action: "confirm", kind: "release", input: "KeyA" }
+		], { mode: "modal" });
+
+		const events = record(manager);
+		manager.addEventListener("deactivate", () => manager.pushContext("modal"));
+		send(manager, "keydown", { code: "KeyA" });
+		assert.equal(send(manager, "keyup", { code: "KeyA" }).defaultPrevented, true);
+		assert.deepEqual(events, ["activate:held", "deactivate:held", "trigger:confirm"]);
 
 	});
 
@@ -155,35 +178,11 @@ describe("Input contexts", () => {
 		send(manager, "keydown", { code: "KeyC" });
 		manager.popContext("overlay");
 
-		assert.deepEqual(events, ["trigger:modal", "trigger:overlay", "trigger:new", "trigger:overlay"]);
+		assert.deepEqual(events, ["trigger:modal", "trigger:overlay", "reset", "reset", "trigger:new", "trigger:overlay"]);
 
 	});
 
-	it("applies new bindings after synchronous settings change listeners", () => {
-
-		const manager = createInputManager();
-		const { settings } = manager;
-		const press = { kind: "press", input: "KeyA" } as const;
-		settings.bindings.bind({ ...press, action: "original" });
-		settings.bindings.defineContext("overlay", [{ kind: "press", input: "KeyB", action: "overlay" }]);
-		manager.pushContext("overlay");
-		const events = record(manager);
-		send(manager, "keydown", { code: "KeyB" });
-
-		settings.addEventListener("change", () => {
-
-			send(manager, "keydown", { code: "KeyA" });
-			send(manager, "keyup", { code: "KeyA" });
-
-		});
-		settings.bindings.bind({ ...press, action: "added", priority: 1 });
-		send(manager, "keydown", { code: "KeyA" });
-
-		assert.deepEqual(events, ["trigger:overlay", "trigger:original", "trigger:added"]);
-
-	});
-
-	it("applies a live context rebind while preserving a matching hold", () => {
+	it("clears existing holds when editing an active context's bindings", () => {
 
 		const manager = createInputManager();
 		const { settings } = manager;
@@ -201,8 +200,9 @@ describe("Input contexts", () => {
 		send(manager, "keydown", { code: "KeyB" });
 		send(manager, "keyup", { code: "KeyW" });
 		send(manager, "keyup", { code: "ArrowUp" });
+		send(manager, "keydown", { code: "ArrowUp" });
 
-		assert.deepEqual(events, ["activate:drive", "trigger:horn", "deactivate:drive"]);
+		assert.deepEqual(events, ["activate:drive", "deactivate:drive", "reset", "trigger:horn", "activate:drive"]);
 
 	});
 
@@ -221,8 +221,10 @@ describe("Input contexts", () => {
 		bindings.copy(replacement);
 		vehicle.clear();
 		send(manager, "keyup", { code: "KeyW" });
+		send(manager, "keydown", { code: "KeyW" });
+		send(manager, "keyup", { code: "KeyW" });
 
-		assert.deepEqual(events, ["activate:drive", "deactivate:drive", "activate:reverse", "deactivate:reverse"]);
+		assert.deepEqual(events, ["activate:drive", "deactivate:drive", "reset", "activate:reverse", "deactivate:reverse"]);
 
 	});
 
@@ -285,16 +287,37 @@ describe("Input contexts", () => {
 		press("KeyG");
 		press("KeyH");
 
-		assert.deepEqual(events, ["trigger:base", "trigger:overlay"]);
+		assert.deepEqual(events, ["reset", "trigger:base", "trigger:overlay"]);
 
 	});
 
-	it("matches wheel axes independently and discards the pending axis when a listener pushes a context", () => {
+	it("advances a sequence once per press when its context is pushed twice", () => {
+
+		const manager = createInputManager();
+		manager.settings.bindings.defineContext("combo", [
+			{ action: "combo", kind: "sequence", inputs: ["KeyG", "KeyH"] }
+		]);
+
+		manager.pushContext("combo");
+		manager.pushContext("combo");
+		const events = record(manager);
+
+		send(manager, "keydown", { code: "KeyG", timeStamp: 0 });
+		send(manager, "keyup", { code: "KeyG" });
+		send(manager, "keydown", { code: "KeyH", timeStamp: 1 });
+
+		assert.deepEqual(events, ["trigger:combo"]);
+
+	});
+
+	it("matches the second wheel axis in the context opened by the first axis", () => {
 
 		const manager = createInputManager();
 		manager.settings.bindings.bind({ action: "pan", kind: "wheel", rotation: "right" });
 		manager.settings.bindings.defineContext("zoom", [{ action: "zoom", kind: "wheel", rotation: "up" }]);
-		manager.settings.bindings.defineContext("modal", [], { mode: "modal" });
+		manager.settings.bindings.defineContext("modal", [
+			{ action: "next", kind: "wheel", rotation: "right" }
+		], { mode: "modal" });
 		manager.pushContext("zoom");
 		const events = record(manager);
 		const deltas: number[][] = [];
@@ -313,9 +336,9 @@ describe("Input contexts", () => {
 		});
 
 		assert.equal(send(manager, "wheel", wheel).defaultPrevented, true);
-		assert.equal(send(manager, "wheel", wheel).defaultPrevented, false);
-		assert.deepEqual(events, ["wheel:zoom", "wheel:pan", "wheel:zoom"]);
-		assert.deepEqual(deltas, [[0, -10], [10, 0], [0, -10]]);
+		assert.equal(send(manager, "wheel", { ...wheel, deltaX: 0 }).defaultPrevented, false);
+		assert.deepEqual(events, ["wheel:zoom", "wheel:pan", "wheel:zoom", "wheel:next"]);
+		assert.deepEqual(deltas, [[0, -10], [10, 0], [0, -10], [10, 0]]);
 
 	});
 
