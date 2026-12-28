@@ -70,6 +70,18 @@ bindings.bind({ action: "myAction", kind: "rotate", maxPointers: 3 });
 
 ### Listening for actions
 
+| Use case | Event | Binding kinds |
+| --- | --- | --- |
+| Track when an action starts and ends | `activate`, `deactivate` | `hold`, `orderedHold`, `pinch`, `rotate` |
+| Run a command once | `trigger` | `press`, `release`, `sequence`, `click`, `tap` |
+| Read a gamepad stick or trigger value | `analog` | `analog` |
+| Read scroll deltas | `wheel` | `wheel` |
+| Read a pinch scale factor | `scale` | `pinch` |
+| Read a rotation delta | `rotate` | `rotate` |
+
+An action activates when its first binding becomes active and deactivates when its last active binding ends.
+For example, holding a key can activate `charge`, and releasing it can deactivate `charge` and trigger `fire`.
+
 ```js
 manager.addEventListener("trigger", ({ action }) => console.log("trigger", action));
 manager.addEventListener("activate", ({ action }) => console.log("activate", action));
@@ -99,12 +111,11 @@ manager.popContext("vehicle"); // Returns to the base controls.
 ```
 
 By default, unmatched inputs fall through to older contexts and then to the base bindings. Modal contexts stop that
-fallback. Changes to current bindings and context switches rematch held controls and clear unfinished gestures and
-sequences.
+fallback. Context switches rematch held controls and clear unfinished gestures and sequences. Later matches in the same
+input sample use the current stack.
 
-> [!NOTE]
-> Input dispatched synchronously from a settings `change` listener can still use the old bindings.
-> A binding change during a gamepad poll can affect later button presses and releases in the same poll.
+Configure or load bindings outside action listeners. Editing bindings resets input. Use `pushContext()` and
+`popContext()` to switch controls in an action listener.
 
 ### Gamepads
 
@@ -144,6 +155,41 @@ app selects from `navigator.getGamepads()`. Player 1's `p1:` bindings then apply
 > [!NOTE]
 > The `InputManager` uses keyboard and pointer input sources by default. An explicit list replaces them.
 > Include `new KeyboardSource()` or `new PointerSource()` alongside the gamepad to use them together.
+
+### Custom input sources
+
+Extend `InputSource` to connect your own input sources to the binding system. For example, a ghost player can replay
+recorded button presses and releases alongside live keyboard input using its own button namespace.
+
+```ts
+import { InputManager, InputSource, KeyboardSource } from "inpt";
+
+class GhostPlayerSource extends InputSource {
+
+  setMovingRight(moving: boolean): void {
+
+    this.dispatchEvent({ type: moving ? "press" : "release", input: "ghost:DPadRight" });
+
+  }
+
+}
+
+const ghost = new GhostPlayerSource();
+const domElement = document.querySelector<HTMLElement>("#container");
+const manager = new InputManager({ domElement, sources: [new KeyboardSource(), ghost] });
+
+manager.settings.bindings.set([
+  { action: "player.moveRight", kind: "hold", input: "KeyD" },
+  { action: "ghost.moveRight", kind: "hold", input: "ghost:DPadRight" }
+]);
+
+// Call at the corresponding press and release times in the replay.
+ghost.setMovingRight(true);
+ghost.setMovingRight(false);
+```
+
+Dispatch `cancel` if the replay is interrupted to clear the source's held inputs. If the source starts timers or
+subscriptions in `attach()`, stop them in `detach()`. Use `reset` for interruptions that affect the whole manager.
 
 ## Saving and loading
 
