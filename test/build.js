@@ -1,10 +1,28 @@
+import { copyFile } from "node:fs/promises";
 import esbuild from "esbuild";
-import { glob } from "node:fs/promises";
+
+const testDir = "./test/e2e";
+const pagesDir = `${testDir}/pages`;
+const distDir = `${testDir}/dist`;
+const libsDir = `${distDir}/libs`;
 
 await esbuild.build({
-	entryPoints: await Array.fromAsync(glob("./test/e2e/pages/*.ts")),
-	outdir: "./test/e2e/pages/dist",
+	entryPoints: [`${testDir}/libs/*.ts`],
+	outdir: libsDir,
 	logLevel: "info",
-	format: "iife",
+	format: "esm",
 	bundle: true
 });
+
+await esbuild.build({
+	entryPoints: [`${pagesDir}/**/*.page.ts`],
+	outbase: pagesDir,
+	outdir: `${distDir}/pages`,
+	external: ["inpt"],
+	logLevel: "info",
+	format: "esm",
+	bundle: true
+});
+
+// Serve the same package bundle used by Node tests.
+await copyFile("./dist/index.js", `${libsDir}/inpt.js`);

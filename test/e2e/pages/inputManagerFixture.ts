@@ -12,7 +12,7 @@ export const test = base.extend({
 
 	page: async({ page }, use) => {
 
-		await page.goto("/input-manager.html");
+		await page.goto("input-manager.html");
 		await use(page);
 
 	}

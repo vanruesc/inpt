@@ -70,7 +70,7 @@
 		"test": "run-s test:*",
 		"test:unit": "node --test \"test/unit/**/*.ts\"",
 		"test:e2e": "playwright test --pass-with-no-tests",
-		"clean": "del-cli dist public test/e2e/pages/dist",
+		"clean": "del-cli dist public test/e2e/dist",
 		"prepublishOnly": "run-s test"
 	}
 }

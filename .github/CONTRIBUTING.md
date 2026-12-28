@@ -23,9 +23,9 @@ unit tests followed by the Chromium tests. Install Chromium with `pnpm exec play
 For focused checks, run `pnpm run test:unit` or pass a specific file to Node, such as
 `node --test test/unit/core/InputManager.ts`. If the library bundle is missing or stale, run `pnpm run build:js` first.
 
-Add Chromium specs under `test/e2e` and their fixtures under `test/e2e/pages`. Run `pnpm test:e2e` for a focused browser
-check. Playwright invokes `test/build.js` to bundle the TypeScript fixtures with esbuild, then starts a Python 3 server
-to serve the fixture directory.
+Keep Chromium specs alongside their HTML fixtures and `*.page.ts` scripts under `test/e2e/pages`.
+For a focused browser check, run `pnpm run build:js` if the library bundle is missing or stale, then run
+`pnpm test:e2e`. Playwright builds the browser assets in `test/e2e/dist` and serves them with the fixtures using Python 3.
 
 Verify changes that affect the demo in a browser when practical.
 

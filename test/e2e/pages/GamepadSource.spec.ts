@@ -1,4 +1,4 @@
-import { expectGamepadReadsAfter } from "../support/gamepadPolling.ts";
+import { expectGamepadReadsAfter } from "../../support/gamepadPolling.ts";
 import { expect, test } from "./inputManagerFixture.ts";
 
 test("uses a new context for later buttons in the same gamepad sample", async({ page }) => {

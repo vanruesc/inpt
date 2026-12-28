@@ -1,5 +1,9 @@
 {
-	"include": ["./src"],
+	"include": [
+		"./*.js",
+		"./*.ts",
+		"./src"
+	],
 	"compilerOptions": {
 		// File Layout
 		"rootDir": ".",

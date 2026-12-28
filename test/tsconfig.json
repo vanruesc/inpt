@@ -5,7 +5,7 @@
 		"allowImportingTsExtensions": true,
 		"noEmit": true,
 		"paths": {
-			// Browser fixtures bundle from source. Node runs unit tests against the package bundle.
+			// Type-check against source. Unit and browser tests run against the package bundle.
 			"inpt": ["../src/index.ts"]
 		}
 	}
