@@ -74,21 +74,20 @@ footer img:hover {
 }
 
 .box {
-	background-color: rgb(50, 120, 160);
 	width: 400px;
 	height: 400px;
 }
 
 .red {
-	background-color: rgb(160, 60, 20);
+	background-color: rgb(200, 40, 40);
 }
 
 .green {
-	background-color: rgb(20, 160, 60);
+	background-color: rgb(40, 200, 40);
 }
 
 .blue {
-	background-color: rgb(20, 60, 160);
+	background-color: rgb(40, 40, 200);
 }
 
 .bindings {
