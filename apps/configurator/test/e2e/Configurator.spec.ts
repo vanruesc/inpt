@@ -24,7 +24,7 @@ async function exportSettings(page: Page): Promise<InputSettingsJSON> {
 
 	const [download] = await Promise.all([
 		page.waitForEvent("download"),
-		page.getByRole("button", { name: "Export applied JSON" }).click()
+		page.getByRole("button", { name: "Export JSON", exact: true }).click()
 	]);
 
 	expect(download.suggestedFilename()).toBe("inpt.json");
@@ -32,7 +32,7 @@ async function exportSettings(page: Page): Promise<InputSettingsJSON> {
 
 }
 
-test("imports a draft and exports applied settings with contextual bindings", async({ page }) => {
+test("blocks JSON export until an imported draft with contextual bindings is applied", async({ page }) => {
 
 	const initial = await exportSettings(page);
 
@@ -70,7 +70,8 @@ test("imports a draft and exports applied settings with contextual bindings", as
 	await expect(page.locator("#binding-rows")).toContainText("Analog · p2:LeftStick");
 	await expect(page.getByLabel("Stick dead zone")).toHaveValue("0.125");
 	await expect(page.getByLabel("Trigger dead zone")).toHaveValue("0.1875");
-	expect(await exportSettings(page)).toEqual(initial);
+	const exportButton = page.getByRole("button", { name: "Export JSON", exact: true });
+	await expect(exportButton).toBeDisabled();
 
 	const invalid = { ...imported, pointer: { ...imported.pointer, sensitivityX: "invalid" } };
 
@@ -81,9 +82,53 @@ test("imports a draft and exports applied settings with contextual bindings", as
 	});
 
 	await expect(page.locator("#configuration-error")).toContainText("pointer.sensitivityX must be a finite number.");
+	await expect(exportButton).toBeDisabled();
 	await page.getByRole("button", { name: "Apply", exact: true }).click();
 	await expect(page.locator("#configuration-status")).toHaveText("Settings applied");
 	expect(await exportSettings(page)).toEqual(imported);
+
+});
+
+test("blocks JSON export during device edits and restores it after Discard", async({ page }) => {
+
+	const initial = await exportSettings(page);
+	const exportButton = page.getByRole("button", { name: "Export JSON", exact: true });
+	await page.getByText("Device settings", { exact: true }).click();
+	const sensitivity = page.getByLabel("Horizontal sensitivity");
+	await sensitivity.fill("");
+	await expect(exportButton).toBeDisabled();
+
+	await page.getByRole("button", { name: "Apply", exact: true }).click();
+	await expect(exportButton).toBeDisabled();
+
+	const attemptedExport = await exportButton.evaluate(button => {
+
+		const createObjectURL = URL.createObjectURL;
+		let called = false;
+		URL.createObjectURL = () => {
+
+			called = true;
+			throw new Error("Attempted to export with unapplied changes.");
+
+		};
+
+		try {
+
+			button.dispatchEvent(new MouseEvent("click"));
+			return called;
+
+		} finally {
+
+			URL.createObjectURL = createObjectURL;
+
+		}
+
+	});
+	expect(attemptedExport).toBe(false);
+
+	await page.getByRole("button", { name: "Discard", exact: true }).click();
+	await expect(sensitivity).toHaveValue(String(initial.pointer.sensitivityX));
+	expect(await exportSettings(page)).toEqual(initial);
 
 });
 
@@ -221,6 +266,7 @@ test("records a shortcut and tests it after Apply", async({ page }) => {
 	await dialog.getByRole("button", { name: "Save binding" }).click();
 	await expect(dialog).toBeHidden();
 	await expect(page.locator("#configuration-status")).toHaveText("Unapplied changes");
+	await expect(page.getByRole("button", { name: "Export JSON", exact: true })).toBeDisabled();
 
 	const surface = page.getByRole("region", { name: "Input test surface" });
 	const log = page.getByRole("table", { name: "InputManager events" });

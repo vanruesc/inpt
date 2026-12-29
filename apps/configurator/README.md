@@ -2,7 +2,7 @@
 
 Edit `inpt` settings and bindings, then test them in the event inspector. Run `pnpm dev` from the repository root and open `http://127.0.0.1:3002`.
 
-**Import JSON** opens an `inpt` settings file as a draft. Review it and select **Apply** to test it or **Discard** to restore the applied settings. **Export applied JSON** downloads those applied settings as `inpt.json`.
+**Import JSON** opens an `inpt` settings file as a draft. Review it and select **Apply** to test it or **Discard** to restore the applied settings. Apply or discard any pending changes before using **Export JSON** to download `inpt.json`.
 
 ## Testing
 

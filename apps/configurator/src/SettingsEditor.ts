@@ -59,6 +59,18 @@ export class SettingsEditor {
 	private readonly discardButton: HTMLButtonElement;
 
 	/**
+	 * The button that downloads applied settings when the draft is clear.
+	 */
+
+	private readonly exportButton: HTMLButtonElement;
+
+	/**
+	 * Whether device or binding changes are staged for Apply or Discard.
+	 */
+
+	private hasUnappliedChanges: boolean;
+
+	/**
 	 * The draft's serialized pointer lock entries, including explicitly configured "none" values.
 	 */
 
@@ -87,6 +99,8 @@ export class SettingsEditor {
 		this.error = root.querySelector<HTMLElement>("#configuration-error")!;
 		this.applyButton = root.querySelector<HTMLButtonElement>("#apply-settings")!;
 		this.discardButton = root.querySelector<HTMLButtonElement>("#discard-settings")!;
+		this.exportButton = root.querySelector<HTMLButtonElement>("#export-settings")!;
+		this.hasUnappliedChanges = false;
 		this.draftLocks = new Map();
 		this.pendingImport = null;
 		const bindingSection = root.querySelector<HTMLElement>("#binding-settings")!;
@@ -111,7 +125,7 @@ export class SettingsEditor {
 		const fileInput = root.querySelector<HTMLInputElement>("#settings-file")!;
 		root.querySelector("#import-settings")!.addEventListener("click", () => fileInput.click());
 		fileInput.addEventListener("change", () => void this.importFile(fileInput));
-		root.querySelector("#export-settings")!.addEventListener("click", () => this.exportSettings());
+		this.exportButton.addEventListener("click", () => this.exportSettings());
 
 	}
 
@@ -161,12 +175,12 @@ export class SettingsEditor {
 	load(message = "Settings applied"): void {
 
 		this.pendingImport = null;
+		this.hasUnappliedChanges = false;
 		this.loadDraft(this.settings.toJSON());
 		this.field("testNamespace").value = this.tester.namespace;
 		this.status.textContent = message;
 		this.error.textContent = "";
-		this.applyButton.disabled = true;
-		this.discardButton.disabled = true;
+		this.updateActions();
 
 	}
 
@@ -210,16 +224,38 @@ export class SettingsEditor {
 	}
 
 	/**
-	 * Marks a staged change and enables Apply and Discard.
+	 * Marks a staged change and updates the available actions.
 	 */
 
 	private markEdited(message = "Unapplied changes"): void {
 
 		this.pendingImport = null;
+		this.hasUnappliedChanges = true;
 		this.status.textContent = message;
 		this.error.textContent = "";
-		this.applyButton.disabled = false;
-		this.discardButton.disabled = false;
+		this.updateActions();
+
+	}
+
+	/**
+	 * Enables draft actions for staged changes and keeps export in sync with the export guard.
+	 */
+
+	private updateActions(): void {
+
+		this.applyButton.disabled = !this.hasUnappliedChanges;
+		this.discardButton.disabled = !this.hasUnappliedChanges;
+		this.exportButton.disabled = !this.canExport;
+
+	}
+
+	/**
+	 * Whether settings can be exported without pending edits or a file read in progress.
+	 */
+
+	private get canExport(): boolean {
+
+		return !this.hasUnappliedChanges && this.pendingImport === null;
 
 	}
 
@@ -242,6 +278,7 @@ export class SettingsEditor {
 		input.value = "";
 		this.pendingImport = file;
 		this.error.textContent = "";
+		this.updateActions();
 
 		try {
 
@@ -259,6 +296,7 @@ export class SettingsEditor {
 			if(this.pendingImport === file) {
 
 				this.pendingImport = null;
+				this.updateActions();
 				const message = error instanceof Error ? error.message : String(error);
 				this.error.textContent = `Import failed. ${message}`;
 
@@ -269,10 +307,16 @@ export class SettingsEditor {
 	}
 
 	/**
-	 * Downloads the settings currently applied to the live tester.
+	 * Downloads the applied settings once pending changes have been resolved.
 	 */
 
 	private exportSettings(): void {
+
+		if(!this.canExport) {
+
+			return;
+
+		}
 
 		const url = URL.createObjectURL(this.settings.toBlob());
 		const link = document.createElement("a");
@@ -324,6 +368,7 @@ export class SettingsEditor {
 	private apply(): void {
 
 		this.pendingImport = null;
+		this.updateActions();
 		const namespaceField = this.field("testNamespace");
 		const namespace = namespaceField.value.trim();
 
