@@ -17,8 +17,8 @@ Run `pnpm install` from the repository root. The published library lives in `src
 ## Testing
 
 Add or update tests for new or changed behavior. Unit tests live in `test/unit`, with helpers in `test/support`.
-Run `pnpm test` before opening a pull request. It builds the library, runs ESLint and TypeScript checks, and runs the
-unit tests followed by the Chromium tests. Install Chromium with `pnpm exec playwright install --no-shell chromium`.
+Run `pnpm -r test` before opening a pull request. Each package runs its own build and checks. The library and
+configurator also run unit and Chromium tests. Install Chromium with `pnpm exec playwright install --no-shell chromium`.
 
 For focused checks, run `pnpm run test:unit` or pass a specific file to Node, such as
 `node --test test/unit/core/InputManager.ts`. If the library bundle is missing or stale, run `pnpm run build:js` first.
