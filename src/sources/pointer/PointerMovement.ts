@@ -397,8 +397,9 @@ export class PointerMovement {
 		this.distance = count >= 2 ? (2 * pairDistanceSum) / (count * (count - 1)) : 0;
 		this.angle = null;
 
-		if(count >= 3 && anchor !== undefined) {
+		if(count >= 2 && anchor !== undefined) {
 
+			// With two contacts, the centroid is the midpoint of the line between them.
 			const dx = anchor.x - this.centerX;
 			const dy = anchor.y - this.centerY;
 
