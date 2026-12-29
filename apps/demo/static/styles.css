@@ -133,6 +133,23 @@ footer img:hover {
 	margin: 0 12px 10px;
 }
 
+.binding-code {
+	margin: 0 12px 10px;
+}
+
+.binding-code summary {
+	padding: 0;
+}
+
+.binding-code pre {
+	background-color: rgb(32, 32, 32);
+	border-radius: 3px;
+	margin: 6px 0 0;
+	max-height: min(15rem, 40vh);
+	overflow: auto;
+	padding: 8px;
+}
+
 .tp {
 	position: absolute;
 	right: 5px;

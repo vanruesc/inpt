@@ -1,3 +1,4 @@
+import type { Binding } from "inpt";
 import { InputManager, PointerButton } from "inpt";
 import { Pane } from "tweakpane";
 
@@ -44,6 +45,33 @@ window.addEventListener("load", () => {
 
 	}
 
+	/**
+	 * Scales the box by a factor within the demo's zoom range.
+	 */
+
+	function scaleBox(factor: number): void {
+
+		zoom = Math.min(Math.max(zoom * factor, 0.25), 4);
+		box.style.scale = String(zoom);
+
+	}
+
+	/**
+	 * Restores the box's default position, size, scale, and rotation.
+	 */
+
+	function resetTransform(): void {
+
+		box.removeAttribute("style");
+		position.x = 0;
+		position.y = 0;
+		size.x = box.offsetWidth;
+		size.y = box.offsetHeight;
+		zoom = 1;
+		angle = 0;
+
+	}
+
 	// InputManager
 
 	const container = document.querySelector<HTMLElement>(".viewport")!;
@@ -54,23 +82,38 @@ window.addEventListener("load", () => {
 	const settings = inputManager.settings;
 	settings.pointer.setLockBehavior(PointerButton.MAIN, "none");
 
-	settings.bindings.set([
+	const bindings: Binding[] = [
 		{ action: "red", kind: "press", input: "KeyR" },
 		{ action: "green", kind: "press", input: "KeyG" },
 		{ action: "blue", kind: "press", input: "KeyB" },
 		{ action: "move", kind: "hold", input: PointerButton.MAIN },
 		{ action: "resize", kind: "hold", input: PointerButton.MAIN, requires: ["Ctrl"] },
 		{ action: "zoom", kind: "pinch" },
-		{ action: "rotate", kind: "rotate" }
-	]);
+		{ action: "zoom", kind: "wheel", rotation: "up" },
+		{ action: "zoom", kind: "wheel", rotation: "down" },
+		{ action: "rotate", kind: "rotate" },
+		{ action: "reset", kind: "click", count: 2 },
+		{ action: "reset", kind: "tap", pointers: 2 },
+		{ action: "reset", kind: "sequence", inputs: ["KeyX", "KeyX"] }
+	];
+	settings.bindings.set(bindings);
+
+	const bindingCode = document.querySelector<HTMLElement>(".binding-code code")!;
+	bindingCode.textContent = `settings.bindings.set(${JSON.stringify(bindings, null, 2)});`;
 
 	inputManager.addEventListener("activate", ({ action }) => actions.add(action));
 	inputManager.addEventListener("deactivate", ({ action }) => actions.delete(action));
 
-	inputManager.addEventListener("trigger", (event) => {
+	inputManager.addEventListener("trigger", ({ action }) => {
+
+		if(action === "reset") {
+
+			resetTransform();
+
+		}
 
 		box.classList.remove("red", "green", "blue");
-		box.classList.add(event.action);
+		box.classList.add(action === "reset" ? "blue" : action);
 
 	});
 
@@ -78,8 +121,17 @@ window.addEventListener("load", () => {
 
 		if(action === "zoom") {
 
-			zoom = Math.min(Math.max(zoom * scale, 0.25), 4);
-			box.style.scale = String(zoom);
+			scaleBox(scale);
+
+		}
+
+	});
+
+	inputManager.addEventListener("wheel", ({ action, deltaY }) => {
+
+		if(action === "zoom") {
+
+			scaleBox(deltaY < 0 ? 1.1 : 1 / 1.1);
 
 		}
 
@@ -147,14 +199,9 @@ window.addEventListener("load", () => {
 	subfolder.addBinding(settings.pointer, "sensitivityX", { min: 0.0, max: 2.0, step: 0.01 });
 	subfolder.addBinding(settings.pointer, "sensitivityY", { min: 0.0, max: 2.0, step: 0.01 });
 
-	pane.addButton({ title: "save as JSON" }).on("click", () => {
+	pane.addButton({ title: "Open configurator" }).on("click", () => {
 
-		const settingsURL = URL.createObjectURL(settings.toBlob());
-		const a = document.createElement("a");
-		a.setAttribute("href", settingsURL);
-		a.setAttribute("download", "inpt.json");
-		a.click();
-		URL.revokeObjectURL(settingsURL);
+		window.location.assign("https://vanruesc.github.io/inpt/configurator/");
 
 	});
 
