@@ -27,7 +27,7 @@ jobs:
       - name: Build and test
         run: pnpm -r test
       - name: Stage apps for GitHub Pages
-        run: pnpm -r run deploy
+        run: pnpm -r run stage
       - name: Publish to npm
         run: |
           package=$(node -p 'require("./package.json").name')

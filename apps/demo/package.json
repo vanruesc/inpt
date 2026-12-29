@@ -27,7 +27,9 @@
 		"lint": "eslint src",
 		"format": "eslint --fix src",
 		"check:types": "tsc -p tsconfig.json",
+		"pretest": "run-s clean build",
+		"test": "run-s lint check:types",
 		"clean": "del-cli dist",
-		"deploy": "cpy \"dist/**/*\" ../../public/demo"
+		"stage": "cpy \"dist/**/*\" ../../public/demo"
 	}
 }

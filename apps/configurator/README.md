@@ -6,12 +6,12 @@ Edit `inpt` settings and bindings, then test them in the event inspector. Run `p
 
 ## Testing
 
-Run these commands from the repository root. The unit tests use the built `inpt` package. The browser suite builds and serves the configurator on port 3003.
+Run `pnpm -r test` from the repository root to build and test the workspace. To test the configurator on its own,
+build the library bundle first. The browser suite builds and serves the configurator on port 3003.
 
 ```sh
 pnpm run build:js
-pnpm --dir apps/configurator exec node --test "test/unit/**/*.ts"
-pnpm --dir apps/configurator exec playwright test
+pnpm --dir apps/configurator test
 ```
 
 Install Chromium with `pnpm exec playwright install --no-shell chromium` if needed. The browser suite also requires Python 3.
