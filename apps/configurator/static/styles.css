@@ -8,10 +8,10 @@
 	--accent: #008578;
 	--accent-strong: #006e63;
 	--accent-tint: #dcefeb;
-	--console: #10332f;
-	--console-border: #2b5751;
-	--console-text: #e5f3f0;
-	--console-muted: #b3ceca;
+	--console: #212e2c;
+	--console-border: #414e4c;
+	--console-text: #ecf1f0;
+	--console-muted: #c0cbca;
 	--mono: ui-monospace, "Cascadia Code", "SFMono-Regular", Consolas, monospace;
 	font: 1rem/1.5 system-ui, sans-serif;
 }
@@ -477,8 +477,8 @@ fieldset.form-grid,
 .event-table th {
 	position: sticky;
 	top: 0;
-	background: #1b4540;
-	color: #d2e8e4;
+	background: #303e3c;
+	color: #dce5e3;
 	font-weight: 600;
 }
 
@@ -501,7 +501,7 @@ fieldset.form-grid,
 }
 
 .event-table td:nth-child(3) {
-	color: #a7e4da;
+	color: #bcd8d2;
 }
 
 .event-table td:last-child {
@@ -516,7 +516,7 @@ fieldset.form-grid,
 }
 
 .event-table tr[data-type="reset"] td:nth-child(3) {
-	color: #f0ca94;
+	color: #dfcbb1;
 }
 
 .log-empty {
