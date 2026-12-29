@@ -755,7 +755,7 @@ export class GamepadSource extends InputSource implements Disposable {
 	}
 
 	/**
-	 * Permanently stops polling and clears gamepad input.
+	 * Permanently stops polling, clears input, and releases the sampled gamepad and its window.
 	 */
 
 	dispose(): void {
@@ -763,6 +763,7 @@ export class GamepadSource extends InputSource implements Disposable {
 		this.disposed = true;
 		this.assignment = null;
 		this.gamepad = null;
+		this.sampleView = null;
 		this.pressed.clear();
 		this.detach();
 

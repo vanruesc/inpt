@@ -1,3 +1,4 @@
+import { strictEqual } from "node:assert/strict";
 import { writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
@@ -155,15 +156,19 @@ async function measureFrameRetention(browser) {
 
 	try {
 
-		const samples = [{ stage: "baseline", ...await memorySample(session, 0) }];
+		const baseline = { stage: "baseline", ...await memorySample(session, 0) };
+		const samples = [baseline];
 		await page.evaluate(() => window.inptWorkloads.cycleFrameSources(12, false));
 		samples.push({ stage: "keep unsampled sources", ...await memorySample(session, 12) });
 		await page.evaluate(() => window.inptWorkloads.cycleFrameSources(12, true));
-		samples.push({ stage: "also keep sampled sources", ...await memorySample(session, 24) });
+		const retained = { stage: "also keep sampled sources", ...await memorySample(session, 24) };
+		samples.push(retained);
 		await page.evaluate(() => window.inptWorkloads.releaseFrameSources());
 		samples.push({ stage: "release sources", ...await memorySample(session, 24) });
 		console.log("After GC with removed iframes and retained, disposed gamepad sources");
 		console.table(samples);
+		strictEqual(retained.GamepadSource, 24, "The iframe check must keep all disposed sources alive");
+		strictEqual(retained.documents, baseline.documents, "Disposed gamepad sources retained iframe documents");
 
 	} finally {
 
