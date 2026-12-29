@@ -1,0 +1,133 @@
+<!DOCTYPE html><html class="default" lang="en" data-base="./"><head><meta charset="utf-8"/><meta http-equiv="x-ua-compatible" content="IE=edge"/><title>inpt - v1.0.1</title><meta name="description" content="Documentation for inpt"/><meta name="viewport" content="width=device-width, initial-scale=1"/><link rel="stylesheet" href="assets/style.css"/><link rel="stylesheet" href="assets/highlight.css"/><script defer src="assets/main.js"></script><script async src="assets/icons.js" id="tsd-icons-script"></script><script async src="assets/search.js" id="tsd-search-script"></script><script async src="assets/navigation.js" id="tsd-nav-script"></script><script async src="assets/hierarchy.js" id="tsd-hierarchy-script"></script></head><body><script>document.documentElement.dataset.theme = localStorage.getItem("tsd-theme") || "os";document.body.style.display="none";setTimeout(() => window.app?app.showPage():document.body.style.removeProperty("display"),500)</script><header class="tsd-page-toolbar">
+<div class="tsd-toolbar-contents container"><a href="index.html" class="title">inpt - v1.0.1</a>
+<div id="tsd-toolbar-links"></div><button id="tsd-search-trigger" class="tsd-widget" aria-label="Search"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><use href="assets/icons.svg#icon-search"></use></svg></button><dialog id="tsd-search" aria-label="Search"><input role="combobox" id="tsd-search-input" aria-controls="tsd-search-results" aria-autocomplete="list" aria-expanded="true" autocapitalize="off" autocomplete="off" placeholder="Search the docs" maxLength="100"/>
+<ul role="listbox" id="tsd-search-results"></ul>
+<div id="tsd-search-status" aria-live="polite" aria-atomic="true">
+<div>Preparing search index...</div></div></dialog><a href="#" class="tsd-widget menu" id="tsd-toolbar-menu-trigger" data-toggle="menu" aria-label="Menu"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><use href="assets/icons.svg#icon-menu"></use></svg></a></div></header>
+<div class="container container-main">
+<div class="col-content">
+<div class="tsd-page-title">
+<h1>inpt - v1.0.1</h1></div>
+<div class="tsd-panel tsd-typography"><h1 id="inpt" class="tsd-anchor-link">inpt<a href="#inpt" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="assets/icons.svg#icon-anchor"></use></svg></a></h1>
+<p><a href="https://github.com/vanruesc/inpt/actions/workflows/ci.yml"><img src="https://github.com/vanruesc/inpt/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+<a href="https://www.npmjs.com/package/inpt"><img src="https://badgen.net/npm/v/inpt?color=green" alt="Version"></a></p>
+<p>An advanced input manager for interactive web applications that routes inputs to named actions.</p>
+<p><em><a href="https://vanruesc.github.io/inpt/demo/#bindings">Demo</a> · <a href="https://vanruesc.github.io/inpt/configurator">Configurator</a> · <a href="https://vanruesc.github.io/inpt/docs">API reference</a></em></p>
+<h2 id="features" class="tsd-anchor-link">Features<a href="#features" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="assets/icons.svg#icon-anchor"></use></svg></a></h2>
+<ul>
+<li>Input combinations with modifiers</li>
+<li>Mouse buttons and wheel shortcuts</li>
+<li>Multi-finger touch and pen taps</li>
+<li>Pinch, rotate and drag gestures</li>
+<li>Multiplayer gamepad support</li>
+<li>Custom input sources</li>
+<li>Configurable bindings with defaults</li>
+<li>Stackable bindings for different contexts</li>
+<li>Per-button pointer lock configuration</li>
+<li>Settings JSON import/export</li>
+</ul>
+<h2 id="installation" class="tsd-anchor-link">Installation<a href="#installation" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="assets/icons.svg#icon-anchor"></use></svg></a></h2>
+<pre><code class="sh"><span class="hl-0">npm</span><span class="hl-1"> </span><span class="hl-2">install</span><span class="hl-1"> </span><span class="hl-2">inpt</span>
+</code><button type="button">Copy</button></pre>
+
+<h2 id="quick-start" class="tsd-anchor-link">Quick start<a href="#quick-start" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="assets/icons.svg#icon-anchor"></use></svg></a></h2>
+<pre><code class="html"><span class="hl-3">&lt;</span><span class="hl-4">div</span><span class="hl-1"> </span><span class="hl-5">id</span><span class="hl-1">=</span><span class="hl-6">&quot;controls&quot;</span><span class="hl-1"> </span><span class="hl-5">tabindex</span><span class="hl-1">=</span><span class="hl-6">&quot;0&quot;</span><span class="hl-3">&gt;</span><span class="hl-1">Press Space to jump</span><span class="hl-3">&lt;/</span><span class="hl-4">div</span><span class="hl-3">&gt;</span>
+</code><button type="button">Copy</button></pre>
+
+<pre><code class="js"><span class="hl-7">import</span><span class="hl-1"> { </span><span class="hl-8">InputManager</span><span class="hl-1"> } </span><span class="hl-7">from</span><span class="hl-1"> </span><span class="hl-2">&quot;inpt&quot;</span><span class="hl-1">;</span><br/><br/><span class="hl-9">const</span><span class="hl-1"> </span><span class="hl-10">manager</span><span class="hl-1"> = </span><span class="hl-9">new</span><span class="hl-1"> </span><span class="hl-0">InputManager</span><span class="hl-1">({ </span><span class="hl-8">domElement:</span><span class="hl-1"> </span><span class="hl-8">document</span><span class="hl-1">.</span><span class="hl-0">querySelector</span><span class="hl-1">(</span><span class="hl-2">&quot;#controls&quot;</span><span class="hl-1">) });</span><br/><span class="hl-8">manager</span><span class="hl-1">.</span><span class="hl-8">settings</span><span class="hl-1">.</span><span class="hl-8">bindings</span><span class="hl-1">.</span><span class="hl-0">bind</span><span class="hl-1">({ </span><span class="hl-8">action:</span><span class="hl-1"> </span><span class="hl-2">&quot;jump&quot;</span><span class="hl-1">, </span><span class="hl-8">kind:</span><span class="hl-1"> </span><span class="hl-2">&quot;press&quot;</span><span class="hl-1">, </span><span class="hl-8">input:</span><span class="hl-1"> </span><span class="hl-2">&quot;Space&quot;</span><span class="hl-1"> });</span><br/><span class="hl-8">manager</span><span class="hl-1">.</span><span class="hl-0">addEventListener</span><span class="hl-1">(</span><span class="hl-2">&quot;trigger&quot;</span><span class="hl-1">, ({ </span><span class="hl-8">action</span><span class="hl-1"> }) </span><span class="hl-9">=&gt;</span><span class="hl-1"> </span><span class="hl-8">console</span><span class="hl-1">.</span><span class="hl-0">log</span><span class="hl-1">(</span><span class="hl-8">action</span><span class="hl-1">));</span>
+</code><button type="button">Copy</button></pre>
+
+<p>Click or tab into the input surface, then press Space to log <code>jump</code>. Keyboard bindings work while the surface or
+one of its descendants has focus.</p>
+<h2 id="action-events" class="tsd-anchor-link">Action events<a href="#action-events" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="assets/icons.svg#icon-anchor"></use></svg></a></h2>
+<table>
+<thead>
+<tr>
+<th>Listen for</th>
+<th>Binding kinds</th>
+<th>What it reports</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>trigger</code></td>
+<td><code>press</code>, <code>release</code>, <code>sequence</code>, <code>click</code>, <code>tap</code></td>
+<td>A one-time action</td>
+</tr>
+<tr>
+<td><code>activate</code>, <code>deactivate</code></td>
+<td><code>hold</code>, <code>orderedHold</code>, <code>pinch</code>, <code>rotate</code></td>
+<td>When an action starts or ends</td>
+</tr>
+<tr>
+<td><code>wheel</code></td>
+<td><code>wheel</code></td>
+<td>Signed scroll deltas</td>
+</tr>
+<tr>
+<td><code>scale</code>, <code>rotate</code></td>
+<td><code>pinch</code>, <code>rotate</code></td>
+<td>A pinch scale factor or rotation delta</td>
+</tr>
+<tr>
+<td><code>analog</code></td>
+<td><code>analog</code></td>
+<td>Stick position <code>{ x, y }</code> (−1 to 1) or trigger travel (0 to 1) when it changes</td>
+</tr>
+</tbody>
+</table>
+<p>An action activates when its first binding becomes active and deactivates when its last active binding ends.</p>
+<h2 id="binding-contexts" class="tsd-anchor-link">Binding contexts<a href="#binding-contexts" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="assets/icons.svg#icon-anchor"></use></svg></a></h2>
+<p>Custom contexts let an app switch binding sets when a menu opens or an app mode changes. Contexts defined with
+<code>manager.settings.bindings.defineContext()</code> can be switched with <code>manager.pushContext(id)</code> and
+<code>manager.popContext(id)</code>.</p>
+<p>When an overlay context has no matching binding, the manager checks the next context down the stack, or the base
+bindings if there is no context below it. A modal context ends the lookup even if none of its bindings match.</p>
+<h2 id="gamepads" class="tsd-anchor-link">Gamepads<a href="#gamepads" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="assets/icons.svg#icon-anchor"></use></svg></a></h2>
+<p>Gamepads attach through <code>GamepadSource</code> entries in the manager's <code>sources</code> array. For multiple controllers, give each
+source a different browser gamepad <code>index</code> and a unique <code>namespace</code> such as <code>p1</code> or <code>p2</code>. Use inputs like <code>p1:South</code>
+and <code>p2:South</code> to bind the same button separately for each player.</p>
+<div class="tsd-alert tsd-alert-note"><div class="tsd-alert-title"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><use href="assets/icons.svg#icon-alertNote"></use></svg><span>Note</span></div><p>
+An explicit source list replaces the defaults, so keyboard and pointer input require <code>KeyboardSource</code> and
+<code>PointerSource</code> entries when used alongside a gamepad.</p>
+</div>
+<h2 id="settings" class="tsd-anchor-link">Settings<a href="#settings" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="assets/icons.svg#icon-anchor"></use></svg></a></h2>
+<p>Bindings and device settings can be saved as JSON with <code>JSON.stringify(manager.settings)</code> and restored with
+<code>manager.settings.fromJSON(json)</code>. The <a href="https://vanruesc.github.io/inpt/configurator/">configurator</a> can be used to
+edit, test, and export settings.</p>
+<div class="tsd-alert tsd-alert-note"><div class="tsd-alert-title"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><use href="assets/icons.svg#icon-alertNote"></use></svg><span>Note</span></div><p>
+Editing bindings resets the input state.</p>
+</div>
+<h2 id="contributing" class="tsd-anchor-link">Contributing<a href="#contributing" aria-label="Permalink" class="tsd-anchor-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="assets/icons.svg#icon-anchor"></use></svg></a></h2>
+<p>See the <a href="media/CONTRIBUTING.md">contribution guidelines</a>.</p>
+</div></div>
+<div class="col-sidebar">
+<div class="page-menu">
+<div class="tsd-navigation settings">
+<details class="tsd-accordion"><summary class="tsd-accordion-summary"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><use href="assets/icons.svg#icon-chevronDown"></use></svg>
+<h3>Settings</h3></summary>
+<div class="tsd-accordion-details">
+<div class="tsd-filter-visibility"><span class="settings-label">Member Visibility</span>
+<ul id="tsd-filter-options">
+<li class="tsd-filter-item"><label class="tsd-filter-input"><input type="checkbox" id="tsd-filter-protected" name="protected"/><svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><rect class="tsd-checkbox-background" width="30" height="30" x="1" y="1" rx="6" fill="none"></rect><path class="tsd-checkbox-checkmark" d="M8.35422 16.8214L13.2143 21.75L24.6458 10.25" stroke="none" stroke-width="3.5" stroke-linejoin="round" fill="none"></path></svg><span>Protected</span></label></li>
+<li class="tsd-filter-item"><label class="tsd-filter-input"><input type="checkbox" id="tsd-filter-inherited" name="inherited" checked/><svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><rect class="tsd-checkbox-background" width="30" height="30" x="1" y="1" rx="6" fill="none"></rect><path class="tsd-checkbox-checkmark" d="M8.35422 16.8214L13.2143 21.75L24.6458 10.25" stroke="none" stroke-width="3.5" stroke-linejoin="round" fill="none"></path></svg><span>Inherited</span></label></li>
+<li class="tsd-filter-item"><label class="tsd-filter-input"><input type="checkbox" id="tsd-filter-external" name="external"/><svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><rect class="tsd-checkbox-background" width="30" height="30" x="1" y="1" rx="6" fill="none"></rect><path class="tsd-checkbox-checkmark" d="M8.35422 16.8214L13.2143 21.75L24.6458 10.25" stroke="none" stroke-width="3.5" stroke-linejoin="round" fill="none"></path></svg><span>External</span></label></li></ul></div>
+<div class="tsd-theme-toggle"><label class="settings-label" for="tsd-theme">Theme</label><select id="tsd-theme"><option value="os">OS</option><option value="light">Light</option><option value="dark">Dark</option></select></div></div></details></div>
+<details open class="tsd-accordion tsd-page-navigation"><summary class="tsd-accordion-summary"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true"><use href="assets/icons.svg#icon-chevronDown"></use></svg>
+<h3>On This Page</h3></summary>
+<div class="tsd-accordion-details"><a href="#inpt"><span>inpt</span></a>
+<ul>
+<li><a href="#features"><span>Features</span></a></li>
+<li><a href="#installation"><span>Installation</span></a></li>
+<li><a href="#quick-start"><span>Quick start</span></a></li>
+<li><a href="#action-events"><span>Action events</span></a></li>
+<li><a href="#binding-contexts"><span>Binding contexts</span></a></li>
+<li><a href="#gamepads"><span>Gamepads</span></a></li>
+<li><a href="#settings"><span>Settings</span></a></li>
+<li><a href="#contributing"><span>Contributing</span></a></li></ul></div></details></div>
+<div class="site-menu">
+<nav class="tsd-navigation"><a href="modules.html">inpt - v1.0.1</a>
+<ul class="tsd-small-nested-navigation" id="tsd-nav-container">
+<li>Loading...</li></ul></nav></div></div></div><footer>
+<p class="tsd-generator">Generated using <a href="https://typedoc.org/" target="_blank">TypeDoc</a></p></footer>
+<div class="overlay"></div></body></html>
