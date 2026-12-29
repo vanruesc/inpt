@@ -29,6 +29,16 @@ For a focused browser check, run `pnpm run build:js` if the library bundle is mi
 
 Verify changes that affect the demo in a browser when practical.
 
+## Performance and memory
+
+Run `pnpm run build:js` and then `node test/performance/run.js` with Chromium installed through Playwright.
+The benchmark sends synthetic input through the built library and reports the median and p95 of batch averages.
+Compare runs on the same machine and browser. For timing comparisons, run without profiling.
+Add `--profile /tmp/inpt.cpuprofile` to capture a CPU profile you can load in Chrome DevTools.
+
+The memory checks force garbage collection and report heap size, DOM counts, listener counts, and live library instances
+during steady input, after repeated disposal, and after removing iframes. Check for counts that grow across batches.
+
 ## Pull requests
 
 1. Create a branch from `dev`.
