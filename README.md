@@ -5,7 +5,7 @@
 
 An advanced input manager for interactive web applications that routes inputs to named actions.
 
-*[Demo](https://vanruesc.github.io/inpt/demo)&ensp;&middot;&ensp;[Configurator](https://vanruesc.github.io/inpt/configurator)&ensp;&middot;&ensp;[API reference](https://vanruesc.github.io/inpt/docs)*
+*[Demo](https://vanruesc.github.io/inpt/demo/#bindings)&ensp;&middot;&ensp;[Configurator](https://vanruesc.github.io/inpt/configurator)&ensp;&middot;&ensp;[API reference](https://vanruesc.github.io/inpt/docs)*
 
 ## Features
 
@@ -14,6 +14,7 @@ An advanced input manager for interactive web applications that routes inputs to
 - Multi-finger touch and pen taps
 - Pinch, rotate and drag gestures
 - Multiplayer gamepad support
+- Custom input sources
 - Configurable bindings with defaults
 - Stackable bindings for different contexts
 - Per-button pointer lock configuration
