@@ -346,12 +346,13 @@ test("validates gesture bounds and records supported pointer buttons", async({ p
 	const dialog = page.getByRole("dialog", { name: "Add binding" });
 	await dialog.getByLabel("Action", { exact: true }).fill("precision rotate");
 	await dialog.getByRole("combobox", { name: "Kind", exact: true }).selectOption("rotate");
-	await expect(dialog.getByLabel("Minimum contacts")).toHaveValue("3");
-	await dialog.getByLabel("Minimum contacts").fill("4");
-	await dialog.getByLabel("Maximum contacts").fill("3");
+	const minimum = dialog.getByLabel("Minimum contacts");
+	await expect(minimum).toHaveAttribute("placeholder", "Default is 2");
+	await minimum.fill("3");
+	await dialog.getByLabel("Maximum contacts").fill("2");
 	await dialog.getByRole("button", { name: "Save binding" }).click();
 	await expect(dialog.getByRole("alert")).toContainText("Maximum contacts must be at least the minimum.");
-	await dialog.getByLabel("Maximum contacts").fill("5");
+	await minimum.clear();
 	await dialog.getByRole("button", { name: "Record held requirements" }).click();
 	const held = dialog.getByRole("textbox", { name: "Held requirements" });
 	await page.keyboard.down("ShiftLeft");
@@ -359,7 +360,9 @@ test("validates gesture bounds and records supported pointer buttons", async({ p
 	await page.keyboard.up("ShiftLeft");
 	await expect(held).toHaveValue("ShiftLeft + Middle button");
 	await dialog.getByRole("button", { name: "Save binding" }).click();
-	await expect(page.locator("#binding-rows")).toContainText("4–5 contacts · hold ShiftLeft + Middle button");
+	await expect(page.locator("#binding-rows")).toContainText("2–2 contacts · hold ShiftLeft + Middle button");
+	await page.getByRole("button", { name: "Edit precision rotate" }).click();
+	await expect(page.getByRole("dialog", { name: "Edit binding" }).getByLabel("Minimum contacts")).toHaveValue("2");
 
 });
 

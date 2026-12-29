@@ -2,7 +2,7 @@ import type { RotateBinding } from "../RotateBinding.js";
 import { RegisteredPointerGestureBinding } from "./RegisteredPointerGestureBinding.js";
 
 /**
- * A rotate binding with bounds that require at least three pointers.
+ * A rotate binding with bounds that require at least two pointers.
  *
  * @internal
  */
@@ -17,7 +17,7 @@ export class RegisteredRotateBinding extends RegisteredPointerGestureBinding {
 
 	constructor(binding: RotateBinding) {
 
-		super(binding, 3);
+		super(binding);
 
 	}
 

@@ -17,7 +17,7 @@ export class RegisteredPinchBinding extends RegisteredPointerGestureBinding {
 
 	constructor(binding: PinchBinding) {
 
-		super(binding, 2);
+		super(binding);
 
 	}
 

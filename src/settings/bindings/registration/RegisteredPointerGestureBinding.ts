@@ -14,18 +14,17 @@ export abstract class RegisteredPointerGestureBinding extends RegisteredBinding 
 	 * Prepares a gesture declaration and validates both pointer bounds.
 	 *
 	 * @param binding - The pinch or rotate declaration.
-	 * @param minimum - The lowest valid pointer count for the gesture.
 	 * @throws {RangeError} If either pointer bound is invalid.
 	 */
 
-	protected constructor(binding: PinchBinding | RotateBinding, minimum: number) {
+	protected constructor(binding: PinchBinding | RotateBinding) {
 
 		const { action, kind, maxPointers, priority } = binding;
-		const minPointers = binding.minPointers ?? minimum;
+		const minPointers = binding.minPointers ?? 2;
 
-		if(!Number.isSafeInteger(minPointers) || minPointers < minimum) {
+		if(!Number.isSafeInteger(minPointers) || minPointers < 2) {
 
-			throw new RangeError(`${kind} requires an integer minPointers of at least ${minimum}`);
+			throw new RangeError(`${kind} requires an integer minPointers of at least 2`);
 
 		}
 

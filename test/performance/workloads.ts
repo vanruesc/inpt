@@ -9,7 +9,8 @@ const bindings: Binding[] = [
 	{ action: "scroll", kind: "wheel", rotation: "up" },
 	{ action: "pan", kind: "wheel", rotation: "right" },
 	{ action: "zoom", kind: "pinch" },
-	{ action: "turn", kind: "rotate" },
+	// Use a higher minimum to measure the two-contact pinch separately from rotation.
+	{ action: "turn", kind: "rotate", minPointers: 3 },
 	{ action: "click", kind: "click", count: 1, exclusive: true },
 	{ action: "doubleClick", kind: "click", count: 2 },
 	{ action: "p1-move", kind: "analog", input: "p1:LeftStick" },

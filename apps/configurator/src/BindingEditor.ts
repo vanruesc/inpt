@@ -92,7 +92,7 @@ function describeControls(binding: Binding): string {
 
 	} else {
 
-		const minimum = binding.minPointers ?? (binding.kind === "rotate" ? 3 : 2);
+		const minimum = binding.minPointers ?? 2;
 		const maximum = binding.maxPointers;
 		parts.push(maximum === undefined ? `${minimum}+ contacts` : `${minimum}–${maximum} contacts`);
 

@@ -12,7 +12,7 @@ describe("InputSettings", () => {
 		settings.bindings.setDefault([
 			{ action: "default-first", kind: "hold", input: "KeyA" },
 			{ action: "default-second", kind: "hold", input: "KeyA" },
-			{ action: "rotate", kind: "rotate", minPointers: 4, maxPointers: 5, requires: ["Shift"] }
+			{ action: "rotate", kind: "rotate", maxPointers: 2, requires: ["Shift"] }
 		]);
 
 		settings.bindings.set([
@@ -92,8 +92,8 @@ describe("InputSettings", () => {
 		assert.deepEqual(defaults.find(({ action }) => action === "rotate"), {
 			action: "rotate",
 			kind: "rotate",
-			minPointers: 4,
-			maxPointers: 5,
+			minPointers: 2,
+			maxPointers: 2,
 			requires: ["Shift"],
 			priority: 0
 		});
@@ -161,7 +161,7 @@ describe("InputSettings", () => {
 
 		const { bindings } = new InputSettings();
 		assert.throws(() => bindings.bind({ action: "zoom", kind: "pinch", minPointers: 1 }), RangeError);
-		assert.throws(() => bindings.bind({ action: "rotate", kind: "rotate", minPointers: 2 }), RangeError);
+		assert.throws(() => bindings.bind({ action: "rotate", kind: "rotate", minPointers: 1 }), RangeError);
 		assert.throws(() => bindings.bind({ action: "rotate", kind: "rotate", minPointers: 3.5 }), RangeError);
 		assert.throws(() => bindings.bind({ action: "zoom", kind: "pinch", maxPointers: 1 }), RangeError);
 

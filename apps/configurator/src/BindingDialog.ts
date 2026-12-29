@@ -207,8 +207,8 @@ export class BindingDialog {
 		wheel.value = binding?.kind === "wheel" ? binding.rotation : "down";
 
 		const isGesture = binding?.kind === "pinch" || binding?.kind === "rotate";
-		const minimum = binding?.kind === "rotate" ? 3 : 2;
-		this.field("minPointers").value = String(isGesture ? binding.minPointers ?? minimum : minimum);
+		this.field("minPointers").value = isGesture && binding.minPointers !== undefined ?
+			String(binding.minPointers) : "";
 		this.field("maxPointers").value = isGesture && binding.maxPointers !== undefined ?
 			String(binding.maxPointers) : "";
 
@@ -244,15 +244,6 @@ export class BindingDialog {
 
 			group.hidden = !group.dataset.kinds!.split(" ").includes(kind);
 			group.disabled = group.hidden;
-
-		}
-
-		const minimum = this.field("minPointers");
-		minimum.min = kind === "rotate" ? "3" : "2";
-
-		if(minimum.valueAsNumber < Number(minimum.min)) {
-
-			minimum.value = minimum.min;
 
 		}
 
@@ -386,7 +377,8 @@ export class BindingDialog {
 			case "pinch":
 			case "rotate": {
 
-				const minPointers = this.field("minPointers").valueAsNumber;
+				const minimum = this.field("minPointers");
+				const minPointers = minimum.value === "" ? 2 : minimum.valueAsNumber;
 				const maximum = this.field("maxPointers");
 				const maxPointers = maximum.value === "" ? null : maximum.valueAsNumber;
 

@@ -873,7 +873,9 @@ describe("InputManager", () => {
 	it("emits centroid pan, pinch and signed rotation across contact changes", () => {
 
 		const manager = createInputManager();
-		manager.settings.bindings.bind({ action: "zoom", kind: "pinch" }).bind({ action: "rotate", kind: "rotate" });
+		manager.settings.bindings
+			.bind({ action: "zoom", kind: "pinch" })
+			.bind({ action: "rotate", kind: "rotate", minPointers: 3 });
 
 		const events = record(manager);
 		const moves: [number, number][] = [];
@@ -957,6 +959,41 @@ describe("InputManager", () => {
 
 	});
 
+	it("measures signed two-contact rotation and rebases across overlap and contact changes", () => {
+
+		const manager = createInputManager();
+		manager.settings.bindings.bind({ action: "twist", kind: "rotate", maxPointers: 2 });
+		const events = record(manager);
+		const angles: number[] = [];
+		manager.addEventListener("rotate", ({ rotation }) => angles.push(rotation));
+
+		send(manager, "pointerdown", point(8, 0, 0));
+		send(manager, "pointerdown", point(5, -10, 1));
+		send(manager, "pointermove", point(5, -10, -1));
+		send(manager, "pointermove", point(5, -10, 1));
+		const angle = 2 * Math.atan(0.1);
+		closeTo(angles[0], angle);
+		closeTo(angles[1], -angle);
+
+		send(manager, "pointermove", point(5, 0, 0));
+		send(manager, "pointermove", point(5, 10, 0));
+		assert.equal(angles.length, 2);
+
+		send(manager, "pointermove", point(5, 0, 10));
+		closeTo(angles[2], Math.PI / 2);
+
+		send(manager, "pointerdown", point(3, -10, 0));
+		send(manager, "pointermove", point(5, 0, 20));
+		assert.equal(angles.length, 3);
+
+		send(manager, "pointerup", point(3, -10, 0));
+		send(manager, "pointermove", point(5, 0, 20));
+		closeTo(angles[3], 0);
+		send(manager, "pointerup", point(5, 0, 20));
+		assert.deepEqual(events, ["activate:twist", "deactivate:twist", "activate:twist", "deactivate:twist"]);
+
+	});
+
 	it("matches a gesture binding's pointer threshold and held requirements", () => {
 
 		const manager = createInputManager();
@@ -1023,16 +1060,15 @@ describe("InputManager", () => {
 		send(manager, "pointermove", point(2, 20, 0));
 
 		assert.deepEqual(scaledActions, ["exact-zoom", "zoom", "zoom", "zoom", "exact-zoom"]);
-		assert.deepEqual(rotatedActions, ["rotate", "rotate"]);
+		assert.deepEqual(rotatedActions, ["rotate", "rotate", "rotate", "rotate"]);
 		assert.deepEqual(events, [
 			"activate:exact-zoom",
+			"activate:rotate",
 			"deactivate:exact-zoom",
 			"activate:zoom",
-			"activate:rotate",
 			"deactivate:rotate",
 			"activate:rotate",
 			"deactivate:zoom",
-			"deactivate:rotate",
 			"activate:exact-zoom"
 		]);
 

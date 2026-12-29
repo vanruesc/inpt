@@ -10,9 +10,9 @@ import type { PointerGestureBindingBase } from "./PointerGestureBindingBase.js";
 export interface RotateBinding extends PointerGestureBindingBase<"rotate"> {
 
 	/**
-	 * The inclusive minimum of non-mouse pointers, an integer of at least 3.
+	 * The inclusive minimum of non-mouse pointers, an integer of at least 2.
 	 *
-	 * @defaultValue 3
+	 * @defaultValue 2
 	 */
 
 	readonly minPointers?: number;
