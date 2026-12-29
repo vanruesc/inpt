@@ -59,10 +59,10 @@ An action activates when its first binding becomes active and deactivates when i
 
 Custom contexts let an app switch binding sets when a menu opens or an app mode changes. Contexts defined with
 `manager.settings.bindings.defineContext()` can be switched with `manager.pushContext(id)` and
-`manager.popContext(id)`, including from action listeners. Editing bindings resets held input.
+`manager.popContext(id)`.
 
-Overlay contexts let unmatched inputs fall through to older contexts and the base bindings. Modal contexts stop
-that fallback.
+When an overlay context has no matching binding, the manager checks the next context down the stack, or the base
+bindings if there is no context below it. A modal context ends the lookup even if none of its bindings match.
 
 ## Gamepads
 
@@ -75,6 +75,9 @@ require `KeyboardSource` and `PointerSource` entries when used alongside a gamep
 Bindings and device settings can be saved as JSON with `JSON.stringify(manager.settings)` and restored with
 `manager.settings.fromJSON(json)`. The [configurator](https://vanruesc.github.io/inpt/configurator/) can be used to
 edit, test, and export settings.
+
+> [!NOTE]
+> Editing bindings resets the input state.
 
 ## Contributing
 
