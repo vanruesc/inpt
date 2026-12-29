@@ -113,8 +113,21 @@ export class GamepadSettings extends EventTarget<SettingsEventMap> {
 	/**
 	 * The requested polling rate in whole Hz. Set to zero to poll manually.
 	 *
+	 * @remarks
+	 * Automatic polling uses a timer to schedule input processing independently of the rendering frame rate.
+	 * Polling once per frame can miss short button presses when frames slow down.
+	 * The Gamepad specification's usage guidance recommends polling with `requestAnimationFrame()` when
+	 * coordinating input with animation.
+	 *
+	 * Chromium's gamepad provider and Firefox's DirectInput and XInput polling on Windows use a 4 ms interval
+	 * (about 250 Hz). Treat 250 Hz as a practical upper target. Polling faster than the browser updates its
+	 * gamepad state adds duplicate reads. The update rate can vary by browser, platform, and controller.
+	 *
 	 * @defaultValue 60
 	 * @throws {RangeError} If the rate is negative or is not a safe integer.
+	 * @see [Chromium source](https://chromium.googlesource.com/chromium/src/+/main/device/gamepad/gamepad_provider.cc)
+	 * @see [Firefox source](https://searchfox.org/firefox-main/source/dom/gamepad/windows/WindowsGamepad.cpp)
+	 * @see [Gamepad specification usage examples](https://www.w3.org/TR/gamepad/#usage-examples)
 	 */
 
 	get pollingRateHz(): number {
