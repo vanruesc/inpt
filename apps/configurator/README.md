@@ -14,4 +14,4 @@ pnpm run build:js
 pnpm --dir apps/configurator test
 ```
 
-Install Chromium with `pnpm exec playwright install --no-shell chromium` if needed. The browser suite also requires Python 3.
+Install Chromium with `pnpm exec playwright install --no-shell chromium` if needed.

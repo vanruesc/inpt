@@ -25,7 +25,7 @@ For focused checks, run `pnpm run test:unit` or pass a specific file to Node, su
 
 Keep Chromium specs alongside their HTML fixtures and `*.page.ts` scripts under `test/e2e/pages`.
 For a focused browser check, run `pnpm run build:js` if the library bundle is missing or stale, then run
-`pnpm test:e2e`. Playwright builds the browser assets in `test/e2e/dist` and serves them with the fixtures using Python 3.
+`pnpm test:e2e`. Playwright builds the browser assets in `test/e2e/dist` and hosts them with the fixtures using `serve`.
 
 Verify changes that affect the demo in a browser when practical.
 

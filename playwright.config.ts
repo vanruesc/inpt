@@ -6,7 +6,8 @@ export default defineConfig({
 	testDir: "./test/e2e/pages",
 	tsconfig: "./tsconfig.json",
 	webServer: {
-		command: "node test/build.js && python3 -m http.server 3000 --bind 127.0.0.1 --directory test/e2e",
+		command: "node test/build.js && pnpm --dir apps/demo exec serve ../../test/e2e " +
+			"-Lun --listen tcp://127.0.0.1:3000",
 		url: baseURL
 	},
 	use: {
