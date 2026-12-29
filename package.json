@@ -2,7 +2,7 @@
 	"name": "inpt",
 	"version": "0.0.0",
 	"description": "An advanced input manager for interactive web applications.",
-	"license": "Zlib",
+	"license": "MIT",
 	"author": {
 		"name": "Raoul van Rüschen",
 		"email": "vanruesc@outlook.de"
