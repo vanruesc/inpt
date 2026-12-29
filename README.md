@@ -66,9 +66,13 @@ bindings if there is no context below it. A modal context ends the lookup even i
 
 ## Gamepads
 
-Gamepads attach through `GamepadSource` entries in the manager's `sources` array. Separate namespaces let each
-player have their own bindings. An explicit source list replaces the defaults, so keyboard and pointer input
-require `KeyboardSource` and `PointerSource` entries when used alongside a gamepad.
+Gamepads attach through `GamepadSource` entries in the manager's `sources` array. For multiple controllers, give each
+source a different browser gamepad `index` and a unique `namespace` such as `p1` or `p2`. Use inputs like `p1:South`
+and `p2:South` to bind the same button separately for each player.
+
+> [!NOTE]
+> An explicit source list replaces the defaults, so keyboard and pointer input require `KeyboardSource` and
+> `PointerSource` entries when used alongside a gamepad.
 
 ## Settings
 
