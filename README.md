@@ -5,7 +5,7 @@
 
 An advanced input manager for interactive web applications that routes inputs to named actions.
 
-[Interactive binding examples](https://vanruesc.github.io/inpt/demo/#bindings) · [Settings configurator](https://vanruesc.github.io/inpt/configurator/) · [API reference](https://vanruesc.github.io/inpt/docs/)
+*[Demo](https://vanruesc.github.io/inpt/demo)&ensp;&middot;&ensp;[Configurator](https://vanruesc.github.io/inpt/configurator)&ensp;&middot;&ensp;[API reference](https://vanruesc.github.io/inpt/docs)*
 
 ## Features
 
