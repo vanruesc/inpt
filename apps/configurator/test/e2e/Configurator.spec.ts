@@ -132,6 +132,23 @@ test("blocks JSON export during device edits and restores it after Discard", asy
 
 });
 
+test("inspects left-stick movement with the initial bindings", async({ page }) => {
+
+	await page.evaluate(() => {
+
+		const buttons = Array.from({ length: 17 }, () => ({ pressed: false, value: 0 }));
+		const pad = { buttons, axes: [1, 0, 0, 0], index: 0, id: "Test controller", connected: true, mapping: "standard" };
+		Object.defineProperty(navigator, "getGamepads", { value: () => [pad] });
+
+	});
+
+	await expect(page.locator("#binding-rows")).toContainText("Analog · gamepad:LeftStick");
+	await page.getByRole("region", { name: "Input test surface" }).focus();
+	const log = page.getByRole("table", { name: "InputManager events" });
+	await expect(log).toContainText("\"gamepad move\" gamepad:LeftStick x=1.0000 y=0.0000");
+
+});
+
 test("edits analog bindings and inspects stick and trigger values", async({ page }) => {
 
 	await page.evaluate(() => {

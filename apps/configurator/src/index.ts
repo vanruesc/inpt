@@ -1,4 +1,4 @@
-import { GamepadButton, InputSettings, PointerButton } from "inpt";
+import { GamepadAnalogControl, GamepadButton, InputSettings, PointerButton } from "inpt";
 
 import { EventInspector } from "./EventInspector.js";
 import { LiveInputTest } from "./LiveInputTest.js";
@@ -14,7 +14,8 @@ settings.bindings.setDefault([
 	{ action: "tap", kind: "tap" },
 	{ action: "pinch", kind: "pinch" },
 	{ action: "rotate", kind: "rotate" },
-	{ action: "gamepad confirm", kind: "press", input: `gamepad:${GamepadButton.SOUTH}` }
+	{ action: "gamepad confirm", kind: "press", input: `gamepad:${GamepadButton.SOUTH}` },
+	{ action: "gamepad move", kind: "analog", input: `gamepad:${GamepadAnalogControl.LEFT_STICK}` }
 ]).applyDefault();
 
 const inspector = new EventInspector({
